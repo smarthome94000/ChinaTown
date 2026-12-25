@@ -25,7 +25,7 @@ for(let c=0;c<=COLS;c++)for(let r=0;r<=ROWS;r++){const x=c*90,z=-r*80;for(let n=
 }
 const shopNames=['茶館 · TEA','GROCERY · 市場','BAKERY · 餅家','HERBAL SHOP','NOODLE HOUSE','GIFTS · 禮品','DIM SUM','BOOKS · 書店','FLOWERS','CAFÉ'];
 function building(x,z,w,d,h,color,shop,front=1){
-  if(!shop && Math.floor(x/25+Math.abs(z)/31)%4===0 && placeAsset(imported,Math.floor(x/25)%2?'red-building':'grey-building',scene,x,z,{w:w-.4,h,d:d-.4,rotation:front===1?0:Math.PI})){rect(x,z,w,d);return;}
+  // Use consistent rectangular procedural buildings; imported curved shells are excluded.
   const face=z+d/2*front, back=z-d/2*front, upper=h-3.8;
   box(x,3.8+upper/2,z,w,upper,d,color);box(x,h+.22,z,w+.6,.44,d+.6,'#5c5950');box(x,h+.65,z,w-.5,.45,d-.5,'#746d5e');box(x,3.85,face,w+.18,.30,.32,'#d5c4a1');
   if(shop){
