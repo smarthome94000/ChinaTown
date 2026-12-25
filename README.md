@@ -1,0 +1,29 @@
+# Chinatown — ChinaTown C.0.1
+
+A peaceful, original 3D neighborhood exploration prototype inspired by San Francisco Chinatown. No violence, accounts, payments or downloads during play. The simplified **8 × 4 block** map uses Bush through Broadway and Powell through Montgomery; Pine Street is included between Bush and California. It is not a surveyed replica.
+
+## Try it locally
+Requires Node.js 20+.
+```sh
+npm install
+npm run build
+npm start
+```
+Open http://localhost:4173. WebGL2 and hardware acceleration recommended.
+
+## Controls
+- **WASD** walk, **mouse** look (click the view to capture mouse), **Shift** run
+- **V** toggles first/third-person; City view button activates orbital camera (drag/scroll)
+- **M** map, **E** view shop menu / greet cashier, **Esc** close panels or release mouse
+- Controls button rebinds keys locally, touch buttons allow basic navigation
+- Day/night button changes lighting; shops are marked on the map
+
+## First playable milestone
+- 32 city blocks with original procedural multi-story facades, storefronts, street signs, sidewalks, lane markings, crosswalks, traffic lights.
+- Dragon Gate at Bush/Grant oriented south; default walking start south of the gate looking north.
+- Eight open shop interiors with simple fictional menus and clerk greetings.
+- Walking NPCs, parked cars and two autonomous ambient vehicles (white and light blue; original generic models, no affiliation).
+- Street and aerial cameras, map and collision checks for buildings; no economy, driving, real traffic routing, or advanced NPC AI yet.
+- The lighting toggle approximates day and night; signals are decorative and terrain is flat. This is a stylized 3D prototype, not photorealistic.
+
+Source: public/game.js (scene & interactions), public/layout.js (map & shop data), public/style.css. All world art generated in code, no reference photographs redistributed. Three.js MIT license copied into build output. Earlier design checkpoint retained in docs.

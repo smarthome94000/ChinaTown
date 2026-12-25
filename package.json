@@ -1,0 +1,1 @@
+{"name":"chinatown","version":"0.0.1","private":true,"type":"module","scripts":{"build":"node build.mjs","start":"node serve.mjs","test":"node --test"},"dependencies":{"three":"0.170.0"}}

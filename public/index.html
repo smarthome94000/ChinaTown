@@ -1,0 +1,11 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Chinatown · C.0.1</title><link rel="stylesheet" href="./style.css"></head><body>
+<main id="world" aria-label="Chinatown 3D neighborhood"></main>
+<header><div class="brand"><span class="seal">唐</span><div><strong>CHINATOWN</strong><small>SAN FRANCISCO  /  C.0.1</small></div></div><nav><button id="view">First person · V</button><button id="orbit">City view</button><button id="map">Map · M</button><button id="light">☀ Day</button><button id="settings">Controls</button></nav></header>
+<div id="location"><span class="dot"></span><div><small>YOU ARE HERE</small><strong id="street">Bush St & Grant Ave</strong></div></div>
+<div id="mini"><canvas id="miniCanvas" width="174" height="154"></canvas><span>N ↑</span></div>
+<div id="reticle">+</div><div id="prompt" hidden></div>
+<aside id="intro"><div class="eyebrow">A PEACEFUL CITY EXPLORER</div><h1>Explore<br>Chinatown.</h1><p>Wander the streets, discover local shops and meet the people of a living neighborhood.</p><button id="play" class="primary">Walk the neighborhood →</button><button id="preview">Explore from above</button><small>WASD · Mouse to look · V to switch view</small></aside>
+<footer><span id="status">Loading the neighborhood…</span><span>32 city blocks · Original 3D prototype</span></footer>
+<section id="panel" hidden><button id="close" aria-label="Close panel">×</button><div id="panelContent"></div></section>
+<div id="touch"><button data-move="forward">↑</button><div><button data-move="left">←</button><button data-move="back">↓</button><button data-move="right">→</button></div><button id="interactTouch">Interact</button></div>
+<script type="module" src="./game.js"></script></body></html>
