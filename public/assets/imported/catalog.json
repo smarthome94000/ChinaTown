@@ -1,0 +1,37 @@
+{
+  "lamp": {
+    "file": "lamp.obj.gz",
+    "atlas": "street",
+    "source": "park_lamp_SP_020"
+  },
+  "hydrant": {
+    "file": "hydrant.obj.gz",
+    "atlas": "street",
+    "source": "fire_hydrant_SP_005"
+  },
+  "newsstand": {
+    "file": "newsstand.obj.gz",
+    "atlas": "street",
+    "source": "news_stand_street_SP_008"
+  },
+  "bench": {
+    "file": "bench.obj.gz",
+    "atlas": "street",
+    "source": "park_bench_modern_SP_034"
+  },
+  "red-building": {
+    "file": "red-building.obj.gz",
+    "atlas": "buildings",
+    "source": "PR_OldRed_Building_005"
+  },
+  "bin": {
+    "file": "bin.obj.gz",
+    "atlas": "street",
+    "source": "trash_can_street_SP_014"
+  },
+  "grey-building": {
+    "file": "grey-building.obj.gz",
+    "atlas": "buildings",
+    "source": "PR_OldGrey_Building_004"
+  }
+}

@@ -27,3 +27,6 @@ Open http://localhost:4173. WebGL2 and hardware acceleration recommended.
 - The lighting toggle approximates day and night; signals are decorative and terrain is flat. This is a stylized 3D prototype, not photorealistic.
 
 Source: public/game.js (scene & interactions), public/layout.js (map & shop data), public/style.css. All world art generated in code, no reference photographs redistributed. Three.js MIT license copied into build output. Earlier design checkpoint retained in docs.
+
+## User-provided environment assets
+Seven individual 3D models and two texture atlases from the user-supplied Android APK are now reused in the original Chinatown map. The user confirmed ownership and permission. The runtime texture atlas was optimized for web delivery; no original level layout, source scripts, audio, or weapon assets are included. Procedural buildings and street furniture remain as fallbacks. An optional action mode is a separate planned gameplay feature; peaceful exploration remains the default.
