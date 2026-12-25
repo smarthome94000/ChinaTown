@@ -1,6 +1,7 @@
-export const STEP_X=90,STEP_Z=80,COLS=4,ROWS=8;
-export const northSouth=['Powell St','Stockton St','Grant Ave','Kearny St','Montgomery St'];
-export const eastWest=['Bush St','Pine St','California St','Sacramento St','Clay St','Washington St','Jackson St','Pacific Ave','Broadway'];
+export const STEP_X=90,STEP_Z=80,COLS=6,ROWS=10;
+export const CITY_WIDTH=COLS*STEP_X,CITY_DEPTH=ROWS*STEP_Z,GATE_X=2*STEP_X;
+export const northSouth=['Powell St','Stockton St','Grant Ave','Kearny St','Montgomery St','Sansome St','Battery St'];
+export const eastWest=['Bush St','Pine St','California St','Sacramento St','Clay St','Washington St','Jackson St','Pacific Ave','Broadway','Vallejo St','Green St'];
 export const shops=[
 ['Jade Garden Tea','茗茶','Jasmine tea · $4','Oolong tea · $5','Welcome! Take a moment and enjoy the tea.'],
 ['Golden Harvest Market','金穀市場','Mandarins · $3','Fresh bok choy · $2','Good morning! Our fruit just arrived.'],
@@ -12,6 +13,6 @@ export const shops=[
 ['Moon Bridge Café','月橋咖啡','Milk tea · $5','Sesame pastry · $4','Hello, neighbor. Take your time.']
 ].map(([name,han,a,b,greeting],row)=>({name,han,items:[a,b],greeting,row,x:160,z:-row*STEP_Z-8}));
 export function identify(x,z){return northSouth[Math.max(0,Math.min(COLS,Math.round(x/STEP_X)))]+' & '+eastWest[Math.max(0,Math.min(ROWS,Math.round(-z/STEP_Z)))];}
-export const bounds={minX:-14,maxX:COLS*STEP_X+14,minZ:-ROWS*STEP_Z-14,maxZ:26};
+export const bounds={minX:-14,maxX:CITY_WIDTH+14,minZ:-CITY_DEPTH-14,maxZ:26};
 export const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
 export function blocked(x,z,rects,r=.36){return rects.some(b=>x+r>b.x-b.w/2&&x-r<b.x+b.w/2&&z+r>b.z-b.d/2&&z-r<b.z+b.d/2)}

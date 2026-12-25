@@ -1,6 +1,6 @@
 # Chinatown — ChinaTown C.0.1
 
-A peaceful, original 3D neighborhood exploration prototype inspired by San Francisco Chinatown. No violence, accounts, payments or downloads during play. The simplified **8 × 4 block** map uses Bush through Broadway and Powell through Montgomery; Pine Street is included between Bush and California. It is not a surveyed replica.
+A peaceful, original 3D neighborhood exploration prototype inspired by San Francisco Chinatown. No violence, accounts, payments or downloads during play. The simplified **10 × 6 block** map uses Bush through Green and Powell through Battery; Pine Street is included between Bush and California. It is not a surveyed replica.
 
 ## Try it locally
 Requires Node.js 20+.
@@ -19,7 +19,7 @@ Open http://localhost:4173. WebGL2 and hardware acceleration recommended.
 - Day/night button changes lighting; shops are marked on the map
 
 ## First playable milestone
-- 32 city blocks with original procedural multi-story facades, storefronts, street signs, sidewalks, lane markings, crosswalks, traffic lights.
+- 60 city blocks (10 north–south rows × 6 east–west columns) with original procedural multi-story facades, storefronts, street signs, sidewalks, lane markings, crosswalks, traffic lights.
 - Dragon Gate at Bush/Grant oriented south; default walking start south of the gate looking north.
 - Eight open shop interiors with simple fictional menus and clerk greetings.
 - Walking NPCs, parked cars and two autonomous ambient vehicles (white and light blue; original generic models, no affiliation).
@@ -30,3 +30,6 @@ Source: public/game.js (scene & interactions), public/layout.js (map & shop data
 
 ## User-provided environment assets
 Seven individual 3D models and two texture atlases from the user-supplied Android APK are now reused in the original Chinatown map. The user confirmed ownership and permission. The runtime texture atlas was optimized for web delivery; no original level layout, source scripts, audio, or weapon assets are included. Procedural buildings and street furniture remain as fallbacks. An optional action mode is a separate planned gameplay feature; peaceful exploration remains the default.
+
+## 60-block expansion checkpoint
+The city now extends to a 10 × 6 grid. Terrain, collision limits, road and sidewalk generation, map markers, and the full-city orbit camera use the layout dimensions. The Dragon Gate and walking spawn remain at Bush Street and Grant Avenue. All eight original shops and existing controls are retained; the cybernetic avatar is canceled.

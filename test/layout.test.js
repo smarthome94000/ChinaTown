@@ -1,4 +1,6 @@
-import {test} from 'node:test';import assert from 'node:assert/strict';import {COLS,ROWS,northSouth,eastWest,shops,identify,blocked} from '../public/layout.js';
-test('32 blocks and named street grid',()=>{assert.equal(COLS*ROWS,32);assert.equal(northSouth.length,COLS+1);assert.equal(eastWest.length,ROWS+1);assert.equal(identify(180,0),'Grant Ave & Bush St');assert.equal(eastWest[1],'Pine St')});
+import {test} from 'node:test';import assert from 'node:assert/strict';import {COLS,ROWS,STEP_X,STEP_Z,CITY_WIDTH,CITY_DEPTH,GATE_X,bounds,northSouth,eastWest,shops,identify,blocked} from '../public/layout.js';
+test('60 blocks and named street grid',()=>{assert.equal(ROWS,10);assert.equal(COLS,6);assert.equal(COLS*ROWS,60);assert.equal(northSouth.length,COLS+1);assert.equal(eastWest.length,ROWS+1);assert.equal(identify(180,0),'Grant Ave & Bush St');assert.equal(eastWest[1],'Pine St')});
 test('eight unique shops',()=>{assert.equal(shops.length,8);assert.equal(new Set(shops.map(s=>s.name)).size,8);assert.ok(shops.every(s=>s.items.length===2))});
 test('collision and open gap',()=>{const walls=[{x:5,z:0,w:2,d:10},{x:-5,z:0,w:2,d:10}];assert.equal(blocked(5,1,walls),true);assert.equal(blocked(0,1,walls),false)});
+
+test('expanded borders, full street labels and unchanged Dragon Gate',()=>{assert.equal(CITY_WIDTH,540);assert.equal(CITY_DEPTH,800);assert.equal(bounds.maxX,CITY_WIDTH+14);assert.equal(bounds.minZ,-CITY_DEPTH-14);assert.equal(identify(GATE_X,0),'Grant Ave & Bush St');assert.equal(identify(CITY_WIDTH,-CITY_DEPTH),'Battery St & Green St');for(let x=0;x<=COLS;x++)for(let z=0;z<=ROWS;z++)assert.equal(identify(x*STEP_X,-z*STEP_Z),`${northSouth[x]} & ${eastWest[z]}`);});
