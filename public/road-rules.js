@@ -5,7 +5,20 @@ export const nsRules=[ns(),ns(),ns(),rule(2,'north'),rule(4,'north'),ns(),ns()];
 export const ewRules=[ew(),rule(4,'east'),rule(4,'west'),ew(),rule(2,'west'),rule(2,'east'),rule(2,'west'),rule(2,'east'),rule(2,'west'),ew(),ew()];
 // Stockton and Sansome retain previous two-way behavior pending user direction.
 export const commercial={...rule(2,'west'),name:'Commercial St',row:4.5,westCol:GATE_COL,eastCol:GATE_COL+1};
-export const roadByName=Object.fromEntries([...northSouth.map((n,i)=>[n,nsRules[i]]),...eastWest.map((n,i)=>[n,ewRules[i]]),[commercial.name,commercial]]);
+// North-south passages: grid-aligned, two lanes, southbound only.
+export const northSouthAlleys=[
+ {...rule(2,'south'),name:'Waverly Place',col:2,x:2*STEP_X+54,southRow:4,northRow:6,westSlots:2},
+ {...rule(2,'south'),name:'Walter U Lum Place',col:3,x:3*STEP_X+34,southRow:5,northRow:6,westSlots:1},
+ {...rule(2,'south'),name:'Wentworth Place',col:3,x:3*STEP_X+34,southRow:6,northRow:7,westSlots:1}
+];
+export const alleyForBlock=(col,row)=>northSouthAlleys.find(a=>a.col===col&&row>=a.southRow&&row<a.northRow);
+export const alleyAtPosition=(x,z,pad=0)=>northSouthAlleys.find(a=>Math.abs(x-a.x)<=a.half+pad&&z<=-a.southRow*STEP_Z&&z>=-a.northRow*STEP_Z);
+export function alleyLots(a){
+ const left=a.col*STEP_X+(a.col===GATE_COL?8:15),right=(a.col+1)*STEP_X-(a.col===GATE_COL-1?8:15);
+ const ranges=[[left,a.x-a.half-7,a.westSlots],[a.x+a.half+7,right,3-a.westSlots]];
+ return ranges.flatMap(([lo,hi,count])=>Array.from({length:count},(_,i)=>({x:lo+(hi-lo)*(i+.5)/count,width:(hi-lo)/count})));
+}
+export const roadByName=Object.fromEntries([...northSouth.map((n,i)=>[n,nsRules[i]]),...eastWest.map((n,i)=>[n,ewRules[i]]),[commercial.name,commercial],...northSouthAlleys.map(a=>[a.name,a])]);
 export const roadAtRow=r=>r===commercial.row?commercial:ewRules[r];
 export const allows=(road,direction)=>road.directions.includes(direction);
 export const laneCenters=r=>Array.from({length:r.lanes},(_,i)=>-r.half+(i+.5)*2*r.half/r.lanes);

@@ -14,6 +14,9 @@ User-defined game road layout. Lane counts are total; assume equal directional s
 | California | 4 | West/East |
 | Sacramento | 2 | West only |
 | Commercial | 2 | West only, Kearny to Grant, between Sacramento and Clay |
+| Waverly Place | 2 | South only, Washington to Sacramento through Clay, between Stockton and Grant |
+| Wentworth Place | 2 | South only, Jackson to Washington, between Grant and Kearny |
+| Walter U Lum Place | 2 | South only, Washington to Clay, between Grant and Kearny |
 | Clay | 2 | East only |
 | Washington | 2 | West only |
 | Jackson | 2 | East only |
@@ -24,3 +27,5 @@ User-defined game road layout. Lane counts are total; assume equal directional s
 Commercial Street is an explicit exception to east-west alley removal. Apply to road geometry, markings, signs and future NPC/Waymo traffic. Stockton and other unspecified roads remain unspecified. Preserve spawn at Bush and Grant. Implementation: shared road rules, generated lane markings and arrows, one-way signs, narrower curbs, adjusted pedestrian crossing heights, designated Commercial connection, and legal Waymo circuits. Stockton and Sansome keep their previous two-way behavior until specified. Targeted automated checks passed; full browser/VR visual validation and traffic-signal/yield behavior still pending.
 
 Latest user change (Dec 26): Kearny is four lanes northbound only; all narrow east-west streets have seven-unit sidewalks to match four-lane streets, including Commercial. Grant and Dragon Gate unchanged.
+
+Dec 26: the three named north-south alleys use the same 8-unit carriageway and seven-unit sidewalk setback, matching the game’s existing narrow-street design. Building footprints, sidewalk openings, one-way signs and minimap updated. Existing Waymo circuits retained; alley routing and visual tests remain pending. The blocks are approximated to the existing game grid.
