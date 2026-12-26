@@ -82,6 +82,18 @@ function roof(cx,y,cz,w,d){const v=[], idx=[];const n=12;for(let i=0;i<=n;i++){c
 const gx=GATE_X,gz=GATE_Z;for(const c of gateColliders())rect(c.x,c.z,c.w,c.d);for(const dx of GATE_POSTS){box(gx+dx,.5,gz,1.55,1,1.6,'#a6a39a');box(gx+dx,3.4,gz,.92,5,1.0,'#b6b2a8');box(gx+dx,5.9,gz,1.35,.55,1.35,'#ad8d67');}
 box(gx,6.25,gz,19,.95,2.2,'#87392a');box(gx-10.45,5.75,gz,4.6,.65,1.55,'#963e2d');box(gx+10.45,5.75,gz,4.6,.65,1.55,'#963e2d');roof(gx,7.05,gz,20,4);roof(gx,9.0,gz,13,3.1);roof(gx-10.45,6.25,gz,5.2,3);roof(gx+10.45,6.25,gz,5.2,3);
 for(const dx of GATE_LIONS){box(gx+dx,.48,gz+2,1.1,.96,1.1,'#aaa69a');mesh(new T.SphereGeometry(.48,8,6),'#aaa69a',gx+dx,1.27,gz+2.1);mesh(new T.SphereGeometry(.32,8,6),'#b7b3a8',gx+dx,1.72,gz+2.32);}
+// Warm architectural lighting: emissive fixtures and two shadow-free local uplights.
+const gateGlow=new T.MeshStandardMaterial({color:'#ffe1a0',emissive:'#ffbd59',emissiveIntensity:2.5,roughness:.55});
+const gateLampGeometry=new T.BoxGeometry(.55,.12,.25);
+for(const side of [-1,1]){
+ for(const dx of [-8,-4,0,4,8]){
+  const lamp=new T.Mesh(gateLampGeometry,gateGlow);lamp.position.set(gx+dx,6.85,gz+side*1.35);scene.add(lamp);
+ }
+ const light=new T.SpotLight('#ffd49a',650,24,Math.PI/3,.65,2);
+ light.position.set(gx,1.0,gz+side*7);
+ light.target.position.set(gx,6.8,gz);
+ light.castShadow=false;scene.add(light,light.target);
+}
 // Dragon Gate ornamental details.
 for(const [x,y,w,d] of [[gx,7.05,20,4],[gx,9,13,3.1],[gx-10.45,6.25,5.2,3],[gx+10.45,6.25,5.2,3]]){
  for(let i=0;i<=Math.ceil(w/.38);i++){const u=-w/2+w*i/Math.ceil(w/.38),curl=.5*Math.pow(Math.abs(u)/(w/2),5);
