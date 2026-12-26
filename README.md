@@ -69,3 +69,7 @@ Added eight more moving autonomous crossover vehicles for a total of ten (Waymo 
 
 ### Low-poly NPC crowd — 2026-12-25
 Replaced the old 90 pedestrian and eight shop-clerk visuals with original angular, game-ready NPCs inspired by the supplied crowd reference. Twenty-four outfit palettes, varied skin/hair, glasses, jackets, suits, hoodies and skirts, and independent walking limb animation. Two instanced geometry batches reduce crowd draw calls. Shop menus, player avatar, city and ten-car fleet are unchanged. VR troubleshooting remains paused.
+
+
+### NPC faces and clothing — 2026-12-25
+All 98 NPCs now have authored male/female face styles with eyes, irises, eyebrows, noses, mouths, ears, varied expressions, optional facial hair and open glasses frames. Long sleeves and full-length trousers or skirts with opaque leggings cover every NPC; only hands, neck and head are exposed. Existing crowd animation and routes are unchanged. Recast/Detour research for pedestrian-only navigation: use recast-navigation-js (https://docs.recast-navigation-js.isaacmason.com/) to bake walkable sidewalks/crosswalks, Detour queries for destinations, and DetourCrowd local steering. Not yet integrated; keep vehicles, player controller and VR untouched.
