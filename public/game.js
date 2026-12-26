@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
-import {xrEnvironment,probeVR,requestVR,chooseReferenceSpace,vrMessage,vrError} from './vr-session.js';
+import {xrEnvironment,probeVR,requestVR,chooseReferenceSpace,vrMessage,vrError,createXRContext,prepareXRGraphics} from './vr-session.js';
 import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement} from './business-signs.js';
 import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
@@ -9,7 +9,7 @@ import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
 let renderer;
-try{renderer=new T.WebGLRenderer({antialias:true});}catch(e){$('status').textContent='WebGL unavailable — enable hardware acceleration in your browser.';throw e}
+try{const canvas=document.createElement('canvas');const context=createXRContext(canvas);if(!context)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context,antialias:true});}catch(e){$('status').textContent='WebGL unavailable — enable hardware acceleration in your browser.';throw e}
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;$('world').append(renderer.domElement);
 scene.background=new T.Color('#a7c7db');scene.fog=new T.Fog('#a7c7db',180,950);
 const hemi=new T.HemisphereLight('#dcefff','#75664e',2.2), sun=new T.DirectionalLight('#fff1d1',2.8);sun.position.set(-230,360,170);scene.add(hemi,sun);
@@ -134,21 +134,22 @@ vrBtn.onclick=async()=>{
  const env=vrEnvironment(),state=xrEnvironment(env);
  if(state!=='available'){vrState=state;updateVRButton();showVRHelp(vrMessage(state));return;}
  xrBusy=true;vrFailure='';++probeGeneration;updateVRButton();
- let session;const previous={mode,started,yaw,pitch};
+ let session,stage='session request';const previous={mode,started,yaw,pitch};
  try{
   // The request happens immediately in the click handler, preserving user activation.
   session=await requestVR(env.xr);
-  const reference=await chooseReferenceSpace(session);
+  stage='graphics context';await prepareXRGraphics(renderer.getContext());
+  stage='reference space';const reference=await chooseReferenceSpace(session);
   renderer.xr.setReferenceSpaceType(reference.type);
   document.exitPointerLock?.();closePanel();pressed.clear();touch.clear();
   started=true;mode='first';$('intro').hidden=true;setView();player.visible=false;
   xrRig.position.set(pos.x,reference.height,pos.z);xrRig.rotation.set(0,yaw,0);xrRig.add(camera);camera.position.set(0,0,0);camera.quaternion.identity();xrTurning=false;
-  await renderer.xr.setSession(session);
+  stage='headset render layer';await renderer.xr.setSession(session);
   vrEntered=true;vrState='ready';$('status').textContent='VR · Left stick walk · Right stick turn';
  }catch(e){
   if(session)await session.end().catch(()=>{});
   vrEntered=false;scene.add(camera);camera.position.set(pos.x,1.67,pos.z);mode=previous.mode;started=previous.started;yaw=previous.yaw;pitch=previous.pitch;$('intro').hidden=started;setView();
-  vrFailure=vrError(e);$('status').textContent=vrFailure;showVRHelp(vrFailure);
+  vrFailure=vrError(e,stage);console.warn('Chinatown VR:',stage,e);$('status').textContent=vrFailure;showVRHelp(vrFailure);
  }finally{xrBusy=false;updateVRButton();if(!renderer.xr.isPresenting)checkVR();}
 };
 renderer.xr.addEventListener('sessionend',()=>{
