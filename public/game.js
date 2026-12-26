@@ -5,6 +5,7 @@ import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement} 
 import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {makeAutonomousCar} from './autonomous-car.js';
+import {createNpcCrowd,advanceNpc} from './npc-crowd.js';
 import {fleetPlan,trafficPose,advanceTraffic} from './traffic.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
@@ -15,6 +16,7 @@ renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');render
 scene.background=new T.Color('#a7c7db');scene.fog=new T.Fog('#a7c7db',180,950);
 const hemi=new T.HemisphereLight('#dcefff','#75664e',2.2), sun=new T.DirectionalLight('#fff1d1',2.8);sun.position.set(-230,360,170);scene.add(hemi,sun);
 const [imported]=await Promise.all([loadImportedAssets(),loadSignFont()]);
+const clerks=[];
 const batches=new Map(), rects=[], signBatches=new Map(), rand=(()=>{let s=280;return ()=>((s=Math.imul(s,1664525)+1013904223|0)>>>0)/4294967296})();
 const palette=['#b99d85','#b77c65','#c6b9a2','#d2c4a3','#927c6e','#d0ae91','#aab4a2','#c2a584','#b5b4a4'];
 const materials=new Map(), material=c=>{if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.84}));return materials.get(c)};
@@ -48,7 +50,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
     for(let k=0;k<4;k++){box(x-7,1.35+k*.65,z-4,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(x-7,1.55+k*.65,z-5.6+q*.7,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
     rect(x-7,z-4,1.3,4);box(x+7,.65,z-4,2,1.3,3,'#9d563b');rect(x+7,z-4,2,3);
     shop.entry={x,z:face+1.6};shop.counter={x,z:z-2.4};
-    const clerk=person('#b86038');clerk.position.set(x,0,z-5.2);scene.add(clerk);
+    clerks.push({role:'clerk',styleIndex:clerks.length,x,y:.15,z:z-5.2,yaw:Math.PI});
   }else{box(x,1.9,z,w,3.8,d,'#77736a');rect(x,z,w,d);for(let i=0;i<3;i++){let px=x+(i-1)*w/3;box(px,1.45,face,w/3-.5,2.7,.17,'#47605d');box(px,1.45,face+front*.12,.13,2.7,.1,'#a6a59b');}
     if(front===1){rand();rand();} // preserve seeded building appearance
   }
@@ -104,7 +106,8 @@ const lanternG=new T.SphereGeometry(.40,10,8);for(let row=0;row<ROWS;row++){for(
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
 const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color),items.length);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
-const pedestrians=[];for(let i=0;i<Math.round(COLS*ROWS*1.5);i++){const g=person(['#bd7451','#55778a','#8e735c','#738269','#c3ab85'][i%5]);scene.add(g);pedestrians.push({g,x:(i%(COLS+1))*STEP_X+(i%2?11.5:-11.5),z:-rand()*(CITY_DEPTH-10),d:i%2?1:-1,s:.65+rand()*.7});}
+const pedestrians=[];for(let i=0;i<Math.round(COLS*ROWS*1.5);i++){const p={role:'pedestrian',styleIndex:i,x:(i%(COLS+1))*STEP_X+(i%2?11.5:-11.5),z:-rand()*(CITY_DEPTH-10),d:i%2?1:-1,s:.65+rand()*.7,phase:i*2.399};advanceNpc(p,0,CITY_DEPTH,STEP_Z);pedestrians.push(p);}
+const npcCrowd=createNpcCrowd(T,scene,[...pedestrians,...clerks]);
 function car(color,name){const g=makeAutonomousCar(T,color,name);scene.add(g);return g;}
 const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
 const player=person('#4f7b77');scene.add(player);const pos=new T.Vector3(SPAWN_X,0,SPAWN_Z);const cityCenter=new T.Vector3(CITY_WIDTH/2,0,-CITY_DEPTH/2);function fitOrbit(){const v=T.MathUtils.degToRad(camera.fov/2),h=Math.atan(Math.tan(v)*camera.aspect),radius=Math.hypot(CITY_WIDTH/2+30,CITY_DEPTH/2+35,32);return radius/(Math.sin(Math.min(v,h))*Math.hypot(1,.76))*1.04;}let yaw=0,pitch=0,mode='orbit',night=false,started=false,orbitAngle=.34,orbitZoom=fitOrbit(),orbitCenter=cityCenter.clone(),near=null;
@@ -196,7 +199,7 @@ window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camer
 const active=a=>pressed.has(keys[a])||touch.has(a), clock=new T.Clock();
 let lastMap=0;setView();$('status').textContent='Ready · '+imported.size+' imported asset types · Choose how to explore';
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
- for(const p of pedestrians){p.z+=dt*p.s*p.d;if(p.z>7)p.z=-CITY_DEPTH+5;if(p.z< -CITY_DEPTH)p.z=6;p.g.position.set(p.x,0,p.z);p.g.rotation.y=p.d===1?Math.PI:0;}
+ for(const p of pedestrians)advanceNpc(p,dt,CITY_DEPTH,STEP_Z);npcCrowd.update();
  for(const c of cars){const p=advanceTraffic(c,dt);c.g.userData.roll(p.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back')),s=Number(active('right'))-Number(active('left')),spd=(active('run')?7:3.7)*dt/(Math.hypot(f,s)||1);let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
@@ -210,3 +213,4 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  if(performance.now()-lastMap>200){lastMap=performance.now();$('street').textContent=identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
+
