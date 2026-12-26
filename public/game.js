@@ -127,9 +127,64 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
   label('480','GRANT AVE',west-.33,3.04,tz,1.05,.38,-Math.PI/2,'#594d37');
  }
 
+
+// 465 Grant Avenue: southwest corner of Grant and Pine. Exterior only.
+function model465Grant(x,z,w,d){
+ const east=x+w/2,north=z-d/2,r=2.25,bx=east-r,bz=north+r,cream='#e9dfcc',trim='#77877e',dark='#303b40',glass='#526b80',base='#96968f',navy='#222d38';
+ rect(x,z,w,d);
+ function body(y,h,c){
+  box(x-r/2,y,z,w-r,h,d,c);
+  box(east-r/2,y,z+r/2,r,h,d-r,c);
+  mesh(new T.CylinderGeometry(r,r,h,32),c,bx,y,bz);
+ }
+ body(1.95,3.9,base);body(12.25,16.7,cream);
+ const facade=(axis,u,y,ww,hh,dd,c,o=.06)=>axis==='north'?box(x+u,y,north-o,ww,hh,dd,c):box(east+o,y,z+u,dd,hh,ww,c);
+ const bands=[3.9,16.55,20.6];
+ for(const y of bands){box(x,y,z,w+.25,.22,d+.25,trim);box(x,y+.18,z,w+.48,.16,d+.48,cream);}
+ box(x,20.94,z,w+.62,.42,d+.62,cream);box(x,21.19,z,w-.5,.12,d-.5,'#776f62');
+ function window(axis,u,y,ww,hh){
+  facade(axis,u,y,ww+.22,hh+.18,.12,cream,.055);
+  facade(axis,u,y,ww,hh,.10,dark,.12);
+  facade(axis,u,y,ww-.13,hh-.13,.10,glass,.18);
+  facade(axis,u,y,.055,hh-.1,.08,dark,.25);
+  facade(axis,u,y+hh*.29,ww-.1,.055,.08,dark,.25);
+  facade(axis,u,y-hh/2-.12,ww+.25,.12,.23,'#d8c9b1',.12);
+ }
+ function arch(axis,u,y,ww,hh){
+  const sh=new T.Shape(),a=ww/2,b=hh/2;sh.moveTo(-a,-b);sh.lineTo(a,-b);sh.lineTo(a,b-a);sh.absarc(0,b-a,a,0,Math.PI,false);sh.lineTo(-a,-b);sh.closePath();
+  for(const [c,off,scale] of [[trim,.07,1],[glass,.11,.91]]){const m=mesh(new T.ShapeGeometry(sh),c,axis==='north'?x+u:east+off,y,axis==='north'?north-off:z+u);m.rotation.y=axis==='north'?Math.PI:Math.PI/2;m.scale.set(scale,scale,1);}
+  for(const k of [-1,0,1])facade(axis,u+k*ww/4,y-.38,.055,hh*.61,.08,dark,.19);
+  facade(axis,u,y+.2,ww*.9,.07,.08,dark,.19);
+ }
+ for(const axis of ['east','north']){
+  const us=axis==='east'?[-6,-2,2,6,10]:[-8,-4,0,4];
+  for(const u of us){for(const y of [5.6,8.65,11.7,14.75])window(axis,u,y,1.5,2.0);arch(axis,u,18.6,2.8,3.25);}
+  for(const u of us.filter(u=>axis==='east'?u>0:u<0))window(axis,u,1.75,1.8,2.15);
+ }
+ // Rounded stacked bay windows face the intersection.
+ for(const y of [5.6,8.65,11.7,14.75,18.6]){
+  for(const a of [Math.PI/12,Math.PI/4,5*Math.PI/12]){
+   const rot=Math.PI/2+a,px=bx+(r+.15)*Math.cos(a),pz=bz-(r+.15)*Math.sin(a);
+   box(px,y,pz,.91,y>17?2.7:1.95,.11,dark,rot);
+   box(bx+(r+.22)*Math.cos(a),y,pz-.07*Math.sin(a),.78,y>17?2.52:1.78,.10,glass,rot);
+  }
+ }
+ // Dark entrance canopy, wrapping the corner; street-facing address on Grant only.
+ box(east-.2,3.6,north+3.1,2.25,.64,6.1,navy);
+ box(east-3.0,3.6,north-.25,6.2,.64,2.0,navy);
+ label('GRANT PLAZA','HOTEL',east+1.0,3.6,north+3.2,5.7,.58,Math.PI/2,navy);
+ label('GRANT PLAZA','HOTEL',east-3,3.6,north-1.28,5.8,.58,Math.PI,navy);
+ facade('east',-7.2,1.55,2.9,2.7,.13,dark,.15);facade('east',-7.2,1.55,2.60,2.45,.10,glass,.24);facade('east',-7.2,1.55,.10,2.6,.12,cream,.32);
+ label('465','GRANT AVE',east+.34,2.95,z-7.2,1.1,.36,Math.PI/2,navy);
+ // Light metal fire escapes on Grant, entirely overhead.
+ const metal='#c7c5b4',sz=z+1;
+ function rail(a,b){const A=new T.Vector3(...a),B=new T.Vector3(...b),mid=A.clone().add(B).multiplyScalar(.5);const m=mesh(new T.CylinderGeometry(.045,.045,A.distanceTo(B),6),metal,mid.x,mid.y,mid.z);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize());}
+ for(let i=0;i<4;i++){const y=4.65+i*3.05;box(east+.55,y,sz,1.1,.13,3.4,metal);box(east+1.04,y+.77,sz,.07,.07,3.4,metal);for(let k=-3;k<=3;k++)box(east+1.04,y+.4,sz+k*.5,.05,.8,.05,metal);if(i<3){const dir=i%2?1:-1;for(let j=0;j<10;j++){const t=j/9;box(east+.63,y+t*3.05,sz+dir*(t-.5)*3.0,.72,.08,.30,metal);}rail([east+1,y+.6,sz-dir*1.5],[east+1,y+3.65,sz+dir*1.5]);}}
+}
+
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40;box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,20,24,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,20,24,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
  for(let k=0;k<3;k++){const x=col*90+18+k*27,z=-row*80-7.8;if(!placeAsset(imported,'lamp',scene,x,z)){box(x,1.8,z,.13,3.6,.13,'#354b48');box(x,3.64,z,.55,.21,.55,'#e4c780');}}
  if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-8.0);placeAsset(imported,'bin',scene,cx+2,-row*80-8.1);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-9.0);box(cx,.55,cz,1.1,1.1,1.1,'#8e6c50');mesh(new T.SphereGeometry(2.1,9,6),'#55744b',cx,3.5,cz);}
 }
@@ -142,7 +197,7 @@ function roof(cx,y,cz,w,d,rise=1.65,edgeCurl=.5){const v=[], idx=[];const n=12;f
  for(let i=0;i<=n;i++){let x=cx-w/2+i*w/n,c=edgeCurl*Math.pow(Math.abs(x-cx)/(w/2),5);box(x,y+.22+c,cz+d/2,.10,.15,.20,'#e1b46c');box(x,y+.22+c,cz-d/2,.10,.15,.20,'#e1b46c');}
  box(cx,y+rise-.21,cz,w,.15,.20,'#c29a53');}
 const gx=GATE_X,gz=GATE_Z;
-for(const c of gateColliders())rect(c.x,c.z,c.w,c.d);
+for(const c of gateColliders())if(c.z!==gz-4)rect(c.x,c.z,c.w,c.d); // rear lamp colliders follow the street-wide curbside placement
 for(const dx of GATE_POSTS){
  const inner=Math.abs(dx)<5,h=inner?5.2:3.1;
  box(gx+dx,.25,gz,.75,.5,.85,'#aaa69a');
@@ -179,20 +234,27 @@ for(const side of [-1,1]){
  light.target.position.set(gx,5.8,gz);
  light.castShadow=false;scene.add(light,light.target);
 }
-// Rear-side dragon lanterns, based on the Bush and Grant reference.
-for(const side of [-1,1]){
- const x=gx+GATE_LANTERNS[side===-1?0:1],z=gz-4;
- box(x,.3,z,.65,.6,.65,'#863b32');
- for(const y of [.65,.95])mesh(new T.CylinderGeometry(.29,.34,.22,10),'#d6b66d',x,y,z);
- mesh(new T.CylinderGeometry(.11,.20,4.7,12),'#278e83',x,3.35,z);
- for(const y of [1.3,2.2,3.3,4.4])mesh(new T.CylinderGeometry(.18,.18,.12,12),'#278e83',x,y,z);
- const curve=new T.CatmullRomCurve3(Array.from({length:33},(_,i)=>{const t=i/32;return new T.Vector3(x+.18*Math.cos(t*4*Math.PI),4.3+t*1.35,z+.18*Math.sin(t*4*Math.PI));}));
- mesh(new T.TubeGeometry(curve,32,.065,6,false),'#a58a52',0,0,0);
- const glass=new T.Mesh(new T.CylinderGeometry(.29,.25,.85,6),gateGlow);glass.position.set(x,5.95,z);scene.add(glass);
- for(let i=0;i<6;i++){const a=i*Math.PI/3;box(x+.29*Math.cos(a),5.95,z+.29*Math.sin(a),.055,.95,.055,'#80362c');}
- mesh(new T.ConeGeometry(.47,.42,6),'#80362c',x,6.57,z);
- mesh(new T.SphereGeometry(.09,8,6),'#d6b66d',x,6.83,z);
+// Four traditional Chinatown lamps per Grant block: two on each sidewalk.
+const grantLampPositions=[];
+for(let row=0;row<ROWS;row++)for(const side of [-1,1])for(const offset of [24,60]){
+ const x=GATE_X+side*4.72,z=-row*STEP_Z-offset;
+ grantLampPositions.push({x,z});rect(x,z,.65,.65);
+ box(x,.47,z,.65,.6,.65,'#863b32');
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;box(x+.29*Math.cos(a),6.12,z+.29*Math.sin(a),.055,.95,.055,'#80362c');}
 }
+// Instanced decorative details keep all forty lamps inexpensive in VR.
+function lampInstances(geometry,mat,y){
+ const batch=new T.InstancedMesh(geometry,mat,grantLampPositions.length);
+ const obj=new T.Object3D();grantLampPositions.forEach(({x,z},i)=>{obj.position.set(x,y,z);obj.updateMatrix();batch.setMatrixAt(i,obj.matrix);});batch.computeBoundingSphere();scene.add(batch);
+}
+for(const y of [.82,1.12])lampInstances(new T.CylinderGeometry(.29,.34,.22,10),material('#d6b66d'),y);
+lampInstances(new T.CylinderGeometry(.11,.20,4.7,12),material('#278e83'),3.52);
+for(const y of [1.47,2.37,3.47,4.57])lampInstances(new T.CylinderGeometry(.18,.18,.12,12),material('#278e83'),y);
+const lampSpiral=new T.CatmullRomCurve3(Array.from({length:33},(_,i)=>{const t=i/32;return new T.Vector3(.18*Math.cos(t*4*Math.PI),4.47+t*1.35,.18*Math.sin(t*4*Math.PI));}));
+lampInstances(new T.TubeGeometry(lampSpiral,32,.065,6,false),material('#a58a52'),0);
+lampInstances(new T.CylinderGeometry(.29,.25,.85,6),gateGlow,6.12);
+lampInstances(new T.ConeGeometry(.47,.42,6),material('#80362c'),6.74);
+lampInstances(new T.SphereGeometry(.09,8,6),material('#d6b66d'),7);
 // Curved ornamental ceramic ridge dragons, modeled with tube geometry.
 for(const s of [-1,1]){const x=gx+s*2.8,y=7.55;const curve=new T.CatmullRomCurve3(Array.from({length:21},(_,i)=>{const u=i/20;return new T.Vector3(x-s*u*1.55,y+.22+.32*Math.sin(3*Math.PI*u)+.36*u,gz+.15*Math.sin(4*Math.PI*u))}));mesh(new T.TubeGeometry(curve,24,.12,8,false),'#408568',0,0,0);mesh(new T.SphereGeometry(.19,9,6),'#638955',x-s*1.55,y+.58,gz);mesh(new T.SphereGeometry(.10,8,6),'#d1a15b',x-s*1.73,y+.59,gz);}
 // Dragon Gate ornamental details.
@@ -210,7 +272,7 @@ for(const dx of GATE_POSTS){
 label('天下為公','CHINATOWN',gx,5.55,gz+.85,3.8,.52,0,'#234e43');
 label('天下為公','CHINATOWN',gx,5.55,gz-.85,3.8,.52,Math.PI,'#234e43');
 for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-8.2;if(placeAsset(imported,'newsstand',scene,x,z,{w:3.2,h:2.4,d:1.15}))rect(x,z,3.2,1.15);}
-const lanternG=new T.SphereGeometry(.40,10,8);for(let row=0;row<ROWS;row++){for(let i=0;i<3;i++){if(row===GATE_ROW&&i===0)continue;const z=-row*80-18-i*20;for(const side of [-1,1]){box(GATE_X+side*8.2,2.5,z,.09,5,.09,'#58645b');mesh(lanternG,'#a83027',GATE_X+side*8.2,4.35,z);box(GATE_X+side*8.2,3.9,z,.08,.2,.08,'#d9a449');}}}
+// The former wall-adjacent Grant lantern poles are replaced by the curbside Chinatown lamps above.
 // Batch identical shop sign textures/meshes for VR-friendly rendering.
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
