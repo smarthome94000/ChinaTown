@@ -1,19 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {COLS,ROWS,STEP_X,STEP_Z,northSouth,eastWest,GATE_COL,GATE_ROW,GRANT_ROAD_HALF,GRANT_BUILDING_EDGE} from '../public/layout.js';
+import {COLS,ROWS,STEP_X,STEP_Z,northSouth,eastWest,GATE_COL,GATE_ROW} from '../public/layout.js';
 import {SIGN_HEIGHT,BLADE_WIDTH,BLADE_HEIGHT,BLADE_DEPTH,intersectionSigns,allIntersectionSigns,renderStreetSigns} from '../public/street-signs.js';
-test('all street name poles remain, with Grant curbside and clear of storefronts',()=>{
+test('all street name poles remain, with Grant signs at the former signal locations',()=>{
  const plans=allIntersectionSigns();assert.equal(plans.length,77);assert.equal(plans.length,(COLS+1)*(ROWS+1));assert.equal(SIGN_HEIGHT,7.2);
  for(const p of plans){
   assert.ok(!('signal' in p)&&!('lights' in p));
   const dx=p.pole.x-p.col*STEP_X,dz=p.pole.z+p.row*STEP_Z;
   if(p.col===GATE_COL){
-   assert.ok(Math.abs(dx-GRANT_ROAD_HALF-.42)<1e-9);
-   assert.ok(Math.abs(Math.abs(dz)-8.42)<1e-9);
-   assert.equal(Math.sign(dz),p.row===0?-1:1);
-   assert.ok(dx-.12>GRANT_ROAD_HALF);
-   assert.ok(dx+BLADE_WIDTH+.12<GRANT_BUILDING_EDGE);
+   assert.equal(dx,9);
+   assert.equal(dz,9);
+   // The former signal offset keeps blades on the cross-street sidewalk.
+   assert.ok(dz+BLADE_WIDTH+.12<15);
   }else{assert.equal(dx,8);assert.equal(dz,13);}
  }
 });
