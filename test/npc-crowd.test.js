@@ -34,3 +34,30 @@ test('98 NPCs render with two instanced batches and independent animation',()=>{
  const clerk=crowd.descriptors[97],part=clerk.parts.find(p=>p.shape==='box'),offset=part.slot*16;
  assert.deepEqual(mesh.instanceMatrix.array.slice(offset,offset+16),before.slice(offset,offset+16));
 });
+
+test('every NPC has a male or female face with visible individual features',()=>{
+ const styles=Array.from({length:90},(_,i)=>npcStyle(i)).concat(Array.from({length:8},(_,i)=>npcStyle(i,'clerk')));
+ assert.deepEqual(new Set(styles.map(s=>s.gender)),new Set(['woman','man']));
+ for(const s of styles){
+  const parts=npcParts(s);
+  for(const [feature,count] of [['eye',2],['pupil',2],['brow',2],['nose',1],['mouth',1],['ear',2]])assert.equal(parts.filter(p=>p.feature===feature).length,count);
+  for(const p of parts.filter(p=>['pupil','mouth','nose'].includes(p.feature)))assert.ok(p.z-p.d/2<-.15);
+  if(s.glasses)assert.ok(parts.filter(p=>p.feature==='glasses').length===8);
+  assert.ok(parts.every(p=>p.rz===undefined||Number.isFinite(p.rz)));
+ }
+});
+test('all NPCs have full sleeve and leg coverage with contrasting clothing colors',()=>{
+ for(let i=0;i<98;i++){
+  const s=npcStyle(i,i<90?'pedestrian':'clerk'),parts=npcParts(s);
+  for(const joint of ['legL','legR']){
+   const legs=parts.filter(p=>p.joint===joint);
+   assert.ok(legs.every(p=>p.color!==s.skin));
+   assert.ok(legs.some(p=>p.y+p.h/2>=.88));assert.ok(legs.some(p=>p.y-p.h/2<=.10));
+  }
+  for(const joint of ['armL','armR']){
+   const limbs=parts.filter(p=>p.joint===joint);
+   assert.equal(limbs.filter(p=>p.color===s.skin).length,1);
+   assert.ok(limbs.some(p=>p.y>1&&p.y-p.h/2<.96&&p.color===s.top));
+  }
+ }
+});
