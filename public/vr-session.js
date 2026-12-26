@@ -1,0 +1,39 @@
+// Keep a genuine immersive session request in the click event; never fake headset support.
+export function xrEnvironment({xr,secure=true,allowed=true}={}) {
+ if(!secure)return 'insecure';
+ if(!allowed)return 'blocked';
+ if(!xr||typeof xr.requestSession!=='function')return 'no-api';
+ return 'available';
+}
+export async function probeVR(env) {
+ const state=xrEnvironment(env);
+ if(state!=='available')return state;
+ try {return await env.xr.isSessionSupported('immersive-vr')?'ready':'no-headset';}
+ catch {return 'check-failed';}
+}
+export function requestVR(xr){
+ return xr.requestSession('immersive-vr',{optionalFeatures:['local-floor','bounded-floor']});
+}
+export async function chooseReferenceSpace(session){
+ try {await session.requestReferenceSpace('local-floor');return {type:'local-floor',height:0};}
+ catch {await session.requestReferenceSpace('local');return {type:'local',height:1.67};}
+}
+export function vrMessage(state){
+ switch(state){
+ case 'insecure':return 'Use the HTTPS version of Chinatown.';
+ case 'blocked':return 'Open Chinatown directly in a new browser tab instead of an embedded preview.';
+ case 'no-api':return 'This browser has no WebXR API. On PC, open the direct HTTPS link in a current WebXR-capable browser with SteamVR running.';
+ case 'no-headset':return 'No immersive headset detected yet. Start SteamVR, confirm the headset is ready, then retry.';
+ case 'check-failed':return 'Headset detection failed. You can still retry Enter VR.';
+ default:return 'Headset detected. Select Enter VR.';
+ }
+}
+export function vrError(error){
+ switch(error?.name){
+ case 'NotSupportedError':return 'No compatible immersive session. Check that SteamVR is running and is the active OpenXR runtime.';
+ case 'SecurityError':case 'NotAllowedError':return 'VR access was denied. Open the direct HTTPS page, allow the browser prompt and click Enter VR again.';
+ case 'InvalidStateError':return 'Another VR session may be active or the page is not focused. Close the other VR experience and retry.';
+ case 'AbortError':return 'The headset connection was interrupted. Check SteamVR and retry.';
+ default:return 'Could not start immersive VR. Check SteamVR and retry.'+(error?.name?' ('+error.name+')':'');
+ }
+}
