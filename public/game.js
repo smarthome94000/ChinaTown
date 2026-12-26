@@ -81,7 +81,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
 }
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40;box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const x=col*90+25+k*20,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;building(x,z,20,24,10+Math.floor(rand()*5)*3,palette[Math.floor(rand()*palette.length)],shop,f?-1:1,streetSide(k));}
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;building(x,z,20,24,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
  for(let k=0;k<3;k++){const x=col*90+18+k*27,z=-row*80-7.8;if(!placeAsset(imported,'lamp',scene,x,z)){box(x,1.8,z,.13,3.6,.13,'#354b48');box(x,3.64,z,.55,.21,.55,'#e4c780');}}
  if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-8.0);placeAsset(imported,'bin',scene,cx+2,-row*80-8.1);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-9.0);box(cx,.55,cz,1.1,1.1,1.1,'#8e6c50');mesh(new T.SphereGeometry(2.1,9,6),'#55744b',cx,3.5,cz);}
 }
@@ -107,6 +107,20 @@ for(const side of [-1,1]){
  light.position.set(gx,1.0,gz+side*7);
  light.target.position.set(gx,6.8,gz);
  light.castShadow=false;scene.add(light,light.target);
+}
+// Rear-side dragon lanterns, based on the Bush and Grant reference.
+for(const side of [-1,1]){
+ const x=gx+side*7.2,z=gz-4;
+ box(x,.3,z,.65,.6,.65,'#863b32');
+ for(const y of [.65,.95])mesh(new T.CylinderGeometry(.29,.34,.22,10),'#d6b66d',x,y,z);
+ mesh(new T.CylinderGeometry(.11,.20,4.7,12),'#278e83',x,3.35,z);
+ for(const y of [1.3,2.2,3.3,4.4])mesh(new T.CylinderGeometry(.18,.18,.12,12),'#278e83',x,y,z);
+ const curve=new T.CatmullRomCurve3(Array.from({length:33},(_,i)=>{const t=i/32;return new T.Vector3(x+.18*Math.cos(t*4*Math.PI),4.3+t*1.35,z+.18*Math.sin(t*4*Math.PI));}));
+ mesh(new T.TubeGeometry(curve,32,.065,6,false),'#a58a52',0,0,0);
+ const glass=new T.Mesh(new T.CylinderGeometry(.29,.25,.85,6),gateGlow);glass.position.set(x,5.95,z);scene.add(glass);
+ for(let i=0;i<6;i++){const a=i*Math.PI/3;box(x+.29*Math.cos(a),5.95,z+.29*Math.sin(a),.055,.95,.055,'#80362c');}
+ mesh(new T.ConeGeometry(.47,.42,6),'#80362c',x,6.57,z);
+ mesh(new T.SphereGeometry(.09,8,6),'#d6b66d',x,6.83,z);
 }
 // Dragon Gate ornamental details.
 for(const [x,y,w,d] of [[gx,7.05,20,4],[gx,9,13,3.1],[gx-10.45,6.25,5.2,3],[gx+10.45,6.25,5.2,3]]){
