@@ -22,7 +22,7 @@ Open http://localhost:4173. WebGL2 and hardware acceleration recommended.
 - 60 city blocks (10 north–south rows × 6 east–west columns) with original procedural multi-story facades, storefronts, street signs, sidewalks, lane markings, crosswalks, traffic lights.
 - Dragon Gate at Bush/Grant oriented south; default walking start south of the gate looking north.
 - Eight open shop interiors with simple fictional menus and clerk greetings.
-- Walking NPCs and exactly two moving autonomous ambient vehicles (white and light blue; original generic models, no affiliation). Parked cars have been removed.
+- Walking NPCs and ten moving autonomous ambient vehicles (five white and five light blue; original generic models, no affiliation). Parked cars have been removed.
 - Street and aerial cameras, map and collision checks for buildings; no economy, driving, real traffic routing, or advanced NPC AI yet.
 - The lighting toggle approximates day and night; signals are decorative and terrain is flat. This is a stylized 3D prototype, not photorealistic.
 
@@ -41,7 +41,7 @@ Grant remains at column 3 of 6 and Bush moves five blocks south from row 6 to ro
 Open the public HTTPS site in a WebXR-compatible headset browser. Select **Enter VR** if available. Head movement controls view, the left thumbstick walks and the right thumbstick snap turns 30°. A single controller can walk. Desktop controls remain unchanged. VR is a walking-only preview; shop menus and other desktop panels are not yet immersive. No physical headset testing has been completed; terrain is still flat.
 
 ## Autonomous crossover upgrade
-Both moving cars use the original lightweight, fully 3D mesh in `public/autonomous-car.js`, with sculpted bodywork, wheel arches, wheels that roll, a roof lidar housing, cameras and lights. `vehicle-preview.html` displays the exact runtime asset from 16 horizontal rotational angles plus top and bottom, with paint and wireframe controls. No parked vehicles are generated. The original PC and WebXR walking modes are preserved; headset testing remains pending.
+All moving cars use the original lightweight, fully 3D mesh in `public/autonomous-car.js`, with sculpted bodywork, wheel arches, wheels that roll, a roof lidar housing, cameras and lights. `vehicle-preview.html` displays the exact runtime asset from 16 horizontal rotational angles plus top and bottom, with paint and wireframe controls. No parked vehicles are generated. The original PC and WebXR walking modes are preserved; headset testing remains pending.
 
 ## North–south storefront update
 All 240 exposed side façades of the corner buildings now have sidewalk-facing display windows, framed closed shop doors, signs and red-and-white canopies. East–west storefront canopies use the same red-and-white palette; green roof and lantern details unrelated to awnings remain unchanged. Storefront trim is instanced, and identical signs share texture/material batches. The existing eight enterable shops remain functional; extra side façades are decorative storefronts.
@@ -62,3 +62,6 @@ Recessed the horizontal beige cornice on all 240 north–south storefronts: its 
 
 ## Valve / SteamVR compatibility alignment with Cyber Chess
 After the user confirmed their headset works in other games, compared Cyber Chess's real VR startup: XR-compatible WebGL context, only optional local-floor, makeXRCompatible, and XRWebGLLayer. Chinatown now requests the same optional feature and prepares an explicit XR-compatible WebGL2 context (the city renderer requires WebGL2). The Three r170 build applies a small guarded compatibility patch: legacy XRWebGLLayer is used unless the session actually negotiated the layers feature. Errors distinguish request, graphics context, reference space and render layer instead of blaming the headset for all NotSupportedError failures. Automated regression tests cover both base/projection layer paths. Physical headset verification remains pending.
+
+## Ten-car autonomous fleet
+Added eight more moving autonomous crossover vehicles for a total of ten (Waymo 1–10), five white and five light blue. The fleet now follows six staggered, right-hand neighborhood circuits sharing roads on opposite lanes, using rounded turns and a continuous 8-unit/s cruising speed. No parked cars added. Automated route checks cover spawn spacing, roadway and Dragon Gate clearance, movement and loop wrapping. This is ambient game traffic, not full traffic AI. Valve SteamVR troubleshooting is paused at the user's request; the previous compatibility build did not resolve their physical headset connection.
