@@ -1,5 +1,7 @@
 import * as T from './vendor/three.module.js';
 import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
+import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement} from './business-signs.js';
+import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {makeAutonomousCar} from './autonomous-car.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
@@ -10,14 +12,14 @@ try{renderer=new T.WebGLRenderer({antialias:true});}catch(e){$('status').textCon
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;$('world').append(renderer.domElement);
 scene.background=new T.Color('#a7c7db');scene.fog=new T.Fog('#a7c7db',180,950);
 const hemi=new T.HemisphereLight('#dcefff','#75664e',2.2), sun=new T.DirectionalLight('#fff1d1',2.8);sun.position.set(-230,360,170);scene.add(hemi,sun);
-const imported=await loadImportedAssets();
+const [imported]=await Promise.all([loadImportedAssets(),loadSignFont()]);
 const batches=new Map(), rects=[], signBatches=new Map(), rand=(()=>{let s=280;return ()=>((s=Math.imul(s,1664525)+1013904223|0)>>>0)/4294967296})();
 const palette=['#b99d85','#b77c65','#c6b9a2','#d2c4a3','#927c6e','#d0ae91','#aab4a2','#c2a584','#b5b4a4'];
 const materials=new Map(), material=c=>{if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.84}));return materials.get(c)};
 function box(x,y,z,w,h,d,c,ry=0){if(!batches.has(c))batches.set(c,[]);batches.get(c).push([x,y,z,w,h,d,ry]);}
 const rect=(x,z,w,d)=>rects.push({x,z,w,d});
 function mesh(g,c,x,y,z,parent=scene){const m=new T.Mesh(g,material(c));m.position.set(x,y,z);parent.add(m);return m}
-function label(text,sub,x,y,z,w,h,rotation=0,bg='#253f37'){const key=JSON.stringify([text,sub,bg]);let b=signBatches.get(key);if(!b){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const c=cv.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,512,128);c.strokeStyle='#d0b36d';c.lineWidth=5;c.strokeRect(6,6,500,116);c.fillStyle='#fff2ce';c.textAlign='center';c.font='bold 39px Georgia';c.fillText(text,256,53,484);c.font='27px sans-serif';c.fillText(sub,256,99,484);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;b={material:new T.MeshBasicMaterial({map:t,side:T.DoubleSide}),placements:[]};signBatches.set(key,b);}b.placements.push([x,y,z,w,h,rotation]);}
+function label(text,sub,x,y,z,w,h,rotation=0,bg='#253f37'){const key=JSON.stringify([text,sub,bg]);let b=signBatches.get(key);if(!b){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const c=cv.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,512,128);c.strokeStyle='#d0b36d';c.lineWidth=5;c.strokeRect(6,6,500,116);c.fillStyle='#fff2ce';c.textAlign='center';c.font='bold 39px ChinatownSigns, Georgia, sans-serif';c.fillText(text,256,53,484);c.font='27px ChinatownSigns, sans-serif';c.fillText(sub,256,99,484);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;b={material:new T.MeshBasicMaterial({map:t,side:T.DoubleSide}),placements:[]};signBatches.set(key,b);}b.placements.push([x,y,z,w,h,rotation]);}
 box(CITY_WIDTH/2,-.35,-CITY_DEPTH/2,CITY_WIDTH+50,.6,CITY_DEPTH+60,'#53595a');
 const road=14, sidewalk='#a7a39b';
 for(let i=0;i<=COLS;i++){const x=i*STEP_X;for(let j=0;j<ROWS;j++){let z=-j*STEP_Z-40;box(x,.01,z,.12,.018,STEP_Z-17,'#d8ba56');for(let k=-26;k<=26;k+=8)box(x-3.4,.02,z+k,.12,.022,4,'#d5d1c2');}}
@@ -26,7 +28,10 @@ for(let c=0;c<=COLS;c++)for(let r=0;r<=ROWS;r++){const x=c*90,z=-r*80;for(let n=
   box(x+9,1.8,z+9,.13,3.6,.13,'#374b48');box(x+9,3.4,z+9,.36,.86,.36,'#263431');box(x+9,3.55,z+9.2,.15,.15,.05,'#e35d46');box(x+9,3.21,z+9.2,.15,.15,.05,'#78ce81');
   if(c===GATE_COL||c===SHOP_COL){label(eastWest[r],northSouth[c],x+9,2.8,z+9.3,2.7,.68,0,'#305d42');}
 }
-const shopNames=['茶館 · TEA','GROCERY · 市場','BAKERY · 餅家','HERBAL SHOP','NOODLE HOUSE','GIFTS · 禮品','DIM SUM','BOOKS · 書店','FLOWERS','CAFÉ'];
+function businessLabel(b,x,y,z,w,h,rotation,vertical=false){const style=SIGN_PALETTES[b.style],key=JSON.stringify(['business',b.han,b.en,b.style,vertical]);let batch=signBatches.get(key);if(!batch){const cv=document.createElement('canvas');cv.width=vertical?128:768;cv.height=vertical?384:128;const c=cv.getContext('2d'),W=cv.width,H=cv.height;c.fillStyle=style.bg;c.fillRect(0,0,W,H);c.strokeStyle=style.border;c.lineWidth=5;c.strokeRect(6,6,W-12,H-12);c.strokeStyle=style.fg;c.lineWidth=1;c.strokeRect(12,12,W-24,H-24);c.fillStyle=style.fg;c.textAlign='center';c.textBaseline='middle';if(vertical){const chars=[...b.han],size=Math.min(66,Math.floor(310/chars.length));c.font='bold '+size+'px ChinatownSigns, sans-serif';chars.forEach((ch,i)=>c.fillText(ch,W/2,25+(i+.5)*310/chars.length,W-25));c.font='bold 11px sans-serif';c.fillText(b.en,W/2,H-20,W-20);}else{c.font='bold 67px ChinatownSigns, sans-serif';c.fillText(b.han,W/2,49,W-40);c.font='bold 22px sans-serif';c.fillText(b.en,W/2,101,W-36);}const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;batch={material:new T.MeshBasicMaterial({map:texture,side:T.FrontSide}),placements:[]};signBatches.set(key,batch);}batch.placements.push([x,y,z,w,h,rotation]);}
+function addBusinessSigns(b,x,z,w,d,front,side){for(const f of businessFaces(x,z,w,d,front,side)){const horizontal=fasciaPlacement(f);businessLabel(b,...horizontal);
+ const p=bladePlacement(f);box(...p.body,'#252e33');for(const bracket of p.brackets)box(...bracket,'#43494a');for(const plane of p.planes)businessLabel(b,plane.x,plane.y,plane.z,p.w,p.h,plane.rotation,true);
+}}
 function building(x,z,w,d,h,color,shop,front=1,side=0){
   // Use consistent rectangular procedural buildings; imported curved shells are excluded.
   const face=z+d/2*front, back=z-d/2*front, upper=h-3.8;
@@ -40,14 +45,15 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
     box(x,0.55,z-4,5,1.1,1.2,'#81583c');box(x,1.13,z-4,5.2,.15,1.35,'#d3ac76');rect(x,z-4,5.2,1.35);
     for(let k=0;k<4;k++){box(x-7,1.35+k*.65,z-4,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(x-7,1.55+k*.65,z-5.6+q*.7,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
     rect(x-7,z-4,1.3,4);box(x+7,.65,z-4,2,1.3,3,'#9d563b');rect(x+7,z-4,2,3);
-    label(shop.name,shop.han,x,3.35,face+.16,w*.88,.94,0,'#732c26');shop.entry={x,z:face+1.6};shop.counter={x,z:z-2.4};
+    shop.entry={x,z:face+1.6};shop.counter={x,z:z-2.4};
     const clerk=person('#b86038');clerk.position.set(x,0,z-5.2);scene.add(clerk);
   }else{box(x,1.9,z,w,3.8,d,'#77736a');rect(x,z,w,d);for(let i=0;i<3;i++){let px=x+(i-1)*w/3;box(px,1.45,face,w/3-.5,2.7,.17,'#47605d');box(px,1.45,face+front*.12,.13,2.7,.1,'#a6a59b');}
-    if(front===1)label(shopNames[Math.floor(rand()*shopNames.length)],'LOCAL BUSINESS',x,3.3,face+.13,w*.85,.86,0,rand()>.5?'#7d352d':'#314f40');
+    if(front===1){rand();rand();} // preserve seeded building appearance
   }
   rand(); // preserve the seeded neighborhood layout
   for(const p of canopyParts(x,z,w,d,'z',front))box(...p);
-  if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts)box(...p);const a=sf.sign;const name=shop?shop.name:shopNames[Math.abs(Math.round(x*3+z*5))%shopNames.length];label(name,shop?shop.han:'LOCAL BUSINESS',a.x,a.y,a.z,a.w,a.h,a.rotation,'#732c26');}
+  if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts)box(...p);}
+  addBusinessSigns(businessFor(x,z,shop),x,z,w,d,front,side);
   for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
     if(rand()>.55){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
   }
