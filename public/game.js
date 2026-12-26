@@ -79,9 +79,57 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
   for(let k=0;k<Math.floor(w/4);k++)box(x-w/2+2+k*4,h-.23,face+.09,2.8,.22,.23,'#d5c4a0');
   box(x+5,h+1.05,z-3,3.2,1.2,3,'#6a6c66');
 }
+
+ // Real-world directory: each confirmed address is an independent, editable record.
+ const realLocations=[{id:'480-grant',name:'480 Grant Avenue',address:'480 Grant Ave, San Francisco, CA 94108',category:'Corner retail building',description:'Southeast corner of Grant Avenue and Pine Street. Store name awaiting confirmation.',row:1,col:GATE_COL,half:1,slot:0,x:GATE_X+18,z:-STEP_Z-53,entry:{x:GATE_X+6,z:-2*STEP_Z+18},mapX:GATE_X+12,mapZ:-2*STEP_Z+18}];
+ function model480Grant(x,z,w,d){
+  const west=x-w/2,north=z-d/2,H=12.2,brick='#b39b79',cream='#c3a77d',frame='#303b38',glass='#46585b',orange='#9d5839',green='#6b9c83',red='#8d3834';
+  // Same ground footprint as the replaced building; all awnings remain overhead.
+  rect(x,z,w,d);box(x,6.1,z,w,H,d,brick);box(x,12.25,z,w+.18,.32,d+.18,'#5e625c');box(x,12.48,z,w+.3,.14,d+.3,'#383f3b');
+  const facade=(axis,u,y,width,height,depth,color,offset=.05)=>axis==='north'?box(x+u,y,north-offset,width,height,depth,color):box(west-offset,y,z+u,depth,height,width,color);
+  function windowBay(axis,u,y,width,height,clipped=false){
+   if(clipped){
+    const a=width/2,b=height/2,c=.5,sh=new T.Shape();sh.moveTo(-a,-b);sh.lineTo(a,-b);sh.lineTo(a,b-c);sh.lineTo(a-c,b);sh.lineTo(-a+c,b);sh.lineTo(-a,b-c);sh.closePath();
+    const panel=mesh(new T.ShapeGeometry(sh),frame,axis==='north'?x+u:west-.07,y,axis==='north'?north-.07:z+u);panel.rotation.y=axis==='north'?Math.PI:-Math.PI/2;
+    const inside=mesh(new T.ShapeGeometry(sh),glass,axis==='north'?x+u:west-.1,y,axis==='north'?north-.1:z+u);inside.rotation.y=panel.rotation.y;inside.scale.set(.93,.91,1);
+   }else{facade(axis,u,y,width,height,.12,frame,.08);facade(axis,u,y,width-.16,height-.16,.12,glass,.16);}
+   for(const v of [-width/4,0,width/4])facade(axis,u+v,y,.055,height*.88,.10,frame,.23);
+   if(!clipped)facade(axis,u,y+height*.23,width-.1,.065,.09,frame,.23);
+  }
+  for(const axis of ['west','north']){
+   const len=axis==='west'?d:w;
+   facade(axis,0,1.75,len,3.5,.14,orange,.02);
+   for(let i=0;i<Math.floor(len/3.2);i++){const u=-len/2+1.65+i*3.2;windowBay(axis,u,1.9,2.75,2.8);facade(axis,u,.57,2.7,.18,.10,'#5b4834',.24);}
+   facade(axis,0,5.25,len,3.4,.09,cream,.03);
+   for(let i=0;i<Math.floor(len/4);i++){const u=-len/2+2.1+i*4;windowBay(axis,u,5.3,3.35,2.45,true);windowBay(axis,u,9.4,3.05,2.8);}
+   for(const y of [3.58,7.12,7.34,11.78,12.1])facade(axis,0,y,len,.13,.14,'#a58b68',.10);
+   for(let y=7.55;y<12;y+=.22){facade(axis,0,y,len,.017,.025,'#a08b6d',.035);for(let u=-len/2+.45+(Math.round(y/.22)%2)*.4;u<len/2;u+=.85)facade(axis,u,y+.10,.016,.19,.025,'#a08b6d',.04);}
+   // Sloped, muted-green corner awning and dark-green valance.
+   const aw=axis==='west'?d:w;const canopy=mesh(new T.BoxGeometry(axis==='north'?aw+.85:1.55,.13,axis==='north'?1.55:aw+.85),green,axis==='north'?x:west-.72,3.62,axis==='north'?north-.72:z);
+   if(axis==='north')canopy.rotation.x=.34;else canopy.rotation.z=-.34;
+   facade(axis,0,3.34,aw+.85,.32,.13,'#537d6a',1.4);
+  }
+  // Distinct corner turret with tan lattice parapet, red upturned roof and flagpole.
+  const tx=west+2.75,tz=north+2.75,TW=5.5;
+  box(tx,13.1,tz,TW,3.2,TW,brick);box(tx,15.35,tz,TW,2.5,TW,cream);
+  for(const axis of ['north','west']){
+   const u=axis==='north'?tx-x:tz-z;windowBay(axis,u,13.0,1.4,2.0);windowBay(axis,u,15.95,2.1,1.45,true);
+   facade(axis,u,14.65,TW,.75,.10,'#c9ac80',.10);for(let n=-1;n<=1;n++){const v=u+n*1.7;facade(axis,v,14.65,1.4,.57,.07,'#ad9069',.18);const a=axis==='north'?mesh(new T.BoxGeometry(1.48,.065,.07),cream,x+v,14.65,north-.27):mesh(new T.BoxGeometry(.07,.065,1.48),cream,west-.27,14.65,z+v);const b=a.clone();scene.add(b);if(axis==='north'){a.rotation.z=.38;b.rotation.z=-.38;}else{a.rotation.x=.38;b.rotation.x=-.38;}}
+  }
+  box(tx,16.6,tz,6.15,.28,6.15,red);
+  // Four pitched roof faces, with a gently turned-up rim at each corner.
+  const R=3.25,Y=16.65,ridge=18.0;
+  const p=[[-R,0,-R],[R,0,-R],[R,0,R],[-R,0,R],[0,ridge-Y,-1.9],[0,ridge-Y,1.9]];
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p.flat(),3));geo.setIndex([0,1,4,1,2,5,1,5,4,2,3,5,3,0,4,3,4,5]);geo.computeVertexNormals();const roofMesh=new T.Mesh(geo,new T.MeshStandardMaterial({color:red,side:T.DoubleSide,roughness:.66}));roofMesh.position.set(tx,Y,tz);scene.add(roofMesh);
+  for(const a of [-1,1])for(const b of [-1,1]){const curve=new T.CatmullRomCurve3([new T.Vector3(tx+a*2.6,Y+.04,tz+b*2.8),new T.Vector3(tx+a*3.2,Y+.05,tz+b*3.2),new T.Vector3(tx+a*3.37,Y+.35,tz+b*3.37)]);mesh(new T.TubeGeometry(curve,10,.11,6,false),red,0,0,0);}
+  for(let v=-2.5;v<=2.5;v+=.7){box(tx+v,16.51,tz-3,.16,.21,.55,cream);box(tx-3,16.51,tz+v,.55,.21,.16,cream);}
+  mesh(new T.CylinderGeometry(.035,.08,5.3,8),red,tx,20.55,tz);
+  label('480','GRANT AVE',tx,3.04,north-.33,1.05,.38,Math.PI,'#594d37');
+ }
+
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40;box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;building(x,z,20,24,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,20,24,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
  for(let k=0;k<3;k++){const x=col*90+18+k*27,z=-row*80-7.8;if(!placeAsset(imported,'lamp',scene,x,z)){box(x,1.8,z,.13,3.6,.13,'#354b48');box(x,3.64,z,.55,.21,.55,'#e4c780');}}
  if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-8.0);placeAsset(imported,'bin',scene,cx+2,-row*80-8.1);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-9.0);box(cx,.55,cz,1.1,1.1,1.1,'#8e6c50');mesh(new T.SphereGeometry(2.1,9,6),'#55744b',cx,3.5,cz);}
 }
@@ -254,11 +302,12 @@ function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;
 function el(tag,txt){const n=document.createElement(tag);if(txt)n.textContent=txt;return n;}
 function drawMap(cv,big=false){const c=cv.getContext('2d'),w=cv.width,h=cv.height,pad=big?80:10,py=big?38:10,xx=x=>pad+x/CITY_WIDTH*(w-pad-(big?28:10)),zz=z=>h-py+z/CITY_DEPTH*(h-py*2);c.fillStyle='#202e2e';c.fillRect(0,0,w,h);for(let i=0;i<COLS;i++)for(let j=0;j<ROWS;j++){c.fillStyle=(i+j)%2?'#686b5a':'#52665c';c.fillRect(xx(i*STEP_X)+3,zz(-(j+1)*STEP_Z)+3,xx(STEP_X)-xx(0)-6,zz(0)-zz(-STEP_Z)-6);}c.strokeStyle='#b8b1a1';c.lineWidth=big?1.5:1;for(let i=0;i<=COLS;i++){c.beginPath();c.moveTo(xx(i*STEP_X),zz(0));c.lineTo(xx(i*STEP_X),zz(-CITY_DEPTH));c.stroke();}for(let j=0;j<=ROWS;j++){c.beginPath();c.moveTo(xx(0),zz(-j*STEP_Z));c.lineTo(xx(CITY_WIDTH),zz(-j*STEP_Z));c.stroke();}
- if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
-function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Gold squares: walkable shops · Red: Dragon Gate · Cream: your position.'));showPanel(wrap);drawMap(cv,true);}
+ if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}if(big)for(const p of realLocations){c.fillStyle='#67d9f0';c.beginPath();c.arc(xx(p.mapX),zz(p.mapZ),5,0,Math.PI*2);c.fill();}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
+function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Cyan: real-world address · Gold: walkable shops · Red: Dragon Gate · Cream: your position.'));for(const p of realLocations){const b=el('button',p.name);b.onclick=()=>showRealLocation(p);wrap.append(b);}showPanel(wrap);drawMap(cv,true);}
 $('map').onclick=map;
 $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard controls'));for(const [name,code] of Object.entries(keys)){const l=el('label',name[0].toUpperCase()+name.slice(1));const input=el('input');input.value=keyName(code);input.readOnly=true;input.setAttribute('aria-label','Rebind '+name);input.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab'].includes(e.code))return;if(Object.entries(keys).some(([k,v])=>k!==name&&v===e.code)){input.value='In use';return;}keys[name]=e.code;input.value=keyName(e.code);localStorage.setItem('ct-controls',JSON.stringify(keys));setView();};l.append(input);wrap.append(l);}const reset=el('button','Reset defaults');reset.onclick=()=>{keys={...defaults};localStorage.removeItem('ct-controls');$('settings').click();setView();};wrap.append(reset,el('p','Click a binding and press a new key. Drag to look around on touchscreens.'));showPanel(wrap)};
-function interact(){if(!near)return;const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),el('p','“'+near.greeting+'”'),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
+function showRealLocation(p){const wrap=el('div');wrap.append(el('h2',p.name),el('p',p.address),el('p',p.category),el('p',p.description));showPanel(wrap);}
+function interact(){if(!near)return;if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),el('p','“'+near.greeting+'”'),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
 $('interactTouch').onclick=interact;
 window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(Object.values(keys).includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Escape'){closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact)interact();else pressed.add(e.code);});
 window.addEventListener('keyup',e=>pressed.delete(e.code));window.addEventListener('blur',()=>pressed.clear());
@@ -274,7 +323,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  for(const c of cars){const p=advanceTraffic(c,dt);c.g.userData.roll(p.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back')),s=Number(active('right'))-Number(active('left')),spd=(active('run')?7:3.7)*dt/(Math.hypot(f,s)||1);let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
- near=shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near;if(near)$('prompt').textContent=keyName(keys.interact)+' · '+near.name+' — View menu / greet clerk';
+ near=realLocations.find(p=>Math.hypot(pos.x-p.entry.x,pos.z-p.entry.z)<4.5||Math.hypot(pos.x-p.x,pos.z-(p.z-15))<6)||shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near;if(near)$('prompt').textContent=keyName(keys.interact)+' · '+near.name+(near.id?' — View building information':' — View menu / greet clerk');
  }
  else{$('prompt').hidden=true;near=null;}
  if(renderer.xr.isPresenting){player.visible=false;}
