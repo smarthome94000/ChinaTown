@@ -8,6 +8,7 @@ export const commercial={...rule(2,'west'),name:'Commercial St',row:4.5,westCol:
 // North-south passages: grid-aligned, two lanes, southbound only.
 // Match Grant's four-unit curb-to-wall sidewalk; leave the other streets unchanged.
 export const ALLEY_SIDEWALK_WIDTH=4;
+export const COMMERCIAL_SIDEWALK_WIDTH=ALLEY_SIDEWALK_WIDTH;
 export const northSouthAlleys=[
  {...rule(2,'south'),name:'Waverly Place',col:2,x:2*STEP_X+54,southRow:4,northRow:6,westSlots:2},
  {...rule(2,'south'),name:'Walter U Lum Place',col:3,x:3*STEP_X+34,southRow:5,northRow:6,westSlots:1},
@@ -34,5 +35,5 @@ export function isCrossing(x,z){const r=Math.max(0,Math.min(ewRules.length-1,Mat
 
 // Match the existing four-lane east-west sidewalk, from curb to facade.
 export const EW_SIDEWALK_WIDTH=7;
-export const facadeSetback=rule=>rule.half+EW_SIDEWALK_WIDTH;
+export const facadeSetback=rule=>rule.half+(rule===commercial?COMMERCIAL_SIDEWALK_WIDTH:EW_SIDEWALK_WIDTH);
 export function frontage(row,half,isCommercial=false){const street=half?row+1:row,outer=facadeSetback(ewRules[street]);const a=half?STEP_Z-outer:outer,b=isCommercial?STEP_Z/2+(half?1:-1)*facadeSetback(commercial):(half?STEP_Z/2+1:STEP_Z/2-1);const depth=Math.abs(b-a);return {center:-row*STEP_Z-(a+b)/2,depth};}

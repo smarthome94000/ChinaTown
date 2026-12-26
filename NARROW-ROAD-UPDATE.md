@@ -7,3 +7,5 @@ Sidewalk refinement: uniform seven-unit curb-to-facade clearance on east-west st
 Dec 26 alley refinement: Waverly Place, Wentworth Place and Walter U Lum Place retain two southbound lanes (8 units total). Sidewalks are reduced from seven to four units on both alley sides, matching Grant's narrow sidewalk profile; adjacent building footprints and colliders extend 3 units toward each alley. Other street widths and sidewalks remain unchanged.
 
 Grant and all narrow two-lane streets: continuous curb-aligned sidewalk corners and subtle slab joints; preserve intersection travel surfaces and the Commercial opening.
+
+Commercial Street refinement: four-unit curb-to-wall clearance on both sides, matching the three alleys; six adjacent building footprints deepen from 18 to 21 units, concrete joints and foundation follow the new boundary. The two westbound lanes and outside Sacramento/Clay facades are retained.
