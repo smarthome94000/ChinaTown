@@ -48,3 +48,8 @@ All 240 exposed side façades of the corner buildings now have sidewalk-facing d
 
 ## Dragon Gate north corner correction
 The Bush/Grant intersection and walking spawn remain in the same grid row. The gate is now set back on the north side beyond the east-west Bush sidewalk. Its inner and outer column pairs sit outside the 14-unit roadway, the pedestrian portals and east-west sidewalk remain clear, and the northeast corner hydrant plus two directly conflicting lantern poles were removed. All other hydrants and lanterns stay unchanged.
+
+## Colorful Chinese business signs
+Every building has a Traditional Chinese shop sign, with a smaller English category/name. All 600 street-facing facades (360 front, 240 corner side) have horizontal and double-sided projecting blade signs. Twenty business categories include tea shops, restaurants, hair salons, printing, bakeries, pastry, stationery, general supplies and souvenirs; the eight interactive stores retain their names. Colors include red, gold, navy, pink, jade, cream, orange and purple. A small locally bundled SIL OFL-licensed Noto Sans CJK HK subset makes the Chinese characters available even when a device lacks Chinese system fonts. The red-and-white canopies and gate clearance are unchanged.
+
+Business categories are shuffled deterministically per block, with six distinct categories within a block (apart from the eight named stores). Every horizontal fascia is consistently centered at the first-floor boundary, fully above its canopy and below the upper windows. Vertical projecting signs are higher than the canopy and safely clear the pedestrian path.
