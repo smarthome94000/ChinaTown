@@ -124,7 +124,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
   for(const a of [-1,1])for(const b of [-1,1]){const curve=new T.CatmullRomCurve3([new T.Vector3(tx+a*2.6,Y+.04,tz+b*2.8),new T.Vector3(tx+a*3.2,Y+.05,tz+b*3.2),new T.Vector3(tx+a*3.37,Y+.35,tz+b*3.37)]);mesh(new T.TubeGeometry(curve,10,.11,6,false),red,0,0,0);}
   for(let v=-2.5;v<=2.5;v+=.7){box(tx+v,16.51,tz-3,.16,.21,.55,cream);box(tx-3,16.51,tz+v,.55,.21,.16,cream);}
   mesh(new T.CylinderGeometry(.035,.08,5.3,8),red,tx,20.55,tz);
-  label('480','GRANT AVE',tx,3.04,north-.33,1.05,.38,Math.PI,'#594d37');
+  label('480','GRANT AVE',west-.33,3.04,tz,1.05,.38,-Math.PI/2,'#594d37');
  }
 
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
