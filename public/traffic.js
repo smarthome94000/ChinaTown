@@ -1,0 +1,31 @@
+import {STEP_X,STEP_Z} from './layout.js';
+// Six separated neighborhood circuits. Adjacent circuits use opposite lanes of shared roads.
+const LANE=3.5,RADIUS=4,SPEED=8;
+const paint=['#f4f4f1','#a7cde2'];
+function circuit(c0,c1,r0,r1){
+ const L=c0*STEP_X+LANE,R=c1*STEP_X-LANE,B=-r0*STEP_Z-LANE,N=-r1*STEP_Z+LANE;
+ const points=[];
+ // Clockwise, right-hand traffic: north on west street, east on north street.
+ const corners=[[L+RADIUS,N+RADIUS,Math.PI],[R-RADIUS,N+RADIUS,-Math.PI/2],[R-RADIUS,B-RADIUS,0],[L+RADIUS,B-RADIUS,Math.PI/2]];
+ for(const [x,z,a] of corners)for(let j=0;j<=8;j++){const t=a+j*Math.PI/16;points.push([x+RADIUS*Math.cos(t),z+RADIUS*Math.sin(t)]);}
+ const segments=[];let length=0;
+ for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);segments.push({a,dx,dz,start:length,l});length+=l;}
+ return {points,segments,length};
+}
+export function fleetPlan(){
+ const regions=[[2,4,0,5,2],[4,6,0,5,2],[0,2,0,5,2],[0,2,5,10,1],[2,4,5,10,2],[4,6,5,10,1]];
+ const fleet=[];
+ for(let j=0;j<regions.length;j++){const [c0,c1,r0,r1,count]=regions[j],route=circuit(c0,c1,r0,r1);for(let k=0;k<count;k++){const n=fleet.length;fleet.push({name:'Waymo '+(n+1),color:paint[n%2],route,region:j,distance:route.length*((k/count+0.17+j*.11)%1),speed:SPEED});}}
+ return fleet;
+}
+export function trafficPose(route,distance){
+ const s=((distance%route.length)+route.length)%route.length;
+ const p=route.segments.find(q=>s<q.start+q.l)||route.segments.at(-1);
+ const t=(s-p.start)/p.l;
+ return {x:p.a[0]+p.dx*t,z:p.a[1]+p.dz*t,yaw:Math.atan2(-p.dx,-p.dz)};
+}
+export function advanceTraffic(vehicle,dt){
+ const moved=vehicle.speed*Math.max(0,Math.min(.05,dt));
+ vehicle.distance=(vehicle.distance+moved)%vehicle.route.length;
+ return {...trafficPose(vehicle.route,vehicle.distance),moved};
+}
