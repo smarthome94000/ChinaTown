@@ -132,6 +132,7 @@ async function checkVR(){
  if(g!==probeGeneration||xrBusy||renderer.xr.isPresenting)return;
  vrState=result;updateVRButton();
 }
+let vrMinimalRetry=false;
 vrBtn.onclick=async()=>{
  if(xrBusy)return;
  const existing=renderer.xr.getSession();
@@ -142,7 +143,9 @@ vrBtn.onclick=async()=>{
  let session,stage='session request';const previous={mode,started,yaw,pitch};
  try{
   // The request happens immediately in the click handler, preserving user activation.
-  session=await requestVR(env.xr);
+  // On a fresh user click, retry without optional features if the runtime rejected the first request.
+  session=await (vrMinimalRetry?env.xr.requestSession('immersive-vr'):requestVR(env.xr));
+  vrMinimalRetry=false;
   stage='graphics context';await prepareXRGraphics(renderer.getContext());
   // Match Cyber Chess: establish the headset render layer before requesting floor tracking.
   renderer.xr.setReferenceSpaceType('local');
@@ -160,7 +163,8 @@ vrBtn.onclick=async()=>{
  }catch(e){
   if(session)await session.end().catch(()=>{});
   vrEntered=false;scene.add(camera);camera.position.set(pos.x,1.67,pos.z);mode=previous.mode;started=previous.started;yaw=previous.yaw;pitch=previous.pitch;$('intro').hidden=started;setView();
-  vrFailure=vrError(e,stage);console.warn('Chinatown VR:',stage,e);$('status').textContent=vrFailure;showVRHelp(vrFailure);
+  if(stage==='session request'&&e?.name==='NotSupportedError')vrMinimalRetry=!vrMinimalRetry;
+  vrFailure=vrError(e,stage)+(stage==='session request'&&e?.message?' Browser detail: '+e.message:'')+(vrMinimalRetry?' Retry Enter VR to request a basic immersive session without optional features.':'');console.warn('Chinatown VR:',stage,e);$('status').textContent=vrFailure;showVRHelp(vrFailure);
  }finally{xrBusy=false;updateVRButton();if(!renderer.xr.isPresenting)checkVR();}
 };
 renderer.xr.addEventListener('sessionend',()=>{
