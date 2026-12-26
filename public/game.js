@@ -84,7 +84,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
 }
 
  // Real-world directory: each confirmed address is an independent, editable record.
- const realLocations=[{id:'480-grant',name:'Jade Bazaar',address:'480 Grant Ave, San Francisco, CA 94108',category:'Jewelry store and repair service',description:'Jade jewelry, bangles, gemstones, pearls, custom jewelry and jewelry repair. Southeast corner of Grant Avenue and Pine Street.',phone:'(415) 288-1112',website:'https://jade-bazaar.com/',yelp:'https://www.yelp.com/biz/jade-bazaar-san-francisco',row:1,col:GATE_COL,half:1,slot:0,x:GATE_X+18,z:-STEP_Z-53,entry:{x:GATE_X+6,z:-2*STEP_Z+18},mapX:GATE_X+12,mapZ:-2*STEP_Z+18}];
+ const realLocations=[{id:'480-grant',name:'Jade Bazaar',address:'480 Grant Ave, San Francisco, CA 94108',category:'Jewelry store and repair service',description:'Jade jewelry, bangles, gemstones, pearls, custom jewelry and jewelry repair. Southeast corner of Grant Avenue and Pine Street.',phone:'(415) 288-1112',website:'https://jade-bazaar.com/',yelp:'https://www.yelp.com/biz/jade-bazaar-san-francisco',row:1,col:GATE_COL,half:1,slot:0,x:GATE_X+18,z:-STEP_Z-53,entry:{x:GATE_X+6,z:-2*STEP_Z+18},mapX:GATE_X+12,mapZ:-2*STEP_Z+18},{id:'506-grant',name:'506 Grant Avenue',address:'506 Grant Ave, San Francisco, CA 94108',category:'Corner building',description:'Three-story red corner building at the northeast corner of Grant Avenue and Pine Street, based on the supplied reference photograph.',row:2,col:GATE_COL,half:0,slot:0,x:GATE_X+18,z:-2*STEP_Z-27,entry:{x:GATE_X+6,z:-2*STEP_Z-20},mapX:GATE_X+12,mapZ:-2*STEP_Z-18}];
  function model480Grant(x,z,w,d){
   const west=x-w/2,north=z-d/2,H=12.2,brick='#b39b79',cream='#c3a77d',frame='#303b38',glass='#46585b',orange='#9d5839',green='#6b9c83',red='#8d3834';
   // Same ground footprint as the replaced building; all awnings remain overhead.
@@ -185,9 +185,40 @@ function model465Grant(x,z,w,d){
  for(let i=0;i<4;i++){const y=4.65+i*3.05;box(east+.55,y,sz,1.1,.13,3.4,metal);box(east+1.04,y+.77,sz,.07,.07,3.4,metal);for(let k=-3;k<=3;k++)box(east+1.04,y+.4,sz+k*.5,.05,.8,.05,metal);if(i<3){const dir=i%2?1:-1;for(let j=0;j<10;j++){const t=j/9;box(east+.63,y+t*3.05,sz+dir*(t-.5)*3.0,.72,.08,.30,metal);}rail([east+1,y+.6,sz-dir*1.5],[east+1,y+3.65,sz+dir*1.5]);}}
 }
 
+
+ // Rear extensions close the east-west passage between each pair of building rows.
+ // Keep all street-facing facades, roads, sidewalks and existing north-south gaps fixed.
+ function closeRearGap(x,z,w,d,h,color,front){
+  const rear=z-front*(d/2+.5);
+  box(x,h/2,rear,w,h,1,color);
+  rect(x,rear,w,1);
+ }
+ // Northeast Grant/Pine corner: red masonry, stacked bay windows and dark cornice.
+ function model506Grant(x,z,w,d){
+  const red='#a44e49',dark='#343232',glass='#47575a',base='#933c3c',trim='#74635e',h=10.9,west=x-w/2,south=z+d/2;
+  rect(x,z,w,d);
+  box(x,h/2,z,w,h,d,red);box(x,1.7,z,w,3.4,d,base);
+  box(x,h+.15,z,w+.55,.3,d+.55,dark);box(x,h+.45,z,w+.8,.3,d+.8,dark);box(x,h+.78,z,w-.4,.4,d-.4,red);
+  for(const y of [3.5,6.95,10.45])box(x,y,z,w+.13,.17,d+.13,dark);
+  for(const axis of ['west','south']){
+   const len=axis==='west'?d:w;
+   const face=(u,y,ww,hh,dd,c,off=.1)=>axis==='west'?box(west-off,y,z+u,dd,hh,ww,c):box(x+u,y,south+off,ww,hh,dd,c);
+   for(let k=0;k<Math.floor(len/3.5);k++){const u=-len/2+1.8+k*3.5;face(u,1.72,2.9,2.65,.14,dark);face(u,1.72,2.66,2.4,.1,glass,.19);}
+   for(const y of [5.25,8.65])for(let k=0;k<Math.floor(len/3.8);k++){const u=-len/2+2+k*3.8;face(u,y,1.75,2.25,.16,dark);face(u,y,1.48,1.96,.13,glass,.22);face(u,y,.065,1.93,.15,trim,.31);}
+   face(0,3.38,len+.55,.55,1.25,base,.55);
+  }
+  // Two projecting window stacks on the Pine facade including the Grant corner.
+  label('506','GRANT AVE',west-.32,2.85,z+4,1.2,.42,-Math.PI/2,dark);
+  for(const u of [-w/2+2,w/2-2])for(const y of [5.25,8.65]){
+   box(x+u,y,south+.45,3.5,3.05,.95,dark);box(x+u,y,south+1,1.85,2.12,.1,glass);
+   box(x+u-1.38,y,south+.83,.7,2.12,.12,glass,-.30);box(x+u+1.38,y,south+.83,.7,2.12,.12,glass,.30);
+   box(x+u,y-1.19,south+.95,2.1,.48,.15,red);box(x+u,y+1.42,south+.48,3.75,.2,1.05,dark);
+  }
+ }
+
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40;box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,20,24,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,20,24,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));closeRearGap(x,z,20,24,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
  // Every east-west street's black lamps sit six inches (.1524m) beyond the curb,
  // measured from the road-facing base extent (.1902m). Grant's lamps are separate.
  for(let k=0;k<3;k++){
@@ -198,7 +229,7 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
    box(x,ground+1.8,z,.13,3.6,.13,'#354b48');box(x,ground+3.64,z,.55,.21,.55,'#e4c780');
   }
  }
- if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-10.5);placeAsset(imported,'bin',scene,cx+2,-row*80-10.5);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-9.0);box(cx,.55,cz,1.1,1.1,1.1,'#8e6c50');mesh(new T.SphereGeometry(2.1,9,6),'#55744b',cx,3.5,cz);}
+ if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-10.5);placeAsset(imported,'bin',scene,cx+2,-row*80-10.5);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-9.0);}
 }
 // Outer north–south sidewalks match the 7-unit interior sidewalks.
 for(let row=0;row<ROWS;row++){const z=-row*80-40;for(const x of [-11.5,COLS*STEP_X+11.5])box(x,.07,z,7,.20,64,sidewalk);}
