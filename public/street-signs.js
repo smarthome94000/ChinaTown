@@ -1,11 +1,12 @@
-import {STEP_X,STEP_Z,COLS,ROWS,northSouth,eastWest} from './layout.js';
-// Four independent fingerposts, labelled on both faces. The old 3.6-unit
-// traffic signal pole remains separate; the new name pole is exactly 7.2.
-export const SIGN_HEIGHT=7.2, SIGNAL_HEIGHT=3.6, BLADE_WIDTH=2.6,BLADE_HEIGHT=.64,BLADE_DEPTH=.075;
+import {STEP_X,STEP_Z,COLS,ROWS,GATE_COL,GRANT_ROAD_HALF,northSouth,eastWest} from './layout.js';
+// Four independent fingerposts, labelled on both faces. Traffic signals are omitted.
+export const SIGN_HEIGHT=7.2, BLADE_WIDTH=2.6,BLADE_HEIGHT=.64,BLADE_DEPTH=.075;
 export function intersectionSigns(col,row){
  const ix=col*STEP_X,iz=-row*STEP_Z;
- // Left (west) of the existing signal as seen from its lens-facing south side.
- const pole={x:ix+8,z:iz+13,height:SIGN_HEIGHT},signal={x:ix+9,z:iz+9,height:SIGNAL_HEIGHT};
+ // Grant's curb is 4 units from the road center; the cross street's curb is 8.
+ // Set the base approximately one foot (0.30 units) inside each curb, including its radius.
+ const grant=col===GATE_COL,inset=.42;
+ const pole={x:ix+(grant?GRANT_ROAD_HALF+inset:8),z:iz+(grant?(row===0?-1:1)*(8+inset):13),height:SIGN_HEIGHT};
  const blades=[
   ['east',eastWest[row],0,5.75],['west',eastWest[row],Math.PI,5.75],
   ['north',northSouth[col],Math.PI/2,6.55],['south',northSouth[col],-Math.PI/2,6.55]
@@ -14,7 +15,7 @@ export function intersectionSigns(col,row){
   const faces=[1,-1].map(side=>({name,x:x+side*Math.sin(rotation)*(BLADE_DEPTH/2+.002),y,z:z+side*Math.cos(rotation)*(BLADE_DEPTH/2+.002),rotation:rotation+(side===-1?Math.PI:0),tip:side===1?'right':'left'}));
   return {direction,name,rotation,x,y,z,faces};
  });
- return {col,row,pole,signal,blades,lights:['#df402f','#f0ac32','#38a66b'].map((color,i)=>({color,y:3.59-i*.26}))};
+ return {col,row,pole,blades};
 }
 export function allIntersectionSigns(){return Array.from({length:(COLS+1)*(ROWS+1)},(_,i)=>intersectionSigns(i%(COLS+1),Math.floor(i/(COLS+1))));}
 const polygon=[[-.5,-.5],[.39,-.5],[.5,0],[.39,.5],[-.5,.5]];
@@ -35,7 +36,6 @@ function nameTexture(T,name,tip,canvasFactory){
 }
 export function renderStreetSigns(T,scene,plans=allIntersectionSigns(),canvasFactory=()=>document.createElement('canvas')){
  const metal=new T.MeshStandardMaterial({color:'#26523f',roughness:.72}),body=new T.MeshStandardMaterial({color:'#17462f',roughness:.72});
- const dark=new T.MeshStandardMaterial({color:'#263431',roughness:.78}),silver=new T.MeshStandardMaterial({color:'#485956',roughness:.8});
  const obj=new T.Object3D();
  function batch(name,geometry,mat,items){
   const mesh=new T.InstancedMesh(geometry,mat,items.length);mesh.name=name;
@@ -51,13 +51,6 @@ export function renderStreetSigns(T,scene,plans=allIntersectionSigns(),canvasFac
  for(const list of faces.values()){
   const {name,tip}=list[0],map=nameTexture(T,name,tip,canvasFactory);
   batch('street name: '+name+' '+tip,plane,new T.MeshBasicMaterial({map,alphaTest:.5,side:T.FrontSide}),list);
- }
- // Existing signal location, plus the missing amber lens. No changes to
- // vehicle AI or traffic timing: these are visual signal fixtures.
- batch('separate traffic signal poles',new T.CylinderGeometry(.075,.09,SIGNAL_HEIGHT,8),silver,plans.map(p=>({...p.signal,y:SIGNAL_HEIGHT/2})));
- batch('traffic signal housings',new T.BoxGeometry(.36,.94,.36),dark,plans.map(p=>({...p.signal,y:3.34})));
- for(const [i,color] of ['#df402f','#f0ac32','#38a66b'].entries()){
-  batch('traffic signal '+['red','amber','green'][i],new T.CylinderGeometry(.087,.087,.045,12),new T.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.22}),plans.map(p=>({x:p.signal.x,y:p.lights[i].y,z:p.signal.z+.19,rx:Math.PI/2})));
  }
  return {plans,blades:blades.length,faces:blades.length*2};
 }
