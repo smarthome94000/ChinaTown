@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
+import {xrEnvironment,probeVR,requestVR,chooseReferenceSpace,vrMessage,vrError} from './vr-session.js';
 import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement} from './business-signs.js';
 import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
@@ -109,10 +110,56 @@ const player=person('#4f7b77');scene.add(player);const pos=new T.Vector3(SPAWN_X
 const xrRig=new T.Group();scene.add(xrRig);const xrControllers=[];let xrTurning=false,xrBusy=false;
 for(let i=0;i<2;i++){const controller=renderer.xr.getController(i),grip=renderer.xr.getControllerGrip(i);const handle=new T.Mesh(new T.CapsuleGeometry(.032,.11,4,8),new T.MeshStandardMaterial({color:'#43565a'}));handle.rotation.x=Math.PI/2;grip.add(handle);xrRig.add(controller,grip);xrControllers.push(controller);}
 const vrBtn=$('vr');
-async function checkVR(){try{if(navigator.xr&&await navigator.xr.isSessionSupported('immersive-vr')){vrBtn.disabled=false;vrBtn.textContent='Enter VR';vrBtn.title='Headset + joystick walking';}else{vrBtn.disabled=true;vrBtn.textContent='VR unavailable';vrBtn.title='Open this HTTPS site in a WebXR-capable headset browser';}}catch{vrBtn.disabled=true;vrBtn.textContent='VR unavailable';}}
-vrBtn.onclick=async()=>{if(xrBusy)return;const existing=renderer.xr.getSession();if(existing){await existing.end();return;}xrBusy=true;let session;try{session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['bounded-floor']});document.exitPointerLock?.();closePanel();pressed.clear();touch.clear();started=true;mode='first';$('intro').hidden=true;setView();player.visible=false;xrRig.position.set(pos.x,0,pos.z);xrRig.rotation.set(0,yaw,0);xrRig.add(camera);camera.position.set(0,0,0);camera.quaternion.identity();xrTurning=false;await renderer.xr.setSession(session);vrBtn.textContent='Exit VR';$('status').textContent='VR · Left stick walk · Right stick turn';}catch(e){if(session)await session.end().catch(()=>{});scene.add(camera);camera.position.set(pos.x,1.67,pos.z);vrBtn.textContent='Enter VR';$('status').textContent='Unable to enter VR — check headset connection';}finally{xrBusy=false;}};
-renderer.xr.addEventListener('sessionend',()=>{pos.x=xrRig.position.x;pos.z=xrRig.position.z;yaw=xrRig.rotation.y;scene.add(camera);camera.position.set(pos.x,1.67,pos.z);mode='first';setView();vrBtn.textContent='Enter VR';});
-checkVR();
+let vrState='check-failed',probeGeneration=0,vrFailure='',vrEntered=false;
+const vrEnvironment=()=>({xr:navigator.xr,secure:window.isSecureContext,allowed:(document.permissionsPolicy||document.featurePolicy)?.allowsFeature?.('xr-spatial-tracking')!==false});
+function showVRHelp(message){
+ const wrap=el('div');wrap.append(el('h2','Connect VR'),el('p',message),el('p','Valve / SteamVR: start SteamVR, confirm your headset and controllers are ready, and set SteamVR as your active OpenXR runtime in SteamVR Settings. Then open Chinatown directly in a WebXR-capable browser and retry.'));
+ const direct=el('a','Open Chinatown in a new tab');direct.href=location.href;direct.target='_blank';direct.rel='noopener';wrap.append(direct);
+ const retry=el('button','Retry Enter VR');retry.onclick=()=>{closePanel();vrBtn.click();};wrap.append(retry);showPanel(wrap);
+}
+function updateVRButton(){
+ vrBtn.disabled=xrBusy;
+ vrBtn.textContent=renderer.xr.isPresenting?'Exit VR':xrBusy?'Connecting VR…':vrState==='ready'?'Enter VR':'VR / Retry';
+ vrBtn.title=renderer.xr.isPresenting?'Leave immersive VR':vrMessage(vrState);
+}
+async function checkVR(){
+ const g=++probeGeneration, result=await probeVR(vrEnvironment());
+ if(g!==probeGeneration||xrBusy||renderer.xr.isPresenting)return;
+ vrState=result;updateVRButton();
+}
+vrBtn.onclick=async()=>{
+ if(xrBusy)return;
+ const existing=renderer.xr.getSession();
+ if(existing){try{await existing.end();}catch(e){showVRHelp(vrError(e));}return;}
+ const env=vrEnvironment(),state=xrEnvironment(env);
+ if(state!=='available'){vrState=state;updateVRButton();showVRHelp(vrMessage(state));return;}
+ xrBusy=true;vrFailure='';++probeGeneration;updateVRButton();
+ let session;const previous={mode,started,yaw,pitch};
+ try{
+  // The request happens immediately in the click handler, preserving user activation.
+  session=await requestVR(env.xr);
+  const reference=await chooseReferenceSpace(session);
+  renderer.xr.setReferenceSpaceType(reference.type);
+  document.exitPointerLock?.();closePanel();pressed.clear();touch.clear();
+  started=true;mode='first';$('intro').hidden=true;setView();player.visible=false;
+  xrRig.position.set(pos.x,reference.height,pos.z);xrRig.rotation.set(0,yaw,0);xrRig.add(camera);camera.position.set(0,0,0);camera.quaternion.identity();xrTurning=false;
+  await renderer.xr.setSession(session);
+  vrEntered=true;vrState='ready';$('status').textContent='VR · Left stick walk · Right stick turn';
+ }catch(e){
+  if(session)await session.end().catch(()=>{});
+  vrEntered=false;scene.add(camera);camera.position.set(pos.x,1.67,pos.z);mode=previous.mode;started=previous.started;yaw=previous.yaw;pitch=previous.pitch;$('intro').hidden=started;setView();
+  vrFailure=vrError(e);$('status').textContent=vrFailure;showVRHelp(vrFailure);
+ }finally{xrBusy=false;updateVRButton();if(!renderer.xr.isPresenting)checkVR();}
+};
+renderer.xr.addEventListener('sessionend',()=>{
+ if(vrEntered){pos.x=xrRig.position.x;pos.z=xrRig.position.z;yaw=xrRig.rotation.y;mode='first';}
+ vrEntered=false;scene.add(camera);camera.position.set(pos.x,1.67,pos.z);setView();updateVRButton();checkVR();
+});
+navigator.xr?.addEventListener?.('devicechange',checkVR);
+window.addEventListener('focus',checkVR);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVR();});
+setInterval(()=>{if(!document.hidden&&!xrBusy&&!renderer.xr.isPresenting&&vrState!=='ready')checkVR();},3000);
+updateVRButton();checkVR();
 function updateXR(dt,frame){const session=renderer.xr.getSession(),ref=renderer.xr.getReferenceSpace();if(!session||!ref||!frame)return;const pose=frame.getViewerPose(ref);if(!pose)return;const sources=Array.from(session.inputSources).filter(s=>s.gamepad);const left=sources.find(s=>s.handedness==='left')||sources[0],right=sources.find(s=>s.handedness==='right'&&s!==left);const move=stickAxes(left?.gamepad?.axes||[]),turn=stickAxes(right?.gamepad?.axes||[]);const dir=snapDirection(turn.x,xrTurning);xrTurning=dir!==0||Math.abs(turn.x)>.35&&xrTurning;const head=pose.transform.position;const before=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);if(dir){xrRig.rotation.y-=dir*Math.PI/6;const after=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);xrRig.position.add(before.sub(after));}
 const orient=pose.transform.orientation,forward=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion(orient.x,orient.y,orient.z,orient.w));const heading=Math.atan2(-forward.x,-forward.z)+xrRig.rotation.y,delta=moveDelta(move.x,move.y,heading,dt);const offset=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);const wx=xrRig.position.x+offset.x,wz=xrRig.position.z+offset.z;const nx=clamp(wx+delta.x,bounds.minX,bounds.maxX),nz=clamp(wz+delta.z,bounds.minZ,bounds.maxZ);if(!blocked(nx,wz,rects))xrRig.position.x+=nx-wx;if(!blocked(xrRig.position.x+offset.x,nz,rects))xrRig.position.z+=nz-wz;pos.x=xrRig.position.x;pos.z=xrRig.position.z;
 }
@@ -120,7 +167,7 @@ const defaults={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',view:'KeyV',
 let keys={...defaults};try{keys={...defaults,...JSON.parse(localStorage.getItem('ct-controls')||'{}')}}catch{}
 const pressed=new Set(), touch=new Set();
 function keyName(code){return code.replace('Key','').replace('ShiftLeft','Shift').replace('Arrow','');}
-function start(next='first'){started=true;mode=next;$('intro').hidden=true;setView();if(mode!=='orbit'&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();}
+function start(next='first'){vrFailure='';started=true;mode=next;$('intro').hidden=true;setView();if(mode!=='orbit'&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();}
 function setView(){$('view').textContent=(mode==='third'?'Third person':'First person')+' · '+keyName(keys.view);$('orbit').textContent=mode==='orbit'?'Return to street':'City view';$('reticle').hidden=mode==='orbit';player.visible=mode==='third';scene.fog.near=mode==='orbit'?4000:180;scene.fog.far=mode==='orbit'?6000:950;}
 function toggleView(){if(mode==='orbit'){start('first');return;}mode=mode==='first'?'third':'first';setView();}
 function orbit(){document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
@@ -155,8 +202,9 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  }
  else{$('prompt').hidden=true;near=null;}
  if(renderer.xr.isPresenting){player.visible=false;}
+ else if(xrBusy&&camera.parent===xrRig){}
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.rotation.y=yaw;}
- if(performance.now()-lastMap>200){lastMap=performance.now();$('street').textContent=identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
+ if(performance.now()-lastMap>200){lastMap=performance.now();$('street').textContent=identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
