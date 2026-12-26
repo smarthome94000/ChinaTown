@@ -188,17 +188,17 @@ function model465Grant(x,z,w,d){
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40;box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');
  for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,20,24,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
- // Bush's black lamps: measured road-facing base extent .1902 plus six inches (.1524).
- // Other east-west streets remain unchanged; Grant's decorative lamps are separate.
+ // Every east-west street's black lamps sit six inches (.1524m) beyond the curb,
+ // measured from the road-facing base extent (.1902m). Grant's lamps are separate.
  for(let k=0;k<3;k++){
-  const x=col*90+18+k*27,z=-row*80-(row===GATE_ROW?8+.1902+.1524:7.8);
+  const x=col*90+18+k*27,z=-row*80-(8+.1902+.1524);
   if(!placeAsset(imported,'lamp',scene,x,z)){
-   const ground=row===GATE_ROW?.17:0;
-   if(row===GATE_ROW)box(x,ground+.045,z,.38,.09,.38,'#354b48');
+   const ground=.17;
+   box(x,ground+.045,z,.38,.09,.38,'#354b48');
    box(x,ground+1.8,z,.13,3.6,.13,'#354b48');box(x,ground+3.64,z,.55,.21,.55,'#e4c780');
   }
  }
- if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-8.0);placeAsset(imported,'bin',scene,cx+2,-row*80-8.1);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-9.0);box(cx,.55,cz,1.1,1.1,1.1,'#8e6c50');mesh(new T.SphereGeometry(2.1,9,6),'#55744b',cx,3.5,cz);}
+ if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-10.5);placeAsset(imported,'bin',scene,cx+2,-row*80-10.5);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-9.0);box(cx,.55,cz,1.1,1.1,1.1,'#8e6c50');mesh(new T.SphereGeometry(2.1,9,6),'#55744b',cx,3.5,cz);}
 }
 // Outer north–south sidewalks match the 7-unit interior sidewalks.
 for(let row=0;row<ROWS;row++){const z=-row*80-40;for(const x of [-11.5,COLS*STEP_X+11.5])box(x,.07,z,7,.20,64,sidewalk);}
