@@ -1,12 +1,12 @@
-import {STEP_X,STEP_Z,COLS,ROWS,GATE_COL,GRANT_ROAD_HALF,northSouth,eastWest} from './layout.js';
+import {STEP_X,STEP_Z,COLS,ROWS,GATE_COL,northSouth,eastWest} from './layout.js';
 // Four independent fingerposts, labelled on both faces. Traffic signals are omitted.
 export const SIGN_HEIGHT=7.2, BLADE_WIDTH=2.6,BLADE_HEIGHT=.64,BLADE_DEPTH=.075;
 export function intersectionSigns(col,row){
  const ix=col*STEP_X,iz=-row*STEP_Z;
- // Grant's curb is 4 units from the road center; the cross street's curb is 8.
- // Set the base approximately one foot (0.30 units) inside each curb, including its radius.
- const grant=col===GATE_COL,inset=.42;
- const pole={x:ix+(grant?GRANT_ROAD_HALF+inset:8),z:iz+(grant?(row===0?-1:1)*(8+inset):13),height:SIGN_HEIGHT};
+ // On Grant, reuse the exact former traffic-signal location at every intersection.
+ // Other street-name poles retain their existing placement.
+ const grant=col===GATE_COL;
+ const pole={x:ix+(grant?9:8),z:iz+(grant?9:13),height:SIGN_HEIGHT};
  const blades=[
   ['east',eastWest[row],0,5.75],['west',eastWest[row],Math.PI,5.75],
   ['north',northSouth[col],Math.PI/2,6.55],['south',northSouth[col],-Math.PI/2,6.55]
