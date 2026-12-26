@@ -1,9 +1,9 @@
 export const STEP_X=90,STEP_Z=80,COLS=6,ROWS=10;
 export const CITY_WIDTH=COLS*STEP_X,CITY_DEPTH=ROWS*STEP_Z;
-export const GATE_COL=COLS/2,GATE_ROW=ROWS/2+1,GATE_X=GATE_COL*STEP_X,GATE_Z=-GATE_ROW*STEP_Z,SPAWN_X=GATE_X,SPAWN_Z=GATE_Z+16;
+export const GATE_COL=COLS/2,GATE_ROW=1,GATE_X=GATE_COL*STEP_X,GATE_Z=-GATE_ROW*STEP_Z,SPAWN_X=GATE_X,SPAWN_Z=GATE_Z+16;
 export const SHOP_COL=GATE_COL-1;
 export const northSouth=['Mason St','Powell St','Stockton St','Grant Ave','Kearny St','Montgomery St','Sansome St'];
-export const eastWest=['Howard St','Mission St','Market St','Geary St','Post St','Sutter St','Bush St','Pine St','California St','Sacramento St','Clay St'];
+export const eastWest=['Sutter St','Bush St','Pine St','California St','Sacramento St','Clay St','Washington St','Jackson St','Pacific Ave','Broadway','Vallejo St'];
 export const shops=[
 ['Jade Garden Tea','茗茶','Jasmine tea · $4','Oolong tea · $5','Welcome! Take a moment and enjoy the tea.'],
 ['Golden Harvest Market','金穀市場','Mandarins · $3','Fresh bok choy · $2','Good morning! Our fruit just arrived.'],
