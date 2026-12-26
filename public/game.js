@@ -1,5 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
+import {canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {makeAutonomousCar} from './autonomous-car.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
@@ -10,13 +11,13 @@ renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');render
 scene.background=new T.Color('#a7c7db');scene.fog=new T.Fog('#a7c7db',180,950);
 const hemi=new T.HemisphereLight('#dcefff','#75664e',2.2), sun=new T.DirectionalLight('#fff1d1',2.8);sun.position.set(-230,360,170);scene.add(hemi,sun);
 const imported=await loadImportedAssets();
-const batches=new Map(), rects=[], signs=[], rand=(()=>{let s=280;return ()=>((s=Math.imul(s,1664525)+1013904223|0)>>>0)/4294967296})();
+const batches=new Map(), rects=[], signBatches=new Map(), rand=(()=>{let s=280;return ()=>((s=Math.imul(s,1664525)+1013904223|0)>>>0)/4294967296})();
 const palette=['#b99d85','#b77c65','#c6b9a2','#d2c4a3','#927c6e','#d0ae91','#aab4a2','#c2a584','#b5b4a4'];
 const materials=new Map(), material=c=>{if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.84}));return materials.get(c)};
 function box(x,y,z,w,h,d,c,ry=0){if(!batches.has(c))batches.set(c,[]);batches.get(c).push([x,y,z,w,h,d,ry]);}
 const rect=(x,z,w,d)=>rects.push({x,z,w,d});
 function mesh(g,c,x,y,z,parent=scene){const m=new T.Mesh(g,material(c));m.position.set(x,y,z);parent.add(m);return m}
-function label(text,sub,x,y,z,w,h,rotation=0,bg='#253f37'){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const c=cv.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,512,128);c.strokeStyle='#d0b36d';c.lineWidth=5;c.strokeRect(6,6,500,116);c.fillStyle='#fff2ce';c.textAlign='center';c.font='bold 39px Georgia';c.fillText(text,256,53,484);c.font='27px sans-serif';c.fillText(sub,256,99,484);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:t,side:T.DoubleSide}));m.position.set(x,y,z);m.rotation.y=rotation;scene.add(m);signs.push(m);}
+function label(text,sub,x,y,z,w,h,rotation=0,bg='#253f37'){const key=JSON.stringify([text,sub,bg]);let b=signBatches.get(key);if(!b){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const c=cv.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,512,128);c.strokeStyle='#d0b36d';c.lineWidth=5;c.strokeRect(6,6,500,116);c.fillStyle='#fff2ce';c.textAlign='center';c.font='bold 39px Georgia';c.fillText(text,256,53,484);c.font='27px sans-serif';c.fillText(sub,256,99,484);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;b={material:new T.MeshBasicMaterial({map:t,side:T.DoubleSide}),placements:[]};signBatches.set(key,b);}b.placements.push([x,y,z,w,h,rotation]);}
 box(CITY_WIDTH/2,-.35,-CITY_DEPTH/2,CITY_WIDTH+50,.6,CITY_DEPTH+60,'#53595a');
 const road=14, sidewalk='#a7a39b';
 for(let i=0;i<=COLS;i++){const x=i*STEP_X;for(let j=0;j<ROWS;j++){let z=-j*STEP_Z-40;box(x,.01,z,.12,.018,STEP_Z-17,'#d8ba56');for(let k=-26;k<=26;k+=8)box(x-3.4,.02,z+k,.12,.022,4,'#d5d1c2');}}
@@ -26,7 +27,7 @@ for(let c=0;c<=COLS;c++)for(let r=0;r<=ROWS;r++){const x=c*90,z=-r*80;for(let n=
   if(c===GATE_COL||c===SHOP_COL){label(eastWest[r],northSouth[c],x+9,2.8,z+9.3,2.7,.68,0,'#305d42');}
 }
 const shopNames=['茶館 · TEA','GROCERY · 市場','BAKERY · 餅家','HERBAL SHOP','NOODLE HOUSE','GIFTS · 禮品','DIM SUM','BOOKS · 書店','FLOWERS','CAFÉ'];
-function building(x,z,w,d,h,color,shop,front=1){
+function building(x,z,w,d,h,color,shop,front=1,side=0){
   // Use consistent rectangular procedural buildings; imported curved shells are excluded.
   const face=z+d/2*front, back=z-d/2*front, upper=h-3.8;
   box(x,3.8+upper/2,z,w,upper,d,color);box(x,h+.22,z,w+.6,.44,d+.6,'#5c5950');box(x,h+.65,z,w-.5,.45,d-.5,'#746d5e');box(x,3.85,face,w+.18,.30,.32,'#d5c4a1');
@@ -44,7 +45,9 @@ function building(x,z,w,d,h,color,shop,front=1){
   }else{box(x,1.9,z,w,3.8,d,'#77736a');rect(x,z,w,d);for(let i=0;i<3;i++){let px=x+(i-1)*w/3;box(px,1.45,face,w/3-.5,2.7,.17,'#47605d');box(px,1.45,face+front*.12,.13,2.7,.1,'#a6a59b');}
     if(front===1)label(shopNames[Math.floor(rand()*shopNames.length)],'LOCAL BUSINESS',x,3.3,face+.13,w*.85,.86,0,rand()>.5?'#7d352d':'#314f40');
   }
-  const awning=rand()>.5?'#8f3730':'#3b6955';for(let i=0;i<9;i++)box(x+(i-4)*w/9,3.02,face+front*.75,w/9,.16,1.8,i%3===0?'#dec8a1':awning);
+  rand(); // preserve the seeded neighborhood layout
+  for(const p of canopyParts(x,z,w,d,'z',front))box(...p);
+  if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts)box(...p);const a=sf.sign;const name=shop?shop.name:shopNames[Math.abs(Math.round(x*3+z*5))%shopNames.length];label(name,shop?shop.han:'LOCAL BUSINESS',a.x,a.y,a.z,a.w,a.h,a.rotation,'#732c26');}
   for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
     if(rand()>.55){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
   }
@@ -53,7 +56,7 @@ function building(x,z,w,d,h,color,shop,front=1){
 }
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40;box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const x=col*90+25+k*20,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;building(x,z,20,24,10+Math.floor(rand()*5)*3,palette[Math.floor(rand()*palette.length)],shop,f?-1:1);}
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const x=col*90+25+k*20,z=-row*80-(f?53:27),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;building(x,z,20,24,10+Math.floor(rand()*5)*3,palette[Math.floor(rand()*palette.length)],shop,f?-1:1,streetSide(k));}
  for(let k=0;k<3;k++){const x=col*90+18+k*27,z=-row*80-7.8;if(!placeAsset(imported,'lamp',scene,x,z)){box(x,1.8,z,.13,3.6,.13,'#354b48');box(x,3.64,z,.55,.21,.55,'#e4c780');}}
  if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-8.0);placeAsset(imported,'bin',scene,cx+2,-row*80-8.1);placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-9.0);box(cx,.55,cz,1.1,1.1,1.1,'#8e6c50');mesh(new T.SphereGeometry(2.1,9,6),'#55744b',cx,3.5,cz);}
 }
@@ -89,6 +92,9 @@ for(const dx of [-10.4,10.4]){
 }
 for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-8.2;if(placeAsset(imported,'newsstand',scene,x,z,{w:3.2,h:2.4,d:1.15}))rect(x,z,3.2,1.15);}
 const lanternG=new T.SphereGeometry(.40,10,8);for(let row=0;row<ROWS;row++){for(let i=0;i<3;i++){const z=-row*80-18-i*20;for(const side of [-1,1]){box(GATE_X+side*8.2,2.5,z,.09,5,.09,'#58645b');mesh(lanternG,'#a83027',GATE_X+side*8.2,4.35,z);box(GATE_X+side*8.2,3.9,z,.08,.2,.08,'#d9a449');}}}
+// Batch identical shop sign textures/meshes for VR-friendly rendering.
+const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
+for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
 const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color),items.length);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 const pedestrians=[];for(let i=0;i<Math.round(COLS*ROWS*1.5);i++){const g=person(['#bd7451','#55778a','#8e735c','#738269','#c3ab85'][i%5]);scene.add(g);pedestrians.push({g,x:(i%(COLS+1))*STEP_X+(i%2?11.5:-11.5),z:-rand()*(CITY_DEPTH-10),d:i%2?1:-1,s:.65+rand()*.7});}
 function car(color,name){const g=makeAutonomousCar(T,color,name);scene.add(g);return g;}
