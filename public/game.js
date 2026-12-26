@@ -6,6 +6,7 @@ import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {makeAutonomousCar} from './autonomous-car.js';
 import {createNpcCrowd,advanceNpc} from './npc-crowd.js';
+import {renderStreetSigns} from './street-signs.js';
 import {fleetPlan,trafficPose,advanceTraffic} from './traffic.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
@@ -29,9 +30,9 @@ const road=14, sidewalk='#a7a39b';
 for(let i=0;i<=COLS;i++){const x=i*STEP_X;for(let j=0;j<ROWS;j++){let z=-j*STEP_Z-40;box(x,.01,z,.12,.018,STEP_Z-17,'#d8ba56');for(let k=-26;k<=26;k+=8)box(x-3.4,.02,z+k,.12,.022,4,'#d5d1c2');}}
 for(let j=0;j<=ROWS;j++){const z=-j*STEP_Z;for(let i=0;i<COLS;i++){let x=i*STEP_X+45;box(x,.01,z,STEP_X-17,.018,.12,'#d8ba56');}}
 for(let c=0;c<=COLS;c++)for(let r=0;r<=ROWS;r++){const x=c*90,z=-r*80;for(let n=-5;n<=5;n+=1.7){box(x+n,.03,z+8,.85,.035,3.2,'#e0ddd3');box(x+n,.03,z-8,.85,.035,3.2,'#e0ddd3');box(x+8,.03,z+n,3.2,.035,.85,'#e0ddd3');box(x-8,.03,z+n,3.2,.035,.85,'#e0ddd3');}
-  box(x+9,1.8,z+9,.13,3.6,.13,'#374b48');box(x+9,3.4,z+9,.36,.86,.36,'#263431');box(x+9,3.55,z+9.2,.15,.15,.05,'#e35d46');box(x+9,3.21,z+9.2,.15,.15,.05,'#78ce81');
-  if(c===GATE_COL||c===SHOP_COL){label(eastWest[r],northSouth[c],x+9,2.8,z+9.3,2.7,.68,0,'#305d42');}
+
 }
+renderStreetSigns(T,scene);
 function businessLabel(b,x,y,z,w,h,rotation,vertical=false){const style=SIGN_PALETTES[b.style],key=JSON.stringify(['business',b.han,b.en,b.style,vertical]);let batch=signBatches.get(key);if(!batch){const cv=document.createElement('canvas');cv.width=vertical?128:768;cv.height=vertical?384:128;const c=cv.getContext('2d'),W=cv.width,H=cv.height;c.fillStyle=style.bg;c.fillRect(0,0,W,H);c.strokeStyle=style.border;c.lineWidth=5;c.strokeRect(6,6,W-12,H-12);c.strokeStyle=style.fg;c.lineWidth=1;c.strokeRect(12,12,W-24,H-24);c.fillStyle=style.fg;c.textAlign='center';c.textBaseline='middle';if(vertical){const chars=[...b.han],size=Math.min(66,Math.floor(310/chars.length));c.font='bold '+size+'px ChinatownSigns, sans-serif';chars.forEach((ch,i)=>c.fillText(ch,W/2,25+(i+.5)*310/chars.length,W-25));c.font='bold 11px sans-serif';c.fillText(b.en,W/2,H-20,W-20);}else{c.font='bold 67px ChinatownSigns, sans-serif';c.fillText(b.han,W/2,49,W-40);c.font='bold 22px sans-serif';c.fillText(b.en,W/2,101,W-36);}const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;batch={material:new T.MeshBasicMaterial({map:texture,side:T.FrontSide}),placements:[]};signBatches.set(key,batch);}batch.placements.push([x,y,z,w,h,rotation]);}
 function addBusinessSigns(b,x,z,w,d,front,side){for(const f of businessFaces(x,z,w,d,front,side)){const horizontal=fasciaPlacement(f);businessLabel(b,...horizontal);
  const p=bladePlacement(f);box(...p.body,'#252e33');for(const bracket of p.brackets)box(...bracket,'#43494a');for(const plane of p.planes)businessLabel(b,plane.x,plane.y,plane.z,p.w,p.h,plane.rotation,true);
@@ -213,4 +214,5 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  if(performance.now()-lastMap>200){lastMap=performance.now();$('street').textContent=identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
+
 
