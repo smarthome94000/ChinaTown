@@ -13,7 +13,8 @@ function circuit(c0,c1,r0,r1){
  return {points,segments,length};
 }
 export function fleetPlan(){
- const regions=[[2,4,0,5,2],[4,6,0,5,2],[0,2,0,5,2],[0,2,5,10,1],[2,4,5,10,2],[4,6,5,10,1]];
+ // Grant (column 3) is only a west circuit boundary: all Grant traffic travels north.
+ const regions=[[3,4,0,5,2],[4,6,0,5,2],[0,2,0,5,2],[0,2,5,10,1],[3,4,5,10,2],[4,6,5,10,1]];
  const fleet=[];
  for(let j=0;j<regions.length;j++){const [c0,c1,r0,r1,count]=regions[j],route=circuit(c0,c1,r0,r1);for(let k=0;k<count;k++){const n=fleet.length;fleet.push({name:'Waymo '+(n+1),color:paint[n%2],route,region:j,distance:route.length*((k/count+0.17+j*.11)%1),speed:SPEED});}}
  return fleet;
