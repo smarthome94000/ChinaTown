@@ -28,4 +28,6 @@ Commercial Street is an explicit exception to east-west alley removal. Apply to 
 
 Latest user change (Dec 26): Kearny is four lanes northbound only; all narrow east-west streets have seven-unit sidewalks to match four-lane streets, including Commercial. Grant and Dragon Gate unchanged.
 
-Dec 26: the three named north-south alleys use the same 8-unit carriageway and seven-unit sidewalk setback, matching the game’s existing narrow-street design. Building footprints, sidewalk openings, one-way signs and minimap updated. Existing Waymo circuits retained; alley routing and visual tests remain pending. The blocks are approximated to the existing game grid.
+Dec 26: the three named north-south alleys use the same 8-unit carriageway; their curb-to-facade clearance is now four units per side (previously seven), matching Grant Avenue’s narrow sidewalk profile. The adjacent buildings extend three units closer to the alley on each side, with matching collision geometry. Main-street setbacks and lane widths remain unchanged. Building footprints, sidewalk openings, one-way signs and minimap updated. Existing Waymo circuits retained; alley routing and visual tests remain pending. The blocks are approximated to the existing game grid.
+
+Concrete repair: Grant's sidewalk strips now reach the actual cross-street curbs, preserving the Commercial Street opening. Subtle concrete slab joints are rendered on Grant, the three alleys, all two-lane east-west streets and Commercial. Crosswalk and roadway dimensions remain unchanged.
