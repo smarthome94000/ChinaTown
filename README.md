@@ -77,3 +77,6 @@ All 98 NPCs now have authored male/female face styles with eyes, irises, eyebrow
 
 ### Four-way street signs — 2026-12-25
 All 77 intersections have a separate 7.2-unit street-name pole left (west) of the existing signal, four green pointed sign blades with high-contrast white text on both faces, and the original 3.6-unit independent signal pole with red, amber, and green lenses. Street names and orientations are generated from the existing city layout. Signal fixtures are visual only; existing Waymo routes and traffic behavior are unchanged.
+
+## Public web address — 2026-12-25
+Requested new address: https://chinatown-94108.onrender.com/ (pending Render subdomain change; availability not verified). Existing address: https://chinatown-c01.onrender.com/. Only the web address is to change; preserve all game files, assets, features and deployment settings. No replacement service has been created.
