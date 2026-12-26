@@ -1,16 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {COLS,ROWS,STEP_X,STEP_Z,northSouth,eastWest,GATE_COL,GATE_ROW} from '../public/layout.js';
-import {SIGN_HEIGHT,SIGNAL_HEIGHT,BLADE_HEIGHT,BLADE_DEPTH,intersectionSigns,allIntersectionSigns,renderStreetSigns} from '../public/street-signs.js';
-test('every intersection has independent left name pole and three-lens signal',()=>{
- const plans=allIntersectionSigns();assert.equal(plans.length,77);assert.equal(plans.length,(COLS+1)*(ROWS+1));assert.equal(SIGN_HEIGHT,2*SIGNAL_HEIGHT);
+import {COLS,ROWS,STEP_X,STEP_Z,northSouth,eastWest,GATE_COL,GATE_ROW,GRANT_ROAD_HALF,GRANT_BUILDING_EDGE} from '../public/layout.js';
+import {SIGN_HEIGHT,BLADE_WIDTH,BLADE_HEIGHT,BLADE_DEPTH,intersectionSigns,allIntersectionSigns,renderStreetSigns} from '../public/street-signs.js';
+test('all street name poles remain, with Grant curbside and clear of storefronts',()=>{
+ const plans=allIntersectionSigns();assert.equal(plans.length,77);assert.equal(plans.length,(COLS+1)*(ROWS+1));assert.equal(SIGN_HEIGHT,7.2);
  for(const p of plans){
-  assert.ok(p.pole.x<p.signal.x);assert.ok(Math.hypot(p.pole.x-p.signal.x,p.pole.z-p.signal.z)>3);
-  assert.ok(p.pole.x-p.col*STEP_X>7);assert.ok(p.pole.z+p.row*STEP_Z>10);
-  assert.equal(p.lights.length,3);assert.equal(new Set(p.lights.map(l=>l.color)).size,3);
-  assert.ok(p.lights.every((l,i)=>i===0||l.y<p.lights[i-1].y));
-  assert.ok(p.blades.every(b=>b.y-BLADE_HEIGHT/2>SIGNAL_HEIGHT+.4));
+  assert.ok(!('signal' in p)&&!('lights' in p));
+  const dx=p.pole.x-p.col*STEP_X,dz=p.pole.z+p.row*STEP_Z;
+  if(p.col===GATE_COL){
+   assert.ok(Math.abs(dx-GRANT_ROAD_HALF-.42)<1e-9);
+   assert.ok(Math.abs(Math.abs(dz)-8.42)<1e-9);
+   assert.equal(Math.sign(dz),p.row===0?-1:1);
+   assert.ok(dx-.12>GRANT_ROAD_HALF);
+   assert.ok(dx+BLADE_WIDTH+.12<GRANT_BUILDING_EDGE);
+  }else{assert.equal(dx,8);assert.equal(dz,13);}
  }
 });
 test('four blades point correctly and show the correct street on each side',()=>{
@@ -22,13 +26,13 @@ test('four blades point correctly and show the correct street on each side',()=>
  }
  assert.deepEqual(intersectionSigns(GATE_COL,GATE_ROW).blades.map(b=>b.name),['Bush St','Bush St','Grant Ave','Grant Ave']);
 });
-test('instanced 3D pole, blades, two-sided labels and separate signal batches',()=>{
+test('instanced 3D pole, blades, two-sided labels and no traffic signals',()=>{
  const scene=new T.Scene(),fake=()=>({getContext:()=>({beginPath(){},moveTo(){},lineTo(){},closePath(){},fill(){},stroke(){},fillText(){}})});
  const result=renderStreetSigns(T,scene,allIntersectionSigns(),fake);
  assert.equal(result.blades,308);assert.equal(result.faces,616);
  const count=name=>scene.getObjectByName(name).count;
- assert.equal(count('street name poles'),77);assert.equal(count('separate traffic signal poles'),77);assert.equal(count('four-way street name blades'),308);
- for(const color of ['red','amber','green'])assert.equal(count('traffic signal '+color),77);
+ assert.equal(count('street name poles'),77);assert.equal(count('four-way street name blades'),308);
+ assert.ok(scene.children.every(m=>!m.name.includes('traffic signal')));
  assert.equal(scene.children.filter(m=>m.name.startsWith('street name:')).reduce((n,m)=>n+m.count,0),616);
  assert.ok(scene.children.every(m=>m.instanceMatrix.array.every(Number.isFinite)));
 });
