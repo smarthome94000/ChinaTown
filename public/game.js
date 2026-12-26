@@ -27,16 +27,17 @@ function mesh(g,c,x,y,z,parent=scene){const m=new T.Mesh(g,material(c));m.positi
 function label(text,sub,x,y,z,w,h,rotation=0,bg='#253f37'){const key=JSON.stringify([text,sub,bg]);let b=signBatches.get(key);if(!b){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const c=cv.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,512,128);c.strokeStyle='#d0b36d';c.lineWidth=5;c.strokeRect(6,6,500,116);c.fillStyle='#fff2ce';c.textAlign='center';c.font='bold 39px ChinatownSigns, Georgia, sans-serif';c.fillText(text,256,53,484);c.font='27px ChinatownSigns, sans-serif';c.fillText(sub,256,99,484);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;b={material:new T.MeshBasicMaterial({map:t,side:T.DoubleSide}),placements:[]};signBatches.set(key,b);}b.placements.push([x,y,z,w,h,rotation]);}
 box(CITY_WIDTH/2,-.35,-CITY_DEPTH/2,CITY_WIDTH+50,.6,CITY_DEPTH+60,'#53595a');
 const road=14, sidewalk='#a7a39b';
-for(let i=0;i<=COLS;i++){const x=i*STEP_X;for(let j=0;j<ROWS;j++){let z=-j*STEP_Z-40;box(x,.01,z,.12,.018,STEP_Z-17,'#d8ba56');for(let k=-26;k<=26;k+=8)box(x-3.4,.02,z+k,.12,.022,4,'#d5d1c2');}}
+for(let i=0;i<=COLS;i++){const x=i*STEP_X;for(let j=0;j<ROWS;j++){let z=-j*STEP_Z-40;if(i===GATE_COL){for(let k=-26;k<=26;k+=8)box(x,.025,z+k,.14,.025,4,'#f5f2e5');continue;}box(x,.01,z,.12,.018,STEP_Z-17,'#d8ba56');for(let k=-26;k<=26;k+=8)box(x-3.4,.02,z+k,.12,.022,4,'#d5d1c2');}}
 for(let j=0;j<=ROWS;j++){const z=-j*STEP_Z;for(let i=0;i<COLS;i++){let x=i*STEP_X+45;box(x,.01,z,STEP_X-17,.018,.12,'#d8ba56');}}
-for(let c=0;c<=COLS;c++)for(let r=0;r<=ROWS;r++){const x=c*90,z=-r*80;for(let n=-5;n<=5;n+=1.7){box(x+n,.03,z+8,.85,.035,3.2,'#e0ddd3');box(x+n,.03,z-8,.85,.035,3.2,'#e0ddd3');box(x+8,.03,z+n,3.2,.035,.85,'#e0ddd3');box(x-8,.03,z+n,3.2,.035,.85,'#e0ddd3');}
+for(let c=0;c<=COLS;c++)for(let r=0;r<=ROWS;r++){const x=c*90,z=-r*80;for(let n=-5;n<=5;n+=1.7){if(c!==GATE_COL||Math.abs(n)<4){box(x+n,.03,z+8,.85,.035,3.2,'#e0ddd3');box(x+n,.03,z-8,.85,.035,3.2,'#e0ddd3');}box(x+8,.03,z+n,3.2,.035,.85,'#e0ddd3');box(x-8,.03,z+n,3.2,.035,.85,'#e0ddd3');}
 
 }
 renderStreetSigns(T,scene);
  // Grant Avenue northbound road arrows and one-way signs.
  for(let row=0;row<ROWS;row++){
   const z=-row*STEP_Z-40;
-  for(const dx of [-3.5,3.5]){
+  for(const side of [-1,1])box(GATE_X+side*6,.07,z,4,.20,64,sidewalk);
+  for(const dx of [-2,2]){
    box(GATE_X+dx,.045,z,.28,.025,3.0,'#f5f2e5');
    box(GATE_X+dx-.55,.046,z-1.1,.24,.025,1.55,'#f5f2e5',-.78);
    box(GATE_X+dx+.55,.046,z-1.1,.24,.025,1.55,'#f5f2e5',.78);
