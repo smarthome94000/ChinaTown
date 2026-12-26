@@ -21,4 +21,4 @@ User-defined game road layout. Lane counts are total; assume equal directional s
 | Broadway | 4 | West/East |
 | Vallejo | 4 | West/East |
 
-Commercial Street is an explicit exception to east-west alley removal. Apply to road geometry, markings, signs and future NPC/Waymo traffic. Stockton and other unspecified roads remain unspecified. Preserve spawn at Bush and Grant. Specification only; implementation pending.
+Commercial Street is an explicit exception to east-west alley removal. Apply to road geometry, markings, signs and future NPC/Waymo traffic. Stockton and other unspecified roads remain unspecified. Preserve spawn at Bush and Grant. Implementation: shared road rules, generated lane markings and arrows, one-way signs, narrower curbs, adjusted pedestrian crossing heights, designated Commercial connection, and legal Waymo circuits. Stockton and Sansome keep their previous two-way behavior until specified. Targeted automated checks passed; full browser/VR visual validation and traffic-signal/yield behavior still pending.

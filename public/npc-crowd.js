@@ -1,3 +1,4 @@
+import {isCrossing} from './road-rules.js';
 // Original angular pedestrians, modeled from primitives. Shared instancing keeps
 // the whole crowd to two draw calls, with independent gait and clothing colors.
 const OUTFITS=[
@@ -101,8 +102,7 @@ export function advanceNpc(p,dt,depth,stepZ=80){
  if(p.z< -depth)p.z=6;
  p.phase=(p.phase+dt*p.s*6)%(2*Math.PI);
  // Road crossing at existing sidewalk routes: use road rather than curb height.
- const dist=Math.abs(p.z-Math.round(p.z/stepZ)*stepZ);
- p.y=dist<8?0:.17;
+ p.y=isCrossing(p.x,p.z)?0:.17;
 }
 export function createNpcCrowd(T,scene,agents){
  const geometries={box:new T.BoxGeometry(1,1,1),bevel:new T.BoxGeometry(1,1,1)};
