@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
+import {ewRules} from '../public/road-rules.js';
 import {COLS,ROWS,STEP_X,STEP_Z,northSouth,eastWest,GATE_COL,GATE_ROW} from '../public/layout.js';
 import {SIGN_HEIGHT,BLADE_WIDTH,BLADE_HEIGHT,BLADE_DEPTH,intersectionSigns,allIntersectionSigns,renderStreetSigns} from '../public/street-signs.js';
 test('all street name poles remain, with Grant signs at the former signal locations',()=>{
@@ -10,10 +11,10 @@ test('all street name poles remain, with Grant signs at the former signal locati
   const dx=p.pole.x-p.col*STEP_X,dz=p.pole.z+p.row*STEP_Z;
   if(p.col===GATE_COL){
    assert.equal(dx,9);
-   assert.equal(dz,9);
+   assert.equal(dz,ewRules[p.row].half===4?8:9);
    // The former signal offset keeps blades on the cross-street sidewalk.
    assert.ok(dz+BLADE_WIDTH+.12<15);
-  }else{assert.equal(dx,8);assert.equal(dz,13);}
+  }else{assert.equal(dx,8);assert.equal(dz,ewRules[p.row].half===4?8:13);}
  }
 });
 test('four blades point correctly and show the correct street on each side',()=>{

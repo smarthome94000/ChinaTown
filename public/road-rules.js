@@ -1,7 +1,7 @@
 import {northSouth,eastWest,GATE_COL,GRANT_ROAD_HALF,STEP_X,STEP_Z} from './layout.js';
 const rule=(lanes,...directions)=>Object.freeze({lanes,directions:Object.freeze(directions),half:lanes===2?GRANT_ROAD_HALF:8});
 const ns=()=>rule(4,'north','south'),ew=()=>rule(4,'east','west');
-export const nsRules=[ns(),ns(),ns(),rule(2,'north'),ns(),ns(),ns()];
+export const nsRules=[ns(),ns(),ns(),rule(2,'north'),rule(4,'north'),ns(),ns()];
 export const ewRules=[ew(),rule(4,'east'),rule(4,'west'),ew(),rule(2,'west'),rule(2,'east'),rule(2,'west'),rule(2,'east'),rule(2,'west'),ew(),ew()];
 // Stockton and Sansome retain previous two-way behavior pending user direction.
 export const commercial={...rule(2,'west'),name:'Commercial St',row:4.5,westCol:GATE_COL,eastCol:GATE_COL+1};
@@ -10,3 +10,8 @@ export const roadAtRow=r=>r===commercial.row?commercial:ewRules[r];
 export const allows=(road,direction)=>road.directions.includes(direction);
 export const laneCenters=r=>Array.from({length:r.lanes},(_,i)=>-r.half+(i+.5)*2*r.half/r.lanes);
 export function isCrossing(x,z){const r=Math.max(0,Math.min(ewRules.length-1,Math.round(-z/STEP_Z)));return Math.abs(z+r*STEP_Z)<ewRules[r].half||(x>=commercial.westCol*STEP_X&&x<=commercial.eastCol*STEP_X&&Math.abs(z+commercial.row*STEP_Z)<commercial.half);}
+
+// Match the existing four-lane east-west sidewalk, from curb to facade.
+export const EW_SIDEWALK_WIDTH=7;
+export const facadeSetback=rule=>rule.half+EW_SIDEWALK_WIDTH;
+export function frontage(row,half,isCommercial=false){const street=half?row+1:row,outer=facadeSetback(ewRules[street]);const a=half?STEP_Z-outer:outer,b=isCommercial?STEP_Z/2+(half?1:-1)*facadeSetback(commercial):(half?STEP_Z/2+1:STEP_Z/2-1);const depth=Math.abs(b-a);return {center:-row*STEP_Z-(a+b)/2,depth};}
