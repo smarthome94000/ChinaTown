@@ -5,6 +5,7 @@ import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement} 
 import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {makeAutonomousCar} from './autonomous-car.js';
+import {fleetPlan,trafficPose,advanceTraffic} from './traffic.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
@@ -105,7 +106,7 @@ for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.mat
 const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color),items.length);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 const pedestrians=[];for(let i=0;i<Math.round(COLS*ROWS*1.5);i++){const g=person(['#bd7451','#55778a','#8e735c','#738269','#c3ab85'][i%5]);scene.add(g);pedestrians.push({g,x:(i%(COLS+1))*STEP_X+(i%2?11.5:-11.5),z:-rand()*(CITY_DEPTH-10),d:i%2?1:-1,s:.65+rand()*.7});}
 function car(color,name){const g=makeAutonomousCar(T,color,name);scene.add(g);return g;}
-const cars=[{g:car('#f4f4f1','Waymo 1'),path:[[GATE_X-3,-4],[GATE_X-3,-CITY_DEPTH+4],[4,-CITY_DEPTH+4],[4,-4]],i:0,t:0},{g:car('#a7cde2','Waymo 2'),path:[[CITY_WIDTH-STEP_X-4,-CITY_DEPTH+4],[CITY_WIDTH-STEP_X-4,-STEP_Z-4],[CITY_WIDTH-4,-STEP_Z-4],[CITY_WIDTH-4,-CITY_DEPTH+4]],i:0,t:0}];
+const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
 const player=person('#4f7b77');scene.add(player);const pos=new T.Vector3(SPAWN_X,0,SPAWN_Z);const cityCenter=new T.Vector3(CITY_WIDTH/2,0,-CITY_DEPTH/2);function fitOrbit(){const v=T.MathUtils.degToRad(camera.fov/2),h=Math.atan(Math.tan(v)*camera.aspect),radius=Math.hypot(CITY_WIDTH/2+30,CITY_DEPTH/2+35,32);return radius/(Math.sin(Math.min(v,h))*Math.hypot(1,.76))*1.04;}let yaw=0,pitch=0,mode='orbit',night=false,started=false,orbitAngle=.34,orbitZoom=fitOrbit(),orbitCenter=cityCenter.clone(),near=null;
 const xrRig=new T.Group();scene.add(xrRig);const xrControllers=[];let xrTurning=false,xrBusy=false;
 for(let i=0;i<2;i++){const controller=renderer.xr.getController(i),grip=renderer.xr.getControllerGrip(i);const handle=new T.Mesh(new T.CapsuleGeometry(.032,.11,4,8),new T.MeshStandardMaterial({color:'#43565a'}));handle.rotation.x=Math.PI/2;grip.add(handle);xrRig.add(controller,grip);xrControllers.push(controller);}
@@ -196,7 +197,7 @@ const active=a=>pressed.has(keys[a])||touch.has(a), clock=new T.Clock();
 let lastMap=0;setView();$('status').textContent='Ready · '+imported.size+' imported asset types · Choose how to explore';
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  for(const p of pedestrians){p.z+=dt*p.s*p.d;if(p.z>7)p.z=-CITY_DEPTH+5;if(p.z< -CITY_DEPTH)p.z=6;p.g.position.set(p.x,0,p.z);p.g.rotation.y=p.d===1?Math.PI:0;}
- for(const c of cars){const a=c.path[c.i],b=c.path[(c.i+1)%c.path.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);const oldT=c.t;c.t=Math.min(1,c.t+dt*8/l);c.g.userData.roll((c.t-oldT)*l);c.g.position.set(a[0]+dx*c.t,0,a[1]+dz*c.t);c.g.rotation.y=Math.atan2(-dx,-dz);if(c.t===1){c.i=(c.i+1)%c.path.length;c.t=0;}}
+ for(const c of cars){const p=advanceTraffic(c,dt);c.g.userData.roll(p.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back')),s=Number(active('right'))-Number(active('left')),spd=(active('run')?7:3.7)*dt/(Math.hypot(f,s)||1);let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
  near=shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near;if(near)$('prompt').textContent=keyName(keys.interact)+' · '+near.name+' — View menu / greet clerk';
