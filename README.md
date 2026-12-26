@@ -36,3 +36,6 @@ The city now extends to a 10 × 6 grid. Terrain, collision limits, road and side
 
 ## Centered Grant Avenue checkpoint
 Moved Grant to column 3 of 6 and Bush to row 6 of 10 (counted from the south); Sutter is row 5. The gate, guardian lions, collision volumes, spawn, map marker, street signs, eight shops and Grant corridor lanterns now follow the new coordinates. Battery Street was removed; Mason through Sansome are the north–south boundaries. The street grid remains a simplified game layout, not a surveyed replica.
+
+## WebXR preview
+Open the public HTTPS site in a WebXR-compatible headset browser. Select **Enter VR** if available. Head movement controls view, the left thumbstick walks and the right thumbstick snap turns 30°. A single controller can walk. Desktop controls remain unchanged. VR is a walking-only preview; shop menus and other desktop panels are not yet immersive. No physical headset testing has been completed; terrain is still flat.
