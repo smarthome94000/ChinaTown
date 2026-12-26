@@ -42,3 +42,6 @@ Open the public HTTPS site in a WebXR-compatible headset browser. Select **Enter
 
 ## Autonomous crossover upgrade
 Both moving cars use the original lightweight, fully 3D mesh in `public/autonomous-car.js`, with sculpted bodywork, wheel arches, wheels that roll, a roof lidar housing, cameras and lights. `vehicle-preview.html` displays the exact runtime asset from 16 horizontal rotational angles plus top and bottom, with paint and wireframe controls. No parked vehicles are generated. The original PC and WebXR walking modes are preserved; headset testing remains pending.
+
+## North–south storefront update
+All 240 exposed side façades of the corner buildings now have sidewalk-facing display windows, framed closed shop doors, signs and red-and-white canopies. East–west storefront canopies use the same red-and-white palette; green roof and lantern details unrelated to awnings remain unchanged. Storefront trim is instanced, and identical signs share texture/material batches. The existing eight enterable shops remain functional; extra side façades are decorative storefronts.
