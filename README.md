@@ -45,3 +45,6 @@ Both moving cars use the original lightweight, fully 3D mesh in `public/autonomo
 
 ## North–south storefront update
 All 240 exposed side façades of the corner buildings now have sidewalk-facing display windows, framed closed shop doors, signs and red-and-white canopies. East–west storefront canopies use the same red-and-white palette; green roof and lantern details unrelated to awnings remain unchanged. Storefront trim is instanced, and identical signs share texture/material batches. The existing eight enterable shops remain functional; extra side façades are decorative storefronts.
+
+## Dragon Gate north corner correction
+The Bush/Grant intersection and walking spawn remain in the same grid row. The gate is now set back on the north side beyond the east-west Bush sidewalk. Its inner and outer column pairs sit outside the 14-unit roadway, the pedestrian portals and east-west sidewalk remain clear, and the northeast corner hydrant plus two directly conflicting lantern poles were removed. All other hydrants and lanterns stay unchanged.
