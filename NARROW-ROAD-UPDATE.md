@@ -1,0 +1,2 @@
+# Narrow road update
+Match Grant Avenue carriageway width on all designated two-lane one-way streets: Grant, Sacramento, Commercial, Clay, Washington, Jackson, Pacific. Preserve four-lane Bush and Pine per prior spec. Recalculate curbs, sidewalks, NPC pedestrian paths, lamps, benches, bins, storefront alignment, crossings, lane markings, traffic signals, vehicle paths and collision boundaries. Preserve existing spawn and gate. Requirements only; implementation and live testing pending.
