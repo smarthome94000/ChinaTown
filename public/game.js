@@ -74,6 +74,10 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
 
  // Real-world directory: each confirmed address is an independent, editable record.
  const realLocations=[{id:'480-grant',name:'Jade Bazaar',address:'480 Grant Ave, San Francisco, CA 94108',category:'Jewelry store and repair service',description:'Jade jewelry, bangles, gemstones, pearls, custom jewelry and jewelry repair. Southeast corner of Grant Avenue and Pine Street.',phone:'(415) 288-1112',website:'https://jade-bazaar.com/',yelp:'https://www.yelp.com/biz/jade-bazaar-san-francisco',row:1,col:GATE_COL,half:1,slot:0,x:GATE_X+18,z:-STEP_Z-53,entry:{x:GATE_X+6,z:-2*STEP_Z+18},mapX:GATE_X+12,mapZ:-2*STEP_Z+18},{id:'506-grant',name:'506 Grant Avenue',address:'506 Grant Ave, San Francisco, CA 94108',category:'Corner building',description:'Three-story red corner building at the northeast corner of Grant Avenue and Pine Street, based on the supplied reference photograph.',row:2,col:GATE_COL,half:0,slot:0,x:GATE_X+18,z:-2*STEP_Z-27,entry:{x:GATE_X+6,z:-2*STEP_Z-20},mapX:GATE_X+12,mapZ:-2*STEP_Z-18}];
+ realLocations.push(
+ {id:'660-california',name:'Old St. Mary’s Cathedral',address:'660 California St, San Francisco, CA 94108',category:'Historic church',description:'Northeast corner of Grant and California. Reference-based red brick Gothic exterior and clock tower.',row:3,col:GATE_COL,half:0,slot:0,x:GATE_X+18,z:-267,entry:{x:GATE_X+6,z:-263},mapX:GATE_X+12,mapZ:-258},
+ {id:'601-grant',name:'601 Grant Avenue',address:'601 Grant Ave, San Francisco, CA 94108',category:'Historic corner building',description:'Northwest corner of Grant and California. Yellow and turquoise building with stacked pagoda roofs.',row:3,col:GATE_COL-1,half:0,slot:2,x:GATE_X-18,z:-267,entry:{x:GATE_X-6,z:-263},mapX:GATE_X-12,mapZ:-258},
+ {id:'565-grant',name:'565 Grant Avenue',address:'565 Grant Ave, San Francisco, CA 94108',category:'Historic corner building',description:'Southwest corner of Grant and California. Tan brick, green trim, rooftop pagoda and external fire escapes.',row:2,col:GATE_COL-1,half:1,slot:2,x:GATE_X-18,z:-213,entry:{x:GATE_X-6,z:-217},mapX:GATE_X-12,mapZ:-222});
  function model480Grant(x,z,w,d){
   const west=x-w/2,north=z-d/2,H=12.2,brick='#b39b79',cream='#c3a77d',frame='#303b38',glass='#46585b',orange='#9d5839',green='#6b9c83',red='#8d3834';
   // Same ground footprint as the replaced building; all awnings remain overhead.
@@ -175,6 +179,103 @@ function model465Grant(x,z,w,d){
 }
 
 
+
+ // Reference-based California & Grant landmarks. Exterior models fit the current city grid.
+ function landmarkFace(axis,x,z,edge,u,y,w,h,d,c,off=.05){
+  if(axis==='south'||axis==='north')box(x+u,y,edge+(axis==='south'?off:-off),w,h,d,c);
+  else box(edge+(axis==='east'?off:-off),y,z+u,d,h,w,c);
+ }
+ function landmarkArch(axis,x,z,edge,u,y,w,h,frame,fill){
+  const s=new T.Shape(),a=w/2,b=h/2;
+  s.moveTo(-a,-b);s.lineTo(a,-b);s.lineTo(a,b-a*1.3);s.quadraticCurveTo(a*.95,b-a*.6,0,b);s.quadraticCurveTo(-a*.95,b-a*.6,-a,b-a*1.3);s.closePath();
+  const turn={south:0,north:Math.PI,east:Math.PI/2,west:-Math.PI/2}[axis];
+  for(const [c,o,scale] of [[frame,.08,1],[fill,.14,.79]]){
+   const px=axis==='south'||axis==='north'?x+u:edge+(axis==='east'?o:-o),pz=axis==='south'||axis==='north'?edge+(axis==='south'?o:-o):z+u;
+   const m=mesh(new T.ShapeGeometry(s),c,px,y,pz);m.rotation.y=turn;m.scale.set(scale,scale,1);
+  }
+ }
+ function pagodaTier(x,z,y,w,d,h,color,trim){
+  const v=[],idx=[],N=8;
+  for(let j=0;j<=N;j++){const u=j/N,rx=w/2*(1-u*.83),rz=d/2*(1-u*.83),Y=y+h*u*u;
+   v.push(-rx,Y,-rz,rx,Y,-rz,rx,Y,rz,-rx,Y,rz);
+   if(j)for(let k=0;k<4;k++){const a=(j-1)*4+k,b=(j-1)*4+(k+1)%4,c=j*4+k,e=j*4+(k+1)%4;idx.push(a,c,b,b,c,e);}
+  }
+  idx.push(N*4,N*4+1,N*4+2,N*4,N*4+2,N*4+3);
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setIndex(idx);geo.computeVertexNormals();
+  const m=new T.Mesh(geo,new T.MeshStandardMaterial({color,roughness:.72,side:T.DoubleSide}));m.position.set(x,0,z);scene.add(m);
+  box(x,y-.08,z,w,.16,d,trim);
+  for(const a of [-1,1])for(const b of [-1,1]){
+   const curve=new T.CatmullRomCurve3([new T.Vector3(x+a*w*.42,y,z+b*d*.42),new T.Vector3(x+a*w*.5,y+.08,z+b*d*.5),new T.Vector3(x+a*w*.55,y+.48,z+b*d*.55)]);
+   mesh(new T.TubeGeometry(curve,8,.10,5,false),trim,0,0,0);
+  }
+ }
+ function landmarkEscape(x,z,edge,axis,levels,metal){
+  const east=axis==='east'; const at=(u,o)=>east?[edge+o,z+u]:[x+u,edge-o];
+  const rail=(a,b)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),m=A.clone().add(B).multiplyScalar(.5),r=mesh(new T.CylinderGeometry(.045,.045,A.distanceTo(B),6),metal,m.x,m.y,m.z);r.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize());};
+  for(let i=0;i<levels;i++){const y=4.8+i*3.3,dir=i%2?1:-1;let [px,pz]=at(0,.65);box(px,y,pz,east?1.15:4.4,.12,east?4.4:1.15,metal);
+   for(let j=-4;j<=4;j++){[px,pz]=at(j*.5,1.15);box(px,y+.45,pz,.06,.86,.06,metal);}
+   let A=at(-2.15,1.15),B=at(2.15,1.15);rail([A[0],y+.85,A[1]],[B[0],y+.85,B[1]]);
+   if(i<levels-1){for(let j=0;j<12;j++){const t=j/11;[px,pz]=at(dir*(t-.5)*4,.68);box(px,y+3.3*t,pz,east?.8:.32,.09,east?.32:.8,metal);}
+    A=at(-2*dir,1.05);B=at(2*dir,1.05);rail([A[0],y+.7,A[1]],[B[0],y+4,B[1]]);
+   }
+  }
+ }
+ function modelCaliforniaChurch(x,z,w,d){
+  const brick='#985844',deep='#694032',stone='#c4b6a0',roofColor='#43494f',glass='#25383e',west=x-w/2,south=z+d/2,tx=west+4.3,tz=south-4.3;
+  rect(x,z,w,d);box(x,5.7,z,w,11.4,d,brick);
+  // Long pitched nave and a square clock tower at the intersection.
+  const roofShape=new T.Shape();roofShape.moveTo(-w/2,0);roofShape.lineTo(w/2,0);roofShape.lineTo(0,4.3);roofShape.closePath();
+  const rg=new T.ExtrudeGeometry(roofShape,{depth:d,bevelEnabled:false});mesh(rg,roofColor,x,11.4,z-d/2);
+  box(tx,15.4,tz,8.6,30.8,8.6,brick);
+  for(const a of [-1,1])for(const b of [-1,1]){box(tx+a*3.95,16.2,tz+b*3.95,.65,32.3,.65,deep);box(tx+a*3.95,32.7,tz+b*3.95,.9,1.3,.9,stone);box(tx+a*3.95,33.45,tz+b*3.95,.38,.5,.38,deep);}
+  box(tx,30.6,tz,8.9,.4,8.9,deep);box(tx,31.1,tz,8.2,.5,8.2,brick);
+  for(const axis of ['south','west']){
+   const edge=axis==='south'?south:west;const cx=axis==='south'?tx:x,cz=axis==='south'?z:tz;
+   for(const u of [-1.9,1.9]){landmarkArch(axis,cx,cz,edge,u,26.1,2.5,6.2,stone,glass);
+   for(let j=0;j<6;j++)landmarkFace(axis,cx,cz,edge,u,24.0+j*.65,1.8,.11,.07,deep,.22);}
+   const rot=axis==='south'?0:-Math.PI/2,px=axis==='south'?tx:west-.15,pz=axis==='south'?south+.15:tz;
+   const disc=(r,c,depth)=>{const m=mesh(new T.CircleGeometry(r,40),c,px+(axis==='west'?-depth:0),19.5,pz+(axis==='south'?depth:0));m.rotation.y=rot;};
+   disc(1.8,deep,0);disc(1.56,'#e1d5ad',.03);
+   const cv=document.createElement('canvas');cv.width=cv.height=256;const ctx=cv.getContext('2d');ctx.fillStyle='#e2d4ad';ctx.beginPath();ctx.arc(128,128,124,0,2*Math.PI);ctx.fill();ctx.fillStyle='#41382e';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 23px serif';for(let i=1;i<=12;i++){let a=i*Math.PI/6;ctx.fillText(String(i),128+99*Math.sin(a),128-99*Math.cos(a));}ctx.strokeStyle='#39372f';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(174,91);ctx.lineTo(128,128);ctx.lineTo(91,72);ctx.stroke();
+   const tex=new T.CanvasTexture(cv);tex.colorSpace=T.SRGBColorSpace;const clock=new T.Mesh(new T.CircleGeometry(1.51,40),new T.MeshBasicMaterial({map:tex}));clock.position.set(px+(axis==='west'?-.07:0),19.5,pz+(axis==='south'?.07:0));clock.rotation.y=rot;scene.add(clock);
+  }
+  for(let u=-d/2+3;u<d/2-8.8;u+=4.1){landmarkArch('west',x,z,west,u,7.3,2.15,4.8,stone,glass);landmarkFace('west',x,z,west,u,2.2,.5,4.3,.45,deep,.28);}
+  landmarkArch('south',tx,z,south,0,2.9,3.55,5.5,stone,'#403430');landmarkArch('south',x,z,south,5,6.5,2.1,4.1,stone,glass);
+  for(let i=0;i<4;i++)box(tx,.20+i*.17,south+.22+(3-i)*.31,4.5,.17,.65,stone);
+  for(const u of [-2.6,2.6]){box(tx+u,3.4,south+.19,.7,2.8,.09,'#983c3c');}
+  label('OLD ST. MARY’S','CATHEDRAL',tx,6.9,south+.18,5.2,.8,0,deep);
+  box(tx,33.1,tz,.4,2.9,.4,deep);box(tx,33.7,tz,1.9,.3,.3,deep);box(tx,33.7,tz,.3,.3,1.9,deep);
+ }
+ function modelGrantPagoda(x,z,w,d,northwest){
+  const h=northwest?13.2:16.4,wall=northwest?'#cea45e':'#a88d6d',trim=northwest?'#207c83':'#4d7865',glass='#263f43',metal=northwest?'#28656c':'#c4b6a0',east=x+w/2,front=northwest?z+d/2:z-d/2,axis=northwest?'south':'north',tx=east-3.8,tz=front+(northwest?-3.6:3.6);
+  rect(x,z,w,d);box(x,h/2,z,w,h,d,wall);box(x,1.8,z,w,3.6,d,'#343c3b');
+  for(const y of [3.85,h-.5])box(x,y,z,w+.2,.23,d+.2,trim);
+  for(const face of [axis,'east']){
+   const edge=face==='east'?east:front,len=face==='east'?d:w;
+   for(let u=-len/2+2;u<len/2-1;u+=3.7){
+    for(let y=5.8;y<h-1;y+=3.3){
+     landmarkFace(face,x,z,edge,u,y,2.13,2.4,.18,trim,.06);
+     landmarkFace(face,x,z,edge,u,y,1.84,2.1,.12,glass,.18);
+     landmarkFace(face,x,z,edge,u,y,.08,2.1,.10,wall,.25);
+     landmarkFace(face,x,z,edge,u,y-1.2,2.2,.14,.28,trim,.13);
+    }
+    landmarkFace(face,x,z,edge,u,1.7,3.15,2.8,.1,glass,.08);
+    landmarkFace(face,x,z,edge,u,3.45,3.25,.72,.9,northwest?'#b43d31':['#234c87','#25292b','#a54845'][Math.floor((u+len/2)/3.7)%3],.55);
+   }
+   for(const u of [-len/2+.5,len/2-.5])landmarkFace(face,x,z,edge,u,h/2,.6,h,.2,trim,.04);
+  }
+  // Pagoda crown with turned-up roof corners and three progressively smaller tiers.
+  for(let i=0;i<3;i++){
+   const s=7.9-i*1.85,y=h+i*2.45;
+   box(tx,y+.8,tz,s*.64,1.6,s*.64,trim);for(const a of [-1,1])for(const b of [-1,1])box(tx+a*s*.26,y+.85,tz+b*s*.26,.25,1.7,.25,northwest?'#b24430':'#78513f');
+   pagodaTier(tx,tz,y+1.65,s,s,1.1,northwest?'#38695f':'#405c4c','#d5ac50');
+  }
+  if(northwest){box(tx,h-1.8,tz,6.8,3.1,6.8,wall);for(const face of ['south','east']){const e=face==='east'?east:front;landmarkFace(face,tx,tz,e,0,h-1.6,2.1,2.1,.12,trim,.15);const m=mesh(new T.CircleGeometry(.73,24),'#d8a33d',face==='east'?e+.25:tx,h-1.6,face==='south'?e+.25:tz);m.rotation.y=face==='east'?Math.PI/2:0;}}
+  landmarkEscape(x,z,east,'east',northwest?2:4,metal);
+  if(!northwest)landmarkEscape(x,z,front,'north',3,metal);
+  label(northwest?'601':'565','GRANT AVE',east+.25,3.15,z-3,1.5,.42,Math.PI/2,'#303b3d');
+ }
+
  // Rear extensions close the east-west passage between each pair of building rows.
  // Keep all street-facing facades, roads, sidewalks and existing north-south gaps fixed.
  function closeRearGap(x,z,w,d,h,color,front){
@@ -207,7 +308,7 @@ function model465Grant(x,z,w,d){
 
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol;if(isCommercial){for(const s of [-1,1]){box(cx,.07,cz+s*18,74,.20,28,sidewalk);box(cx,.19,cz+s*19,60,.08,22,'#a49887');}}else{box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');}
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),shop=col===SHOP_COL&&k===2&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,20,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(!isCommercial)closeRearGap(x,z,20,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const x=col*90+25+k*20+edge*7,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),shop=col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(shop&&row===3){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,20,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(!isCommercial)closeRearGap(x,z,20,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
  // Every east-west street's black lamps sit six inches (.1524m) beyond the curb,
  // measured from the road-facing base extent (.1902m). Grant's lamps are separate.
  for(let k=0;k<3;k++){
