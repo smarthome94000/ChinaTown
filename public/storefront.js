@@ -13,7 +13,9 @@ export function sideStorefront(x,z,w,d,side){const face=x+side*w/2,p=[];const pa
  panel(.17,1.43,0,.12,2.70,d/3-.65,'#526e70');
  panel(.25,1.43,0,.08,2.70,.12,'#d7c3a6');
  for(const along of [-.27,.27])panel(.32,1.30,along,.08,.48,.085,'#c5ad83');
- panel(.13,3.82,0,.28,.28,d,'#d5c4a1');
+ // Recess the north–south trim behind the shop sign face (offset .24).
+ // Previously its outer edge was .27 and visibly covered the lettering.
+ panel(.075,3.82,0,.15,.28,d,'#d5c4a1');
  p.push(...canopyParts(x,z,w,d,'x',side));
  return {parts:p,sign:{x:face+side*.18,y:3.35,z,w:d*.85,h:.86,rotation:side*Math.PI/2}};
 }
