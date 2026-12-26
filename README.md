@@ -56,3 +56,6 @@ Business categories are shuffled deterministically per block, with six distinct 
 
 ## SteamVR connection repair
 The VR control now rechecks headset availability on device change, focus, visibility and periodically while unavailable; it remains retryable even after a failed probe. A real immersive request runs directly from the click. Floor tracking is optional, with local-space and a 1.67 m eye-height fallback. Clear diagnostics explain permission, runtime and unsupported-browser failures. PC Valve users should start SteamVR, select SteamVR as the active OpenXR runtime, and open the direct HTTPS site in a WebXR-capable browser. Automated tests simulate the connection and fallback paths; physical SteamVR headset verification remains pending.
+
+## North–south sign obstruction correction
+Recessed the horizontal beige cornice on all 240 north–south storefronts: its old outer face was 0.27 units past the wall while the sign was only 0.24 units out. The revised cornice ends at 0.15, leaving 0.09 units of clearance behind the sign. The sign positions, lettering, red-and-white canopies, east–west storefronts and SteamVR connection repair remain unchanged. Regression coverage checks actual side-storefront geometry against the sign plane for all 240 facades.
