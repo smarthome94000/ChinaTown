@@ -22,7 +22,7 @@ Open http://localhost:4173. WebGL2 and hardware acceleration recommended.
 - 60 city blocks (10 north–south rows × 6 east–west columns) with original procedural multi-story facades, storefronts, street signs, sidewalks, lane markings, crosswalks, traffic lights.
 - Dragon Gate at Bush/Grant oriented south; default walking start south of the gate looking north.
 - Eight open shop interiors with simple fictional menus and clerk greetings.
-- Walking NPCs and ten moving autonomous ambient vehicles (five white and five light blue; original generic models, no affiliation). Parked cars have been removed.
+- Original low-poly walking pedestrians and shop clerks, and ten moving autonomous ambient vehicles (five white and five light blue; original generic models, no affiliation). Parked cars have been removed.
 - Street and aerial cameras, map and collision checks for buildings; no economy, driving, real traffic routing, or advanced NPC AI yet.
 - The lighting toggle approximates day and night; signals are decorative and terrain is flat. This is a stylized 3D prototype, not photorealistic.
 
@@ -65,3 +65,7 @@ After the user confirmed their headset works in other games, compared Cyber Ches
 
 ## Ten-car autonomous fleet
 Added eight more moving autonomous crossover vehicles for a total of ten (Waymo 1–10), five white and five light blue. The fleet now follows six staggered, right-hand neighborhood circuits sharing roads on opposite lanes, using rounded turns and a continuous 8-unit/s cruising speed. No parked cars added. Automated route checks cover spawn spacing, roadway and Dragon Gate clearance, movement and loop wrapping. This is ambient game traffic, not full traffic AI. Valve SteamVR troubleshooting is paused at the user's request; the previous compatibility build did not resolve their physical headset connection.
+
+
+### Low-poly NPC crowd — 2026-12-25
+Replaced the old 90 pedestrian and eight shop-clerk visuals with original angular, game-ready NPCs inspired by the supplied crowd reference. Twenty-four outfit palettes, varied skin/hair, glasses, jackets, suits, hoodies and skirts, and independent walking limb animation. Two instanced geometry batches reduce crowd draw calls. Shop menus, player avatar, city and ten-car fleet are unchanged. VR troubleshooting remains paused.
