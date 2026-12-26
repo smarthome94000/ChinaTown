@@ -1,6 +1,6 @@
 import * as T from './vendor/three.module.js';
 import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
-import {xrEnvironment,probeVR,requestVR,chooseReferenceSpace,vrMessage,vrError,createXRContext,prepareXRGraphics} from './vr-session.js';
+import {xrEnvironment,probeVR,requestVR,vrMessage,vrError,createXRContext,prepareXRGraphics} from './vr-session.js';
 import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement} from './business-signs.js';
 import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
@@ -144,12 +144,18 @@ vrBtn.onclick=async()=>{
   // The request happens immediately in the click handler, preserving user activation.
   session=await requestVR(env.xr);
   stage='graphics context';await prepareXRGraphics(renderer.getContext());
-  stage='reference space';const reference=await chooseReferenceSpace(session);
-  renderer.xr.setReferenceSpaceType(reference.type);
+  // Match Cyber Chess: establish the headset render layer before requesting floor tracking.
+  renderer.xr.setReferenceSpaceType('local');
   document.exitPointerLock?.();closePanel();pressed.clear();touch.clear();
   started=true;mode='first';$('intro').hidden=true;setView();player.visible=false;
-  xrRig.position.set(pos.x,reference.height,pos.z);xrRig.rotation.set(0,yaw,0);xrRig.add(camera);camera.position.set(0,0,0);camera.quaternion.identity();xrTurning=false;
+  xrRig.position.set(pos.x,1.67,pos.z);xrRig.rotation.set(0,yaw,0);xrRig.add(camera);camera.position.set(0,0,0);camera.quaternion.identity();xrTurning=false;
   stage='headset render layer';await renderer.xr.setSession(session);
+  stage='reference space';
+  let floor;
+  try{floor=await session.requestReferenceSpace('local-floor');}catch{}
+  if(floor){renderer.xr.setReferenceSpace(floor);xrRig.position.y=0;}
+  else{xrRig.position.y=1.67;}
+  if(renderer.xr.getSession()!==session)throw new Error('Headset session ended during initialization');
   vrEntered=true;vrState='ready';$('status').textContent='VR · Left stick walk · Right stick turn';
  }catch(e){
   if(session)await session.end().catch(()=>{});
