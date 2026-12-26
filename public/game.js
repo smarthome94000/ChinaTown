@@ -9,7 +9,7 @@ import {createNpcCrowd,advanceNpc} from './npc-crowd.js';
 import {renderStreetSigns} from './street-signs.js';
 import {fleetPlan,trafficPose,advanceTraffic} from './traffic.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
-import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
+import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
 let renderer;
 try{const canvas=document.createElement('canvas');const context=createXRContext(canvas);if(!context)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context,antialias:true});}catch(e){$('status').textContent='WebGL unavailable — enable hardware acceleration in your browser.';throw e}
@@ -90,9 +90,9 @@ for(let row=0;row<ROWS;row++){const z=-row*80-40;for(const x of [-11.5,COLS*STEP
 // Match east–west perimeter sidewalks to the seven-unit interior width.
 for(let col=0;col<COLS;col++){const x=col*STEP_X+STEP_X/2;for(const z of [11.5,-CITY_DEPTH-11.5])box(x,.07,z,74,.20,7,sidewalk);}
 function person(c){const g=new T.Group();mesh(new T.CapsuleGeometry(.24,.52,3,6),c,0,1.10,0,g);mesh(new T.SphereGeometry(.20,8,6),'#b88f71',0,1.75,0,g);mesh(new T.BoxGeometry(.18,.65,.20),'#37434a',-.14,.36,0,g);mesh(new T.BoxGeometry(.18,.65,.20),'#37434a',.14,.36,0,g);return g;}
-function roof(cx,y,cz,w,d){const v=[], idx=[];const n=12;for(let i=0;i<=n;i++){const x=-w/2+i*w/n;const curl=.5*Math.pow(Math.abs(x)/(w/2),5);for(let j=0;j<5;j++){const t=j/4;v.push(x,y+1.65*(1-Math.abs(t*2-1))+.22*Math.cos(t*Math.PI*2)+curl,cz+d*(t-.5));}}for(let i=0;i<n;i++)for(let j=0;j<4;j++){let a=i*5+j;idx.push(a,a+1,a+6,a,a+6,a+5);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();const m=new T.Mesh(g,new T.MeshStandardMaterial({color:'#26705a',side:T.DoubleSide,roughness:.52}));m.position.x=cx;scene.add(m);
- for(let i=0;i<=n;i++){let x=cx-w/2+i*w/n,c=.5*Math.pow(Math.abs(x-cx)/(w/2),5);box(x,y+.22+c,cz+d/2,.10,.15,.20,'#e1b46c');box(x,y+.22+c,cz-d/2,.10,.15,.20,'#e1b46c');}
- box(cx,y+1.44,cz,w,.15,.20,'#c29a53');}
+function roof(cx,y,cz,w,d,rise=1.65,edgeCurl=.5){const v=[], idx=[];const n=12;for(let i=0;i<=n;i++){const x=-w/2+i*w/n;const curl=edgeCurl*Math.pow(Math.abs(x)/(w/2),5);for(let j=0;j<5;j++){const t=j/4;v.push(x,y+rise*(1-Math.abs(t*2-1))+.22*Math.cos(t*Math.PI*2)+curl,cz+d*(t-.5));}}for(let i=0;i<n;i++)for(let j=0;j<4;j++){let a=i*5+j;idx.push(a,a+1,a+6,a,a+6,a+5);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();const m=new T.Mesh(g,new T.MeshStandardMaterial({color:'#26705a',side:T.DoubleSide,roughness:.52}));m.position.x=cx;scene.add(m);
+ for(let i=0;i<=n;i++){let x=cx-w/2+i*w/n,c=edgeCurl*Math.pow(Math.abs(x-cx)/(w/2),5);box(x,y+.22+c,cz+d/2,.10,.15,.20,'#e1b46c');box(x,y+.22+c,cz-d/2,.10,.15,.20,'#e1b46c');}
+ box(cx,y+rise-.21,cz,w,.15,.20,'#c29a53');}
 const gx=GATE_X,gz=GATE_Z;
 for(const c of gateColliders())rect(c.x,c.z,c.w,c.d);
 for(const dx of GATE_POSTS){
@@ -103,15 +103,20 @@ for(const dx of GATE_POSTS){
  box(gx+dx,h,gz,.85,.28,.9,'#ad8d67');
 }
 box(gx,5.55,gz,9.5,.65,1.6,'#87392a');
-roof(gx,6.0,gz,10.4,3.2);
+roof(gx,6.0,gz,10,3.2,1.42,.5);
 for(const side of [-1,1]){
- box(gx+side*5.8,3.45,gz,3.25,.55,1.35,'#87392a');
- roof(gx+side*5.8,3.85,gz,3.8,2.4);
+ box(gx+side*6,3.45,gz,3.25,.55,1.35,'#87392a');
+ roof(gx+side*6,3.85,gz,3.7,2.3,.8,.28);
 }
 for(const dx of GATE_LIONS){
  box(gx+dx,.28,gz+2,.65,.56,.65,'#77756e');
  mesh(new T.SphereGeometry(.28,10,8),'#77756e',gx+dx,.82,gz+2);
  mesh(new T.SphereGeometry(.23,10,8),'#77756e',gx+dx,1.12,gz+2.12);
+ const lx=gx+dx;
+ for(let i=0;i<9;i++){const a=i*Math.PI*2/9;mesh(new T.SphereGeometry(.086,7,5),'#555854',lx+.19*Math.cos(a),1.12+.19*Math.sin(a),gz+2.06)}
+ for(const s of [-1,1]){mesh(new T.SphereGeometry(.075,8,6),'#77756e',lx+s*.13,1.30,gz+2.12);mesh(new T.SphereGeometry(.105,8,6),'#85827b',lx+s*.17,.64,gz+2.21)}
+ mesh(new T.SphereGeometry(.11,8,6),'#88847c',lx,.98,gz+2.34);
+ mesh(new T.SphereGeometry(.09,8,6),'#706c64',lx+(dx<0?.13:-.13),.68,gz+2.29);
  for(const side of [-1,1])mesh(new T.SphereGeometry(.035,8,6),'#63a69b',gx+dx+side*.09,1.15,gz+2.32);
 }
 // Warm architectural lighting: emissive fixtures and two shadow-free local uplights.
@@ -128,7 +133,7 @@ for(const side of [-1,1]){
 }
 // Rear-side dragon lanterns, based on the Bush and Grant reference.
 for(const side of [-1,1]){
- const x=gx+side*6.6,z=gz-4;
+ const x=gx+GATE_LANTERNS[side===-1?0:1],z=gz-4;
  box(x,.3,z,.65,.6,.65,'#863b32');
  for(const y of [.65,.95])mesh(new T.CylinderGeometry(.29,.34,.22,10),'#d6b66d',x,y,z);
  mesh(new T.CylinderGeometry(.11,.20,4.7,12),'#278e83',x,3.35,z);
@@ -140,17 +145,19 @@ for(const side of [-1,1]){
  mesh(new T.ConeGeometry(.47,.42,6),'#80362c',x,6.57,z);
  mesh(new T.SphereGeometry(.09,8,6),'#d6b66d',x,6.83,z);
 }
+// Curved ornamental ceramic ridge dragons, modeled with tube geometry.
+for(const s of [-1,1]){const x=gx+s*2.8,y=7.55;const curve=new T.CatmullRomCurve3(Array.from({length:21},(_,i)=>{const u=i/20;return new T.Vector3(x-s*u*1.55,y+.22+.32*Math.sin(3*Math.PI*u)+.36*u,gz+.15*Math.sin(4*Math.PI*u))}));mesh(new T.TubeGeometry(curve,24,.12,8,false),'#408568',0,0,0);mesh(new T.SphereGeometry(.19,9,6),'#638955',x-s*1.55,y+.58,gz);mesh(new T.SphereGeometry(.10,8,6),'#d1a15b',x-s*1.73,y+.59,gz);}
 // Dragon Gate ornamental details.
-for(const [x,y,w,d] of [[gx,6,10.4,3.2],[gx-5.8,3.85,3.8,2.4],[gx+5.8,3.85,3.8,2.4]]){
- for(let i=0;i<=Math.ceil(w/.38);i++){const u=-w/2+w*i/Math.ceil(w/.38),curl=.5*Math.pow(Math.abs(u)/(w/2),5);
- for(let j=0;j<4;j++){const t=j/4,q=(j+1)/4;const h=a=>y+1.65*(1-Math.abs(a*2-1))+.22*Math.cos(a*Math.PI*2)+curl+.055;
+for(const [x,y,w,d,rise,edgeCurl] of [[gx,6,10,3.2,1.42,.5],[gx-6,3.85,3.7,2.3,.8,.28],[gx+6,3.85,3.7,2.3,.8,.28]]){
+ for(let i=0;i<=Math.ceil(w/.38);i++){const u=-w/2+w*i/Math.ceil(w/.38),curl=edgeCurl*Math.pow(Math.abs(u)/(w/2),5);
+ for(let j=0;j<4;j++){const t=j/4,q=(j+1)/4;const h=a=>y+rise*(1-Math.abs(a*2-1))+.22*Math.cos(a*Math.PI*2)+curl+.055;
  const a=new T.Vector3(x+u,h(t),gz+d*(t-.5)),b=new T.Vector3(x+u,h(q),gz+d*(q-.5)),mid=a.clone().add(b).multiplyScalar(.5);
  const rib=mesh(new T.CylinderGeometry(.055,.055,a.distanceTo(b),5),'#195644',mid.x,mid.y,mid.z);rib.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),b.sub(a).normalize());}
  }
 }
 for(const dx of GATE_POSTS){
  const y=Math.abs(dx)<5?5.25:3.25;
- for(const side of [-1,1])box(gx+dx,y,gz+side*.42,.85,.22,.45,'#79533c');
+ for(const side of [-1,1]){box(gx+dx,y,gz+side*.42,.85,.22,.45,'#79533c');box(gx+dx,y+.24,gz+side*.54,1.02,.14,.42,'#27594b');box(gx+dx,y+.36,gz+side*.65,1.12,.10,.36,'#c29a53');}
 }
 label('天下為公','CHINATOWN',gx,5.55,gz+.85,3.8,.52,0,'#234e43');
 label('天下為公','CHINATOWN',gx,5.55,gz-.85,3.8,.52,Math.PI,'#234e43');
