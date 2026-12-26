@@ -33,6 +33,19 @@ for(let c=0;c<=COLS;c++)for(let r=0;r<=ROWS;r++){const x=c*90,z=-r*80;for(let n=
 
 }
 renderStreetSigns(T,scene);
+ // Grant Avenue northbound road arrows and one-way signs.
+ for(let row=0;row<ROWS;row++){
+  const z=-row*STEP_Z-40;
+  for(const dx of [-3.5,3.5]){
+   box(GATE_X+dx,.045,z,.28,.025,3.0,'#f5f2e5');
+   box(GATE_X+dx-.55,.046,z-1.1,.24,.025,1.55,'#f5f2e5',-.78);
+   box(GATE_X+dx+.55,.046,z-1.1,.24,.025,1.55,'#f5f2e5',.78);
+  }
+  const sx=GATE_X+8.2,sz=-row*STEP_Z-12;
+  box(sx,1.5,sz,.09,3,.09,'#58645b');
+  label('ONE WAY','↑ NORTH',sx,2.9,sz,1.25,.45,0,'#222222');
+ }
+
 function businessLabel(b,x,y,z,w,h,rotation,vertical=false){const style=SIGN_PALETTES[b.style],key=JSON.stringify(['business',b.han,b.en,b.style,vertical]);let batch=signBatches.get(key);if(!batch){const cv=document.createElement('canvas');cv.width=vertical?128:768;cv.height=vertical?384:128;const c=cv.getContext('2d'),W=cv.width,H=cv.height;c.fillStyle=style.bg;c.fillRect(0,0,W,H);c.strokeStyle=style.border;c.lineWidth=5;c.strokeRect(6,6,W-12,H-12);c.strokeStyle=style.fg;c.lineWidth=1;c.strokeRect(12,12,W-24,H-24);c.fillStyle=style.fg;c.textAlign='center';c.textBaseline='middle';if(vertical){const chars=[...b.han],size=Math.min(66,Math.floor(310/chars.length));c.font='bold '+size+'px ChinatownSigns, sans-serif';chars.forEach((ch,i)=>c.fillText(ch,W/2,25+(i+.5)*310/chars.length,W-25));c.font='bold 11px sans-serif';c.fillText(b.en,W/2,H-20,W-20);}else{c.font='bold 67px ChinatownSigns, sans-serif';c.fillText(b.han,W/2,49,W-40);c.font='bold 22px sans-serif';c.fillText(b.en,W/2,101,W-36);}const texture=new T.CanvasTexture(cv);texture.colorSpace=T.SRGBColorSpace;batch={material:new T.MeshBasicMaterial({map:texture,side:T.FrontSide}),placements:[]};signBatches.set(key,batch);}batch.placements.push([x,y,z,w,h,rotation]);}
 function addBusinessSigns(b,x,z,w,d,front,side){for(const f of businessFaces(x,z,w,d,front,side)){const horizontal=fasciaPlacement(f);businessLabel(b,...horizontal);
  const p=bladePlacement(f);box(...p.body,'#252e33');for(const bracket of p.brackets)box(...bracket,'#43494a');for(const plane of p.planes)businessLabel(b,plane.x,plane.y,plane.z,p.w,p.h,plane.rotation,true);
