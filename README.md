@@ -73,3 +73,7 @@ Replaced the old 90 pedestrian and eight shop-clerk visuals with original angula
 
 ### NPC faces and clothing — 2026-12-25
 All 98 NPCs now have authored male/female face styles with eyes, irises, eyebrows, noses, mouths, ears, varied expressions, optional facial hair and open glasses frames. Long sleeves and full-length trousers or skirts with opaque leggings cover every NPC; only hands, neck and head are exposed. Existing crowd animation and routes are unchanged. Recast/Detour research for pedestrian-only navigation: use recast-navigation-js (https://docs.recast-navigation-js.isaacmason.com/) to bake walkable sidewalks/crosswalks, Detour queries for destinations, and DetourCrowd local steering. Not yet integrated; keep vehicles, player controller and VR untouched.
+
+
+### Four-way street signs — 2026-12-25
+All 77 intersections have a separate 7.2-unit street-name pole left (west) of the existing signal, four green pointed sign blades with high-contrast white text on both faces, and the original 3.6-unit independent signal pole with red, amber, and green lenses. Street names and orientations are generated from the existing city layout. Signal fixtures are visual only; existing Waymo routes and traffic behavior are unchanged.
