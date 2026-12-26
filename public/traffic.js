@@ -3,7 +3,7 @@ import {STEP_X,STEP_Z} from './layout.js';
 const LANE=3.5,RADIUS=4,SPEED=8;
 const paint=['#f4f4f1','#a7cde2'];
 function circuit(c0,c1,r0,r1){
- const L=c0*STEP_X+LANE,R=c1*STEP_X-LANE,B=-r0*STEP_Z-LANE,N=-r1*STEP_Z+LANE;
+ const L=c0*STEP_X+(c0===3?2:LANE),R=c1*STEP_X-LANE,B=-r0*STEP_Z-LANE,N=-r1*STEP_Z+LANE;
  const points=[];
  // Clockwise, right-hand traffic: north on west street, east on north street.
  const corners=[[L+RADIUS,N+RADIUS,Math.PI],[R-RADIUS,N+RADIUS,-Math.PI/2],[R-RADIUS,B-RADIUS,0],[L+RADIUS,B-RADIUS,Math.PI/2]];
