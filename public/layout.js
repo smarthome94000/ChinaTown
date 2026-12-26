@@ -2,8 +2,9 @@ export const STEP_X=90,STEP_Z=80,COLS=6,ROWS=10;
 export const CITY_WIDTH=COLS*STEP_X,CITY_DEPTH=ROWS*STEP_Z;
 export const GATE_COL=COLS/2,GATE_ROW=1,GATE_X=GATE_COL*STEP_X,BUSH_Z=-GATE_ROW*STEP_Z,GATE_Z=BUSH_Z-19,SPAWN_X=GATE_X,SPAWN_Z=BUSH_Z+16;
 // Corner columns beyond the north Bush sidewalk, clear of both travel lanes.
-export const GATE_POSTS=[-7.15,-4.45,4.45,7.15],GATE_LIONS=[-6.9,6.9];
-export function gateColliders(){return [...GATE_POSTS.map(dx=>({x:GATE_X+dx,z:GATE_Z,w:.75,d:.85})),...GATE_LIONS.map(dx=>({x:GATE_X+dx,z:GATE_Z+2,w:.65,d:.65}))];}
+export const GRANT_ROAD_HALF=4,GRANT_BUILDING_EDGE=8,BUSH_SIDEWALK_EDGE=15;
+export const GATE_POSTS=[-7.45,-4.55,4.55,7.45],GATE_LIONS=[-7.45,7.45],GATE_LANTERNS=[-7.45,7.45];
+export function gateColliders(){return [...GATE_POSTS.map(dx=>({x:GATE_X+dx,z:GATE_Z,w:.75,d:.85})),...GATE_LIONS.map(dx=>({x:GATE_X+dx,z:GATE_Z+2,w:.65,d:.65})),...GATE_LANTERNS.map(dx=>({x:GATE_X+dx,z:GATE_Z-4,w:.65,d:.65}))];}
 export const keepHydrant=(row,col)=>!(row===GATE_ROW&&col===GATE_COL);
 export const SHOP_COL=GATE_COL-1;
 export const northSouth=['Mason St','Powell St','Stockton St','Grant Ave','Kearny St','Montgomery St','Sansome St'];
