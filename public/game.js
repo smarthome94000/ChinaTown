@@ -7,6 +7,7 @@ import {canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {makeAutonomousCar} from './autonomous-car.js';
 import {createNpcCrowd,advanceNpc} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
+import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH} from './road-rules.js';
 import {fleetPlan,trafficPose,advanceTraffic} from './traffic.js';
@@ -836,10 +837,12 @@ function makeRiderRoutes(){
   const width=name===commercial.name?COMMERCIAL_SIDEWALK_WIDTH:half===4?4:EW_SIDEWALK_WIDTH;
   const firstX=i===1?GATE_X-7:lo+(hi-lo)*(.045+.91*((.61803399*i+.31)%1));
   const firstDir=i%3===0?-1:1;
-  // Start the partner on the other sidewalk, mirrored along the route.
-  // Equal distances to opposite ends keep their turnarounds synchronized.
+  // Opposite sidewalk and initial direction, with an independent starting phase.
+  let partnerPhase=.08+.84*Math.random();
+  const mirrorPhase=1-(firstX-lo)/(hi-lo);
+  if(Math.abs(partnerPhase-mirrorPhase)<.13)partnerPhase=partnerPhase<.5?partnerPhase+.25:partnerPhase-.25;
   return [0,1].map(partner=>{
-   const side=partner?-firstSide:firstSide,dir=partner?-firstDir:firstDir,x=partner?lo+hi-firstX:firstX;
+   const side=partner?-firstSide:firstSide,dir=partner?-firstDir:firstDir,x=partner?lo+(hi-lo)*partnerPhase:firstX;
    const z=-row*STEP_Z+side*(half+width/2);
    const pavement=batches.get(sidewalk).filter(([x,y,cz,w,h,d])=>Math.abs(cz-z)<d/2&&Math.abs(y+h/2-.17)<.001)
      .map(([x,y,cz,w])=>[x-w/2,x+w/2]);
@@ -869,7 +872,7 @@ function advanceRider(p,dt){
 }
 
 // Coordinates in inches, local +Z forward. Merge static pieces once and share across riders.
-function createHoverboardRiders(){
+function createHoverboardRiders(photoViews){
  const routes=makeRiderRoutes(),ink=0x191921,skin=0xf1ad7a,red=0xb11225,white=0xfffaf1;
  const sphere=new T.SphereGeometry(1,12,8),boxGeo=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,32);
  const part=new T.Object3D(),rgb=new T.Color();
@@ -952,8 +955,14 @@ function createHoverboardRiders(){
   attr.setZ(i,2.91*Math.sqrt(1-(x/4.25)**2-(y/5.35)**2)+.036);
  }
  const bar=new T.BoxGeometry(11,.32,.1);
+ const photoPlane=new T.PlaneGeometry(1,1),viewer=new T.Vector3();
  for(const p of routes){
   const root=new T.Group();root.name='Hoverboard • '+p.name+(p.partner?' • opposite rider':' • original rider');root.scale.setScalar(.0254);
+  if(p.partner&&photoViews?.length===8){
+   const frame=photoViews[0],mat=new T.MeshBasicMaterial({map:frame.texture,alphaTest:.35,side:T.FrontSide});
+   p.photo=new T.Mesh(photoPlane,mat);p.photo.position.y=frame.centerY;p.photo.scale.set(frame.width,frame.height,1);
+   p.photoFrame=0;root.add(p.photo);p.root=root;scene.add(root);continue;
+  }
   const logo=new T.Mesh(print,decal),light=new T.Mesh(bar,led);
   logo.position.y=22.7;light.position.set(0,6.63,3.62);
   root.add(new T.Mesh(body,cloth),logo,light);
@@ -963,14 +972,21 @@ function createHoverboardRiders(){
   p.root=root;scene.add(root);
  }
  return dt=>{
+  (renderer.xr.isPresenting?renderer.xr.getCamera():camera).getWorldPosition(viewer);
   for(const p of routes){
    advanceRider(p,dt);
    p.root.position.set(p.x,p.y,p.z);p.root.rotation.y=p.yaw;
-   for(let j=0;j<2;j++)p.wheels[j].rotation.x=p.spin[j];
+   if(p.photo){
+    const angle=Math.atan2(viewer.x-p.x,viewer.z-p.z)-p.yaw,frameIndex=photoRiderFrame(angle);
+    p.photo.rotation.y=angle;
+    if(frameIndex!==p.photoFrame){const f=photoViews[frameIndex];p.photo.material.map=f.texture;p.photo.scale.set(f.width,f.height,1);p.photo.position.y=f.centerY;p.photoFrame=frameIndex;}
+   }else for(let j=0;j<2;j++)p.wheels[j].rotation.x=p.spin[j];
   }
  };
 }
-const updateHoverboards=createHoverboardRiders();
+let photoRiderViews=null;
+try{photoRiderViews=await loadPhotoRiderViews(T);}catch(e){console.warn('Photo riders unavailable; retaining original 3D rider fallback',e);}
+const updateHoverboards=createHoverboardRiders(photoRiderViews);
 
 const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
