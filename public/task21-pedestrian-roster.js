@@ -13,13 +13,22 @@ const outfits=[
  ['#e32028','#26364c','casual'],
  ['#2466b7','#214684','skirt']
 ];
-export function task21Roster(sidewalks=[]){
- return sidewalkRoutes(STREET_NAMES,sidewalks,true).map((route,i)=>{
-  const index=i%6,design=CHARACTER_IDS[index];
-  const [top,bottom,kind]=outfits[index];
-  const look={shortSleeves:design==="Boy 2",top,bottom,kind,gender:design.startsWith('Boy')?'man':'woman',beard:false,glasses:false,
-   haircut:design.startsWith('Boy')?'short':'long',scale:index===4?.81:.93};
-  return {route,design,name:design,look,role:'pedestrian',styleIndex:index,phase:0};
+export function task21Roster(sidewalks=[],random=Math.random){
+ return sidewalkRoutes(STREET_NAMES,sidewalks,true).flatMap(base=>{
+  // Shuffle identities across six separate start intervals per sidewalk.
+  const slots=CHARACTER_IDS.map((_,i)=>i);
+  for(let i=slots.length-1;i>0;i--){
+   const j=Math.floor(random()*(i+1));
+   [slots[i],slots[j]]=[slots[j],slots[i]];
+  }
+  return CHARACTER_IDS.map((design,index)=>{
+   const fraction=(slots[index]+.2+.6*random())/slots.length;
+   const route={...base,start:base.lo+(base.hi-base.lo)*fraction,reverse:random()<.5};
+   const [top,bottom,kind]=outfits[index];
+   const look={shortSleeves:design==="Boy 2",top,bottom,kind,gender:design.startsWith('Boy')?'man':'woman',beard:false,glasses:false,
+    haircut:design.startsWith('Boy')?'short':'long',scale:index===4?.81:.93};
+   return {route,design,name:design,look,role:'pedestrian',styleIndex:index,phase:0};
+  });
  });
 }
 export function advanceStreetWalkers(agents,time){
