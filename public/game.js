@@ -451,7 +451,7 @@ for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-ewRules[r].half-.2;if(placeAsset(imp
 // Batch identical shop sign textures/meshes for VR-friendly rendering.
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
-const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color),items.length);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
+const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 const pedestrians=[];for(let i=0;i<Math.round(COLS*ROWS*1.5);i++){const p={role:'pedestrian',styleIndex:i,x:(i%(COLS+1))*STEP_X+(i%2?1:-1)*(i%(COLS+1)===GATE_COL?5.6:11.5),z:-rand()*(CITY_DEPTH-10),d:i%2?1:-1,s:.65+rand()*.7,phase:i*2.399};advanceNpc(p,0,CITY_DEPTH,STEP_Z);pedestrians.push(p);}
 const npcCrowd=createNpcCrowd(T,scene,[...pedestrians,...clerks]);
 // Keep the original 90 pedestrians and eight clerks; add 37 independent block-style walkers.
@@ -608,6 +608,221 @@ document.querySelectorAll('[data-move]').forEach(b=>{const a=b.dataset.move;cons
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(mode==='orbit')orbitZoom=fitOrbit();renderer.setSize(innerWidth,innerHeight);});
 const active=a=>pressed.has(keys[a])||touch.has(a), clock=new T.Clock();
 let lastMap=0;setView();$('status').textContent='Ready · '+imported.size+' imported asset types · Choose how to explore';
+
+// Shared surface detail and atmospheric scattering for street-level views.
+function dressCity(){
+ let seed=9127;
+ const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296);
+ const tile=document.createElement('canvas');tile.width=tile.height=512;
+ const ctx=tile.getContext('2d');
+ ctx.fillStyle='#eee';ctx.fillRect(0,0,512,512);
+ for(let i=0;i<360;i++){
+  const x=random()*512,y=random()*512,r=3+random()*53;
+  for(const dx of [-512,0,512])for(const dy of [-512,0,512]){
+   if(x+dx+r<0||x+dx-r>512||y+dy+r<0||y+dy-r>512)continue;
+   const g=ctx.createRadialGradient(x+dx,y+dy,0,x+dx,y+dy,r);
+   g.addColorStop(0,i%3?'#3527162b':'#ffffff88');g.addColorStop(1,'#50392800');
+   ctx.fillStyle=g;ctx.fillRect(x+dx-r,y+dy-r,2*r,2*r);
+  }
+ }
+ ctx.strokeStyle='#211e1b70';ctx.lineWidth=.85;
+ for(let i=0;i<14;i++){
+  let x=80+random()*352,y=80+random()*352,a=random()*6.28;
+  ctx.beginPath();ctx.moveTo(x,y);
+  for(let j=0;j<15;j++){a+=random()-0.5;x+=5*Math.cos(a);y+=5*Math.sin(a);ctx.lineTo(x,y);}
+  ctx.stroke();
+ }
+ ctx.fillStyle='#352b203d';
+ for(let i=0;i<18000;i++)ctx.fillRect(random()*512,random()*512,1,1);
+ const wear=new T.CanvasTexture(tile);wear.wrapS=wear.wrapT=T.RepeatWrapping;
+ // Convert the crack height field to a seamless tangent-space normal map.
+ const height=ctx.getImageData(0,0,512,512).data, pixels=new Uint8Array(height.length);
+ const sample=(x,y)=>height[4*((x&511)+512*(y&511))];
+ for(let y=0;y<512;y++)for(let x=0;x<512;x++){
+  const dx=(sample(x-1,y)-sample(x+1,y))/100,dy=(sample(x,y-1)-sample(x,y+1))/100;
+  const k=127/Math.hypot(dx,dy,1),i=(y*512+x)*4;
+  pixels[i]=128+k*dx;pixels[i+1]=128+k*dy;pixels[i+2]=128+k;pixels[i+3]=255;
+ }
+ const relief=new T.DataTexture(pixels,512,512);
+ relief.flipY=true;relief.generateMipmaps=true;relief.minFilter=T.LinearMipmapLinearFilter;
+ relief.magFilter=T.LinearFilter;relief.wrapS=relief.wrapT=T.RepeatWrapping;relief.needsUpdate=true;
+ const seen=new Set(),rim={value:0.12};
+ scene.traverse(mesh=>{
+  if(!mesh.isMesh)return;
+  for(const mat of [].concat(mesh.material)){
+   if(seen.has(mat))continue;
+   seen.add(mat);
+   if((mesh.geometry===signPlane||mesh.name.startsWith('street name:'))&&mat.map?.image?.getContext){
+    const cv=mat.map.image,c=cv.getContext('2d'),w=cv.width,h=cv.height;
+    c.save();c.globalCompositeOperation='source-atop';
+    c.fillStyle='#ffe7b819';c.fillRect(0,0,w,h);
+    c.fillStyle='#efdab35c';
+    for(let i=0;i<230;i++){
+     const x=random()*w,y=random()*h;
+     if(Math.min(x/w,1-x/w,y/h,1-y/h)<.055)c.fillRect(x,y,1+random()*5,2);
+    }
+    c.restore();mat.map.needsUpdate=true;
+   }
+   if(!mat.isMeshStandardMaterial||mat.transparent)continue;
+   const thin=mat===gateGlow?2:mesh.geometry===gbox&&[0xa92c29,0xf4efe3].includes(mat.color.getHex())?1:0,weather=mesh.geometry===gbox,prev=mat.onBeforeCompile,key=mat.customProgramCacheKey();
+   mat.customProgramCacheKey=()=>key+'-mist-rim-'+weather+thin;
+   mat.onBeforeCompile=function(s,r){
+    prev.call(this,s,r);
+    s.uniforms.rimPower=rim;
+    s.uniforms.sunVector={value:sun.position.clone().normalize()};
+    s.vertexShader='varying vec3 cityPoint; varying float fabric;\n'+s.vertexShader.replace('#include <project_vertex>',`
+     #include <project_vertex>
+     fabric=${thin===2?'1.0':'0.0'};
+     #ifdef USE_INSTANCING
+      ${thin===1?'fabric=1.0-step(.01,abs(length(instanceMatrix[1].xyz)-.16));':''}
+     #endif
+     cityPoint=cameraPosition+mvPosition.xyz*mat3(viewMatrix);
+    `);
+    s.fragmentShader='varying vec3 cityPoint; varying float fabric; uniform vec3 sunVector; uniform float rimPower;\n'+s.fragmentShader
+     .replace('#include <opaque_fragment>',`
+      // Thin-surface scattering approximation, strongest when looking into the sun.
+      vec3 lightView=mat3(viewMatrix)*sunVector;
+      float backGlow=max(0.,dot(-normalize(vViewPosition),lightView));
+      outgoingLight+=fabric*diffuseColor.rgb*vec3(1.,.65,.32)*rimPower*
+        (2.+8.*backGlow*backGlow)*(.35+max(0.,dot(-normal,lightView)));
+      float edge=1.0-clamp(dot(normal,normalize(vViewPosition)),0.0,1.0);
+      outgoingLight+=vec3(1.,.82,.54)*rimPower*edge*edge*edge;
+      #include <opaque_fragment>
+     `).replace('#include <fog_fragment>',`
+      #include <fog_fragment>
+      #if defined(USE_FOG) && !defined(FOG_EXP2)
+       // Integrate exponentially thinning mist along the eye-to-surface ray.
+       if(fogNear<1000.){
+        float h=max(0.,cameraPosition.y)/15.;
+        float dh=max(0.,cityPoint.y)/15.-h;
+        float density=abs(dh)<.001?exp(-h):(exp(-h)-exp(-h-dh))/dh;
+        float path=max(0.,distance(cityPoint,cameraPosition)-6.);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,1.-exp(-.00165*path*density));
+       }
+      #endif
+     `);
+    if(weather){
+     s.uniforms.wearTile={value:wear};s.uniforms.reliefTile={value:relief};
+     s.fragmentShader='uniform sampler2D wearTile,reliefTile;\n'+s.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 wornUV=cityPoint.xz+cityPoint.y*vec2(.63,1.27);
+      float grain=texture2D(wearTile,wornUV/9.).r;
+      float stains=texture2D(wearTile,wornUV.yx/23.).r;
+      diffuseColor.rgb*=mix(.52,1.08,grain*stains)+.07*smoothstep(.1,1.9,cityPoint.y);
+     `).replace('#include <normal_fragment_maps>',`
+      #include <normal_fragment_maps>
+      vec3 micro=texture2D(reliefTile,wornUV/9.).xyz*2.-1.;
+      vec3 du=dFdx(-vViewPosition),dv=dFdy(-vViewPosition);
+      vec2 a=dFdx(wornUV),b=dFdy(wornUV);
+      vec3 tu=cross(dv,normal),tv=cross(normal,du);
+      vec3 U=tu*a.x+tv*b.x,V=tu*a.y+tv*b.y;
+      float invLen=inversesqrt(max(1.e-12,max(dot(U,U),dot(V,V))));
+      normal=normalize(normal+.68*(U*micro.x+V*micro.y)*invLen);
+     `);
+    }
+   };
+   mat.needsUpdate=true;
+  }
+ });
+ return rim;
+}
+
+function streetLife(){
+ const rim=dressCity();
+ // Depth-tested shafts share the direction of the scene's sunlight.
+ const rays=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
+  transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
+  uniforms:{towardSun:{value:sun.position.clone().normalize()}},
+  vertexShader:`
+   uniform vec3 towardSun;
+   varying vec2 beamUV;
+   varying float strength;
+   void main(){
+    vec3 base=instanceMatrix[3].xyz;
+    vec3 side=cross(towardSun,cameraPosition-base);
+    float d=length(cameraPosition-base);
+    strength=smoothstep(0.,4.,length(side))*(1.-smoothstep(42.,125.,d));
+    vec3 p=base+uv.y*42.*towardSun+side/max(.001,length(side))*position.x*instanceMatrix[0].x;
+    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+    beamUV=uv;
+   }`,
+  fragmentShader:`
+   varying vec2 beamUV;
+   varying float strength;
+   void main(){
+    float fade=smoothstep(0.,.22,beamUV.y)*(1.-smoothstep(.52,1.,beamUV.y));
+    float x=beamUV.x-.5;
+    gl_FragColor=vec4(1.,.86,.59,.13*strength*fade*exp(-19.*x*x));
+   }`
+ }),3*(COLS+1)*(ROWS+1));
+ const obj=new T.Object3D(),spots=[];
+ let n=0;
+ for(let row=0;row<=ROWS;row++)for(let col=0;col<=COLS;col++){
+  const x=col*STEP_X,z=-row*STEP_Z;
+  for(const [offset,w] of [[-4,3],[0,8],[5,2]]){
+   obj.position.set(x+offset,.2,z+3*Math.sin(row+col));obj.scale.set(w,1,1);obj.updateMatrix();rays.setMatrixAt(n++,obj.matrix);
+  }
+  if(row===ROWS)continue;
+  for(const side of [-1,1])for(const t of [22,55]){
+   const seed=spots.length*2.39;
+   spots.push({x:x+side*(nsRules[col].half+1.7),z:z-t,seed,flight:0,dir:1});
+  }
+ }
+ rays.frustumCulled=false;rays.material.forceSinglePass=true;scene.add(rays);
+ // One dynamic batch for all nearby animals, independent of movement and collision.
+ const flock=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.82}),640);
+ flock.frustumCulled=false;flock.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(flock);
+ const color=new T.Color(),root=new T.Object3D();
+ let count=0,elapsed=0;
+ function part(c,x,y,z,w,h,d,roll=0,pitch=0){
+  obj.position.set(x,y,z);obj.rotation.set(pitch,0,roll);obj.scale.set(w,h,d);
+  obj.updateMatrix();obj.matrix.premultiply(root.matrix);
+  flock.setMatrixAt(count,obj.matrix);flock.setColorAt(count++,color.set(c));
+ }
+ function pose(x,y,z,yaw){root.position.set(x,y,z);root.rotation.y=yaw;root.updateMatrix();}
+ return dt=>{
+  rim.value=night?.028:.13;
+  rays.visible=flock.visible=!night&&mode!=='orbit';
+  if(!flock.visible)return;
+  elapsed+=dt;count=0;
+  for(const p of spots){
+   if(Math.hypot(pos.x-p.x,pos.z-p.z)>40||count>590){p.flight=0;continue;}
+   const t=elapsed+p.seed;
+   for(let i=0;i<3;i++){
+    const u=t+i*2.1,flap=.37+.85*Math.sin(32*u);
+    pose(p.x+1.12*Math.cos(u),1.27+.44*Math.sin(1.7*u)+.12*Math.sin(6*u),p.z+2.5*Math.sin(u*.8),u);
+    part(0x312322,0,0,0,.009,.009,.038);
+    for(const side of [-1,1]){
+     const tint=[0xffa434,0x80cfff,0xffef9c][i];
+     part(tint,side*.04*Math.cos(flap),.04*Math.sin(flap),.013,.047,.005,.035,side*flap);
+     part(tint,side*.027*Math.cos(flap),.027*Math.sin(flap),-.028,.031,.005,.023,side*flap);
+    }
+   }
+   if(!p.flight&&Math.hypot(pos.x-p.x,pos.z-p.z)<3.6){p.flight=.001;p.dir=pos.z>p.z?-1:1;}
+   if(p.flight){p.flight+=dt;if(p.flight>=6)p.flight=0;}
+   const f=p.flight/6,lift=Math.sin(Math.PI*f);
+   for(let i=0;i<2;i++){
+    const u=t+i*1.7,peck=Math.pow(Math.max(0,Math.sin(u*3)),5)*(1-lift);
+    pose(p.x+(i-.5)*.78+.18*Math.sin(u),.17+3.3*lift,p.z+i+.36*Math.sin(u*.72)+p.dir*5*Math.sin(f*2*Math.PI),p.flight?(p.dir<0?Math.PI:0)+Math.PI*smoothTurn(f):.65*Math.sin(u*.7)+i*2);
+    part(0x838da2,0,.172,0,.102,.108,.171);
+    part(0x404757,0,.163,-.17,.072,.026,.112,0,-.16);
+    part(0x35635f,0,.25-.09*peck,.104+.05*peck,.066,.087,.065,0,.38+peck);
+    part(0x454d62,0,.327-.24*peck,.125+.1*peck,.069,.068,.07);
+    part(0x322d30,0,.308-.26*peck,.2+.1*peck,.021,.015,.04,0,.24+peck*.5);
+    for(const side of [-1,1]){
+     part(0xffab30,side*.06,.337-.24*peck,.147+.1*peck,.01,.011,.011);
+     part(0xb85b54,side*.045,.052,0,.012,.053,.012);
+     const span=Math.min(1,lift*5),angle=span*Math.sin(35*u);
+     part(0x58637a,side*(.083+.126*span*Math.cos(angle)),.185+.14*Math.sin(angle),-.04,.034+.155*span,.064-.043*span,.142-.05*span,side*angle);
+    }
+   }
+  }
+  flock.count=count;flock.instanceMatrix.needsUpdate=true;if(flock.instanceColor)flock.instanceColor.needsUpdate=true;
+ };
+ function smoothTurn(f){return T.MathUtils.smoothstep(f,.2,.3)+T.MathUtils.smoothstep(f,.7,.8);}
+}
+
+const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  for(const p of pedestrians){advanceNpc(p,dt,CITY_DEPTH,STEP_Z);if(Math.abs(p.x-GATE_X)<7&&Math.abs(p.z-GATE_Z)<3)p.x=GATE_X+Math.sign(p.x-GATE_X)*5.6;}npcCrowd.update();blockWalkers?.update(dt);
  for(const c of cars){const p=advanceTraffic(c,dt);c.g.userData.roll(p.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
@@ -623,6 +838,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.rotation.y=yaw;}
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · F to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
+ updateStreetLife(dt);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
 
