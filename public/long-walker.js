@@ -27,7 +27,7 @@ export function longWalkerRoute(nodes=WAYMO_WAYPOINTS){
 }
 export function createLongWalker(random=Math.random){
  const route=longWalkerRoute();
- return {name:'Blue Boy',route,distance:random()*route.length,walkDistance:random()*1.5,speed:BLUE_WALKER_SPEED};
+ return {name:'Blue Boy One',route,distance:random()*route.length,walkDistance:random()*1.5,speed:BLUE_WALKER_SPEED};
 }
 export function walkerPose(walker){
  const {route,distance,walkDistance}=walker;

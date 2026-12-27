@@ -13,7 +13,7 @@ test('one independent walker follows every long-route street and loops continuou
   assert.ok(s.a.x>0&&s.a.x<CITY_WIDTH&&s.a.z<0&&s.a.z>-CITY_DEPTH);
  }
  const walker=createLongWalker(()=>.37);
- assert.equal(walker.name,'Blue Boy');
+ assert.equal(walker.name,'Blue Boy One');
  const start=walkerPose(walker);
  for(let i=0;i<5;i++)advanceLongWalker(walker,route.length/walker.speed/5);
  const end=walkerPose(walker);
