@@ -61,8 +61,14 @@ export function storefrontPanel(lot,x,y,z,w,h,d,color,ry=0){
  const width=alongX?w:d,offset=.008;
  return {x:x+(alongZ?side*(w/2+offset):0),y,z:z+(alongX?side*(d/2+offset):0),width,height:h,rotation:alongX?(side>0?0:Math.PI):side*Math.PI/2};
 }
+// A backlit photo panel is much cheaper than hundreds of individual point lights.
+export function applyStorefrontLighting(material,night){
+ material.color.set(night?'#fff0db':'#ffffff');
+ const toneMapped=!night;
+ if(material.toneMapped!==toneMapped){material.toneMapped=toneMapped;material.needsUpdate=true;}
+}
 export function createStorefrontPhotos(T,scene){
- const groups=new Map(),meshes=[];
+ const groups=new Map(),materials=new Set();
  let index=0,legacyIndex=0,lot=null,night=false;
  return {
   begin(x,z,commercial=true,shop=null){
@@ -81,13 +87,14 @@ export function createStorefrontPhotos(T,scene){
     return variant;
    });
   },
-  setNight(value){night=value;for(const mesh of meshes)mesh.visible=!night;},
+  setNight(value){night=Boolean(value);for(const material of materials)applyStorefrontLighting(material,night);},
   build(){
    const loader=new T.TextureLoader(),byVariant=new Map(),o=new T.Object3D();
    for(const group of groups.values()){if(!byVariant.has(group.variant))byVariant.set(group.variant,[]);byVariant.get(group.variant).push(group);}
    for(const [variant,items] of byVariant)loader.load('./assets/task16-storefronts/'+encodeURIComponent(STOREFRONT_FILES[variant]),texture=>{
     texture.colorSpace=T.SRGBColorSpace;texture.anisotropy=4;
     const imageRatio=texture.image.width/texture.image.height,material=new T.MeshBasicMaterial({map:texture});
+    materials.add(material);applyStorefrontLighting(material,night);
     for(const {ratio,panels} of items){
      const geo=new T.PlaneGeometry(1,1),uv=geo.attributes.uv;
      // Center-crop the image to fit the glass without stretching it.
@@ -95,7 +102,7 @@ export function createStorefrontPhotos(T,scene){
      for(let i=0;i<uv.count;i++)uv.setXY(i,.5+(uv.getX(i)-.5)*uScale,.5+(uv.getY(i)-.5)*vScale);
      const m=new T.InstancedMesh(geo,material,panels.length);
      panels.forEach((p,i)=>{o.position.set(p.x,p.y,p.z);o.rotation.set(0,p.rotation,0);o.scale.set(p.width,p.height,1);o.updateMatrix();m.setMatrixAt(i,o.matrix);});
-     m.computeBoundingSphere();m.visible=!night;meshes.push(m);scene.add(m);
+     m.computeBoundingSphere();m.visible=true;scene.add(m);
     }
    },undefined,()=>console.warn('Storefront variant could not load: '+STOREFRONT_FILES[variant]));
   }
