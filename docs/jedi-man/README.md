@@ -9,6 +9,10 @@
 4. Walking only, with six frames per cycle. Keep hands, arms, saber, torso and robe stationary. Rejected an initial draft with a repeated leading foot.
 5. Made the [multi-view sheet](views.webp) first. Checked all 18 cells, including overhead and underside. Angles are approximate and a few adjacent views are similar. Use the plain black robe and low blue blade.
 
+6. Built [six leg poses](walk.gif) for each of eight viewing directions in public/walk/jedi.webp. Fixed arms and blue blade. The long coat obscures much of the stride from behind.
+7. Added one independent Grant Ave walker in public/street-animation.js starting 18 m north of Bush on the west sidewalk, heading south. Height 1.88 m, speed 1.2 m/s. No King route changes.
+8. Tested with the actual roster and route code and simulated rendering over 13,000 ticks. All 48 frame selections were reached and position stayed within bounds to floating point precision. Included Girl 3 hair correction for the requested combined release.
+
 ## Resume here
 
-Build alternating steps using this sheet, then test one separate sidewalk walker. No release yet.
+Check production Render deployment for this commit. Verify appearance on Grant near Bush.
