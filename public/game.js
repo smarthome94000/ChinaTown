@@ -6,6 +6,7 @@ import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {makeAutonomousCar} from './autonomous-car.js';
 import {createNpcCrowd,advanceNpc} from './npc-crowd.js';
+import {createBlockWalkers} from './block-walkers.js';
 import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH} from './road-rules.js';
 import {fleetPlan,trafficPose,advanceTraffic} from './traffic.js';
@@ -453,6 +454,9 @@ for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.mat
 const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color),items.length);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 const pedestrians=[];for(let i=0;i<Math.round(COLS*ROWS*1.5);i++){const p={role:'pedestrian',styleIndex:i,x:(i%(COLS+1))*STEP_X+(i%2?1:-1)*(i%(COLS+1)===GATE_COL?5.6:11.5),z:-rand()*(CITY_DEPTH-10),d:i%2?1:-1,s:.65+rand()*.7,phase:i*2.399};advanceNpc(p,0,CITY_DEPTH,STEP_Z);pedestrians.push(p);}
 const npcCrowd=createNpcCrowd(T,scene,[...pedestrians,...clerks]);
+// Keep the original 90 pedestrians and eight clerks; add 37 independent block-style walkers.
+let blockWalkers=null;
+try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Additional block walkers could not load; original city retained',e);}
 function car(color,name){const g=makeAutonomousCar(T,color,name);scene.add(g);return g;}
 const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
 
@@ -605,7 +609,7 @@ window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camer
 const active=a=>pressed.has(keys[a])||touch.has(a), clock=new T.Clock();
 let lastMap=0;setView();$('status').textContent='Ready · '+imported.size+' imported asset types · Choose how to explore';
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
- for(const p of pedestrians){advanceNpc(p,dt,CITY_DEPTH,STEP_Z);if(Math.abs(p.x-GATE_X)<7&&Math.abs(p.z-GATE_Z)<3)p.x=GATE_X+Math.sign(p.x-GATE_X)*5.6;}npcCrowd.update();
+ for(const p of pedestrians){advanceNpc(p,dt,CITY_DEPTH,STEP_Z);if(Math.abs(p.x-GATE_X)<7&&Math.abs(p.z-GATE_Z)<3)p.x=GATE_X+Math.sign(p.x-GATE_X)*5.6;}npcCrowd.update();blockWalkers?.update(dt);
  for(const c of cars){const p=advanceTraffic(c,dt);c.g.userData.roll(p.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(riding){near=null;updateRide();}
