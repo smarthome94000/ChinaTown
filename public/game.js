@@ -1,3 +1,4 @@
+import {createLongWalkerAnimation} from './long-walker.js';
 import {createStreetAnimation} from './street-animation.js';
 import {task21Roster,advanceStreetWalkers} from './task21-pedestrian-roster.js';
 import {createKings} from './king.js';
@@ -510,6 +511,8 @@ let streetTime=0;
 advanceStreetWalkers(streetWalkers,streetTime);
 let animateStreet;
 try{animateStreet=await createStreetAnimation(T,scene,streetWalkers);}catch(e){console.warn("Using fallback walkers",e);}
+let cobaltWalker;
+try{cobaltWalker=await createLongWalkerAnimation(T,scene);}catch(e){console.warn('Cobalt Walker asset unavailable; rest of city preserved',e);}
 const npcCrowd=createNpcCrowd(T,scene,animateStreet?clerks:[...clerks,...streetWalkers]);
 // Keep the eight clerks and 37 independent block-style walkers.
 let blockWalkers=null;
@@ -1116,6 +1119,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
  updateHoverboards(dt);
  animateStreet?.(streetTime,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
+ cobaltWalker?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateKings?.(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateStreetLife(dt);
  renderer.render(scene,camera);
