@@ -512,7 +512,7 @@ advanceStreetWalkers(streetWalkers,streetTime);
 let animateStreet;
 try{animateStreet=await createStreetAnimation(T,scene,streetWalkers);}catch(e){console.warn("Using fallback walkers",e);}
 let cobaltWalker;
-try{cobaltWalker=await createLongWalkerAnimation(T,scene);}catch(e){console.warn('Cobalt Walker asset unavailable; rest of city preserved',e);}
+try{cobaltWalker=await createLongWalkerAnimation(T,scene);}catch(e){console.warn('Blue Boy asset unavailable; rest of city preserved',e);}
 const npcCrowd=createNpcCrowd(T,scene,animateStreet?clerks:[...clerks,...streetWalkers]);
 // Keep the eight clerks and 37 independent block-style walkers.
 let blockWalkers=null;
