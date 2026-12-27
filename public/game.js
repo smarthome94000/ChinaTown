@@ -728,7 +728,9 @@ function dressCity(){
 }
 
 function streetLife(){
- const rim=dressCity();
+ // Tasks 4–8 are paused. Keep the original scene fog and materials until resumed.
+ const enableSurfaceEffects=false;
+ const rim=enableSurfaceEffects ? dressCity() : null;
  // Depth-tested shafts share the direction of the scene's sunlight.
  const rays=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
   transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
@@ -781,7 +783,7 @@ function streetLife(){
  }
  function pose(x,y,z,yaw){root.position.set(x,y,z);root.rotation.y=yaw;root.updateMatrix();}
  return dt=>{
-  rim.value=night?.028:.13;
+  if(rim) rim.value=night ? .028 : .13;
   rays.visible=flock.visible=!night&&mode!=='orbit';
   if(!flock.visible)return;
   elapsed+=dt;count=0;
