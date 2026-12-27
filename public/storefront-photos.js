@@ -26,10 +26,30 @@ export const STOREFRONT_FILES=[
  "f9f23162-96f6-4ba7-a425-fcb511876084.webp",
  "ff4ef459-db1c-4deb-bd08-dcdc6673d483.webp"
 ];
+const SIZE=STOREFRONT_FILES.length,cycles=[Array.from({length:SIZE},(_,i)=>i)];
 export function storefrontVariant(index){
- if(!Number.isInteger(index)||index<0)throw new RangeError('Invalid storefront index');
- const cycle=Math.floor(index/25),slot=index%25;
- return cycle===0?slot:(slot*7+cycle*11)%25;
+ if(!Number.isSafeInteger(index)||index<0)throw new RangeError('Invalid storefront index');
+ const cycle=Math.floor(index/SIZE),slot=index%SIZE;
+ while(cycles.length<=cycle){
+  let state=(Math.imul(cycles.length,0x9e3779b1)^0x5eeda16)>>>0;
+  const order=Array.from({length:SIZE},(_,i)=>i);
+  for(let i=SIZE-1;i>0;i--){state=(Math.imul(state,1664525)+1013904223)>>>0;const j=state%(i+1);[order[i],order[j]]=[order[j],order[i]];}
+  // Avoid immediate repeated shops across a cycle boundary as well.
+  const recent=new Set(cycles.at(-1).slice(-8));cycles.push([...order.filter(i=>!recent.has(i)),...order.filter(i=>recent.has(i))]);
+ }
+ return cycles[cycle][slot];
+}
+function legacyVariant(index){const cycle=Math.floor(index/SIZE),slot=index%SIZE;return cycle===0?slot:(slot*7+cycle*11)%SIZE;}
+export function storefrontBays(width,seed=0){
+ const weights=width>=24?[.24,.27,.23,.26]:[.31,.36,.33],shift=Math.abs(Math.round(seed))%weights.length;
+ const ordered=weights.map((_,i)=>weights[(i+shift)%weights.length]);
+ let left=-width/2;
+ return ordered.map(weight=>{const span=width*weight,center=left+span/2;left+=span;return {center,width:span-.5};});
+}
+export function splitStorefrontPanel(panel){
+ const gap=.18,available=panel.width-gap,rot=panel.rotation;
+ const widths=[available*.47,available*.53],offsets=[-panel.width/2+widths[0]/2,panel.width/2-widths[1]/2];
+ return widths.map((width,i)=>({...panel,width,x:panel.x+Math.cos(rot)*offsets[i],z:panel.z-Math.sin(rot)*offsets[i]}));
 }
 const glass=new Set(['#47605d','#638b8e','#46585b','#526b80','#263f43','#47575a']);
 export function storefrontPanel(lot,x,y,z,w,h,d,color,ry=0){
@@ -43,12 +63,24 @@ export function storefrontPanel(lot,x,y,z,w,h,d,color,ry=0){
 }
 export function createStorefrontPhotos(T,scene){
  const groups=new Map(),meshes=[];
- let index=0,lot=null,night=false;
+ let index=0,legacyIndex=0,lot=null,night=false;
  return {
-  begin(x,z,commercial=true){lot=commercial?{x,z,variant:storefrontVariant(index++)}:null;},
+  begin(x,z,commercial=true,shop=null){
+   const old=legacyIndex;if(commercial)legacyIndex++;
+   const bookstore=shop?.name==='Red Lantern Books';
+   lot=commercial?{x,z,bookstore,splitWide:Boolean(shop)&&!bookstore,legacy:bookstore?legacyVariant(old):null}:null;
+  },
   end(){lot=null;},
-  capture(...args){const p=storefrontPanel(lot,...args);if(!p)return;const ratio=Math.round(p.width/p.height*10)/10,key=lot.variant+':'+ratio;
-   if(!groups.has(key))groups.set(key,{variant:lot.variant,ratio,panels:[]});groups.get(key).panels.push(p);},
+  capture(...args){
+   const p=storefrontPanel(lot,...args);if(!p)return [];
+   const panels=lot.splitWide&&args[6]==='#638b8e'&&p.width>=6?splitStorefrontPanel(p):[p];
+   return panels.map(panel=>{
+    const variant=lot.bookstore?lot.legacy:storefrontVariant(index++);
+    const ratio=Math.round(panel.width/panel.height*10)/10,key=variant+':'+ratio;
+    if(!groups.has(key))groups.set(key,{variant,ratio,panels:[]});groups.get(key).panels.push(panel);
+    return variant;
+   });
+  },
   setNight(value){night=value;for(const mesh of meshes)mesh.visible=!night;},
   build(){
    const loader=new T.TextureLoader(),byVariant=new Map(),o=new T.Object3D();

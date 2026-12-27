@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {existsSync} from 'node:fs';
-import {STOREFRONT_FILES,storefrontVariant,storefrontPanel} from '../public/storefront-photos.js';
+import {STOREFRONT_FILES,storefrontVariant,storefrontPanel,storefrontBays,createStorefrontPhotos,splitStorefrontPanel} from '../public/storefront-photos.js';
 test('Task 16 uses 25 unique supplied photos and varies each repeat cycle',()=>{
  assert.equal(new Set(STOREFRONT_FILES).size,25);
  for(const f of STOREFRONT_FILES) assert.ok(existsSync('assets/task16-storefronts/original/'+f));
@@ -12,4 +12,15 @@ test('Task 16 captures only ground-floor rectangular business glass, preserving 
  const lot={x:0,z:0}; const p=storefrontPanel(lot,0,1.45,10,6,2.7,.17,'#47605d');assert.equal(p.width,6);assert.ok(p.z>10.085);assert.equal(p.rotation,0);
  const left=storefrontPanel(lot,-10,1.55,0,.12,2.45,5,'#47605d');assert.equal(left.rotation,-Math.PI/2);assert.ok(left.x<-10.06);
  assert.equal(storefrontPanel(lot,0,5,10,6,2.7,.17,'#47605d'),null);assert.equal(storefrontPanel(lot,0,1.45,10,6,2.7,.17,'#a6a59b'),null);assert.equal(storefrontPanel(null,0,1.45,10,6,2.7,.17,'#47605d'),null);
+});
+
+test('Task 16 storefront pictures are assigned per panel instead of per building',()=>{
+ const photos=createStorefrontPhotos({},{});photos.begin(0,0);assert.deepEqual(photos.capture(-6,1.45,10,5,2.7,.17,'#47605d'),[0]);assert.deepEqual(photos.capture(0,1.45,10,6,2.7,.17,'#47605d'),[1]);assert.deepEqual(photos.capture(6,1.45,10,5,2.7,.17,'#47605d'),[2]);photos.end();photos.begin(20,0);assert.deepEqual(photos.capture(20,1.45,10,6,2.7,.17,'#47605d'),[3]);
+ photos.begin(40,0,true,{name:'Golden Harvest Market'});assert.deepEqual(photos.capture(36,1.45,10,8,2.9,.2,'#638b8e'),[4,5]);assert.deepEqual(photos.capture(44,1.45,10,8,2.9,.2,'#638b8e'),[6,7]);
+ photos.begin(60,0,true,{name:'Red Lantern Books'});const first=photos.capture(56,1.45,10,8,2.9,.2,'#638b8e'),second=photos.capture(64,1.45,10,8,2.9,.2,'#638b8e');assert.equal(first.length,1);assert.deepEqual(second,first);photos.end();
+});
+test('Task 16 proportional three/four bays fit original width and varied cycles avoid immediate repeats',()=>{
+ for(const width of [20,27]){const bays=storefrontBays(width,3);assert.equal(bays.length,width>=24?4:3);assert.ok(new Set(bays.map(b=>b.width)).size>1);assert.ok(bays.every(b=>Math.abs(b.center)+b.width/2<=width/2));assert.ok(Math.abs(bays.reduce((sum,b)=>sum+b.width+.5,0)-width)<1e-8);}
+ const p={x:0,y:1.45,z:10,width:8,height:2.9,rotation:0},parts=splitStorefrontPanel(p);assert.equal(parts.length,2);assert.ok(Math.abs(parts[0].width+parts[1].width+.18-p.width)<1e-9);
+ const all=Array.from({length:400},(_,i)=>storefrontVariant(i));for(let i=8;i<all.length;i++)assert.ok(!all.slice(i-8,i).includes(all[i]));
 });
