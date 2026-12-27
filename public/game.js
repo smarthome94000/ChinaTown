@@ -462,6 +462,22 @@ function car(color,name){const g=makeAutonomousCar(T,color,name);scene.add(g);re
 const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
 
  // Passenger-only ride mode. The autonomous route and speed remain untouched.
+ // Numbering follows the reference photo looking back from the dashboard.
+ const rideSeats=[
+  ['Front right', .43,1.43,-.22],
+  ['Rear right', .539,1.52,1.01],
+  ['Rear center',0,1.52,1.01],
+  ['Rear left',-.539,1.52,1.01]
+ ];
+ let rideSeat=0;
+ function selectRideSeat(e){
+  if(!riding || !$('panel').hidden || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat || e.isComposing || e.target.isContentEditable) return false;
+  const key=/^(?:Digit|Numpad)([1-4])$/.exec(e.code);
+  if(!key || (e.code.startsWith('Numpad') && e.key!==key[1])) return false;
+  rideSeat=Number(key[1])-1;
+  e.preventDefault();
+  return true;
+ }
  let riding=null,exitRequested=false,rideYaw=0,ridePitch=0;
  // Task 13: shared open cabin for passenger mode only. Local -Z points forward.
  const rideCabin=new T.Group();scene.add(rideCabin);rideCabin.visible=false;
@@ -553,7 +569,7 @@ const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPos
   if(!started||mode==='orbit'||renderer.xr.isPresenting||!$('panel').hidden)return false;
   if(riding){exitRequested=!exitRequested;return true;}
   const c=nearestRideCar();if(!c)return false;
-  riding=c;exitRequested=false;rideYaw=ridePitch=0;pressed.clear();touch.clear();mode='first';setView();player.visible=false;rideCabin.visible=true;c.g.visible=false;vrBtn.disabled=true;
+  riding=c;rideSeat=0;exitRequested=false;rideYaw=ridePitch=0;pressed.clear();touch.clear();mode='first';setView();player.visible=false;rideCabin.visible=true;c.g.visible=false;vrBtn.disabled=true;
   if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();
   return true;
  }
@@ -561,10 +577,11 @@ const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPos
   const c=riding;pos.copy(c.g.position);rideCabin.position.copy(c.g.position);rideCabin.rotation.y=c.g.rotation.y;
   if(exitRequested){const p=pickRideExit(c);if(p){c.g.visible=true;rideCabin.visible=false;riding=null;exitRequested=false;pos.set(p.x,0,p.z);yaw=c.g.rotation.y;pitch=0;pressed.clear();touch.clear();mode='first';setView();updateVRButton();return;}}
   const a=c.g.rotation.y+rideYaw;
-  const seat=new T.Vector3(.43,1.43,-.22).applyAxisAngle(new T.Vector3(0,1,0),c.g.rotation.y).add(c.g.position);
+  const [seatLabel,sx,sy,sz]=rideSeats[rideSeat];
+  const seat=new T.Vector3(sx,sy,sz).applyAxisAngle(new T.Vector3(0,1,0),c.g.rotation.y).add(c.g.position);
   const forward=new T.Vector3(-Math.sin(a)*Math.cos(ridePitch),Math.sin(ridePitch),-Math.cos(a)*Math.cos(ridePitch));
   camera.position.copy(seat);camera.lookAt(seat.clone().add(forward));player.visible=false;
-  $('prompt').hidden=false;$('prompt').textContent=exitRequested?'Waiting for a clear sidewalk · F to cancel':'F · Exit '+c.name;
+  $('prompt').hidden=false;$('prompt').textContent=exitRequested?'Waiting for a clear sidewalk · F to cancel':'Seat '+(rideSeat+1)+' · '+seatLabel+' · 1–4 Switch seats · F Exit '+c.name;
  }
 
 const player=person('#4f7b77');scene.add(player);const pos=new T.Vector3(SPAWN_X,0,SPAWN_Z);const cityCenter=new T.Vector3(CITY_WIDTH/2,0,-CITY_DEPTH/2);function fitOrbit(){const v=T.MathUtils.degToRad(camera.fov/2),h=Math.atan(Math.tan(v)*camera.aspect),radius=Math.hypot(CITY_WIDTH/2+30,CITY_DEPTH/2+35,32);return radius/(Math.sin(Math.min(v,h))*Math.hypot(1,.76))*1.04;}let yaw=0,pitch=0,mode='orbit',night=false,started=false,orbitAngle=.34,orbitZoom=fitOrbit(),orbitCenter=cityCenter.clone(),near=null;
@@ -654,11 +671,11 @@ function drawMap(cv,big=false){const c=cv.getContext('2d'),w=cv.width,h=cv.heigh
  c.beginPath();c.moveTo(xx(commercial.westCol*STEP_X),zz(-commercial.row*STEP_Z));c.lineTo(xx(commercial.eastCol*STEP_X),zz(-commercial.row*STEP_Z));c.stroke();for(const a of northSouthAlleys){c.beginPath();c.moveTo(xx(a.x),zz(-a.northRow*STEP_Z));c.lineTo(xx(a.x),zz(-a.southRow*STEP_Z));c.stroke();if(big){c.save();c.translate(xx(a.x)+4,zz(-(a.northRow+a.southRow)*STEP_Z/2));c.rotate(-Math.PI/2);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#e9e3d5';c.fillText(a.name,0,0);c.restore();}}if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}if(big)for(const p of realLocations){c.fillStyle='#67d9f0';c.beginPath();c.arc(xx(p.mapX),zz(p.mapZ),5,0,Math.PI*2);c.fill();}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
 function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Cyan: real-world address · Gold: walkable shops · Red: Dragon Gate · Cream: your position.'));for(const p of realLocations){const b=el('button',p.name+' · '+p.address.split(',')[0]);b.onclick=()=>showRealLocation(p);wrap.append(b);}showPanel(wrap);drawMap(cv,true);}
 $('map').onclick=map;
-$('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard controls'));for(const [name,code] of Object.entries(keys)){const l=el('label',name[0].toUpperCase()+name.slice(1));const input=el('input');input.value=keyName(code);input.readOnly=true;input.setAttribute('aria-label','Rebind '+name);input.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab','KeyF'].includes(e.code))return;if(Object.entries(keys).some(([k,v])=>k!==name&&v===e.code)){input.value='In use';return;}keys[name]=e.code;input.value=keyName(e.code);localStorage.setItem('ct-controls',JSON.stringify(keys));setView();};l.append(input);wrap.append(l);}const reset=el('button','Reset defaults');reset.onclick=()=>{keys={...defaults};localStorage.removeItem('ct-controls');$('settings').click();setView();};wrap.append(reset,el('p','Click a binding and press a new key. F boards/exits a Waymo; it is passenger-only. Drag to look around on touchscreens.'));showPanel(wrap)};
+$('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard controls'),el('p','In car: 1 Front right · 2 Rear right · 3 Rear center · 4 Rear left · F Exit'));for(const [name,code] of Object.entries(keys)){const l=el('label',name[0].toUpperCase()+name.slice(1));const input=el('input');input.value=keyName(code);input.readOnly=true;input.setAttribute('aria-label','Rebind '+name);input.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab','KeyF'].includes(e.code))return;if(Object.entries(keys).some(([k,v])=>k!==name&&v===e.code)){input.value='In use';return;}keys[name]=e.code;input.value=keyName(e.code);localStorage.setItem('ct-controls',JSON.stringify(keys));setView();};l.append(input);wrap.append(l);}const reset=el('button','Reset defaults');reset.onclick=()=>{keys={...defaults};localStorage.removeItem('ct-controls');$('settings').click();setView();};wrap.append(reset,el('p','Click a binding and press a new key. F boards/exits a Waymo; it is passenger-only. Drag to look around on touchscreens.'));showPanel(wrap)};
 function showRealLocation(p){const wrap=el('div');wrap.append(el('h2',p.name),el('p',p.address),el('p',p.category),el('p',p.description));if(p.phone)wrap.append(el('p',p.phone));for(const [name,url] of [['Official website',p.website],['Yelp business listing',p.yelp]]){if(url){const a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;margin:12px 0;color:#8de4ec;text-decoration:underline';wrap.append(a);}}showPanel(wrap);}
 function interact(){if(riding){rideAction();return;}if(!near){rideAction();return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),el('p','“'+near.greeting+'”'),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
 $('interactTouch').onclick=()=>{if(!rideAction())interact();};$('prompt').style.cursor='pointer';$('prompt').setAttribute('role','button');$('prompt').onclick=()=>{if(!rideAction())interact();};
-window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT')return;if(Object.values(keys).includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='KeyF'&&rideAction()){e.preventDefault();return;}if(e.code==='Escape'){closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact)interact();else pressed.add(e.code);});
+window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='KeyF'&&rideAction()){e.preventDefault();return;}if(e.code==='Escape'){closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact)interact();else pressed.add(e.code);});
 window.addEventListener('keyup',e=>pressed.delete(e.code));window.addEventListener('blur',()=>pressed.clear());
 renderer.domElement.addEventListener('click',()=>{if(started&&mode!=='orbit'&&$('panel').hidden&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){if(riding){rideYaw-=e.movementX*.0023;ridePitch=clamp(ridePitch-e.movementY*.0023,-1.45,1.45);}else{yaw-=e.movementX*.0023;pitch=clamp(pitch-e.movementY*.0023,-1.27,1.27);}}});
