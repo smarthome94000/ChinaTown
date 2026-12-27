@@ -23,3 +23,6 @@ export function bladePlacement(f){const along=f.center-f.span*.23,depth=1.62,y=6
  return f.axis==='z'?{body:[along,y,f.face+f.side*depth/2,.16,h,depth],planes:[{x:along+.085,y,z:f.face+f.side*depth/2,rotation:Math.PI/2},{x:along-.085,y,z:f.face+f.side*depth/2,rotation:-Math.PI/2}],brackets:[4.55,7.95].map(v=>[along,v,f.face+f.side*depth/2,.12,.12,depth]),w:depth-.04,h:h-.06}:
  {body:[f.face+f.side*depth/2,y,along,depth,h,.16],planes:[{x:f.face+f.side*depth/2,y,z:along+.085,rotation:0},{x:f.face+f.side*depth/2,y,z:along-.085,rotation:Math.PI}],brackets:[4.55,7.95].map(v=>[f.face+f.side*depth/2,v,along,depth,.12,.12]),w:depth-.04,h:h-.06};
 }
+
+// Bush/Grant NE corner: remove only the lowest balcony covering the GENERAL SUPPLIES fascia.
+export function allowBusinessBalcony(x,z,floor){return !(x===288&&z===-107&&floor===0);}
