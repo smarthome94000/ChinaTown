@@ -732,46 +732,15 @@ function streetLife(){
  // Tasks 4–8 are paused. Keep the original scene fog and materials until resumed.
  const enableSurfaceEffects=false;
  const rim=enableSurfaceEffects ? dressCity() : null;
- // Depth-tested shafts share the direction of the scene's sunlight.
- const rays=new T.InstancedMesh(new T.PlaneGeometry(1,1),new T.ShaderMaterial({
-  transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,
-  uniforms:{towardSun:{value:sun.position.clone().normalize()}},
-  vertexShader:`
-   uniform vec3 towardSun;
-   varying vec2 beamUV;
-   varying float strength;
-   void main(){
-    vec3 base=instanceMatrix[3].xyz;
-    vec3 side=cross(towardSun,cameraPosition-base);
-    float d=length(cameraPosition-base);
-    strength=smoothstep(0.,4.,length(side))*(1.-smoothstep(42.,125.,d));
-    vec3 p=base+uv.y*42.*towardSun+side/max(.001,length(side))*position.x*instanceMatrix[0].x;
-    gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-    beamUV=uv;
-   }`,
-  fragmentShader:`
-   varying vec2 beamUV;
-   varying float strength;
-   void main(){
-    float fade=smoothstep(0.,.22,beamUV.y)*(1.-smoothstep(.52,1.,beamUV.y));
-    float x=beamUV.x-.5;
-    gl_FragColor=vec4(1.,.86,.59,.13*strength*fade*exp(-19.*x*x));
-   }`
- }),3*(COLS+1)*(ROWS+1));
  const obj=new T.Object3D(),spots=[];
- let n=0;
  for(let row=0;row<=ROWS;row++)for(let col=0;col<=COLS;col++){
   const x=col*STEP_X,z=-row*STEP_Z;
-  for(const [offset,w] of [[-4,3],[0,8],[5,2]]){
-   obj.position.set(x+offset,.2,z+3*Math.sin(row+col));obj.scale.set(w,1,1);obj.updateMatrix();rays.setMatrixAt(n++,obj.matrix);
-  }
   if(row===ROWS)continue;
   for(const side of [-1,1])for(const t of [22,55]){
    const seed=spots.length*2.39;
    spots.push({x:x+side*(nsRules[col].half+1.7),z:z-t,seed,flight:0,dir:1});
   }
  }
- rays.frustumCulled=false;rays.material.forceSinglePass=true;scene.add(rays);
  // One dynamic batch for all nearby animals, independent of movement and collision.
  const flock=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.82}),640);
  flock.frustumCulled=false;flock.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(flock);
@@ -785,7 +754,7 @@ function streetLife(){
  function pose(x,y,z,yaw){root.position.set(x,y,z);root.rotation.y=yaw;root.updateMatrix();}
  return dt=>{
   if(rim) rim.value=night ? .028 : .13;
-  rays.visible=flock.visible=!night&&mode!=='orbit';
+  flock.visible=!night&&mode!=='orbit';
   if(!flock.visible)return;
   elapsed+=dt;count=0;
   for(const p of spots){
