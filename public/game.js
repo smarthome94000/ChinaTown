@@ -824,6 +824,146 @@ function streetLife(){
  function smoothTurn(f){return T.MathUtils.smoothstep(f,.2,.3)+T.MathUtils.smoothstep(f,.7,.8);}
 }
 
+
+// Each east-west sidewalk gets a separate shuttle with an eased pivot at each end.
+function makeRiderRoutes(){
+ const streets=eastWest.map((name,row)=>({name,row,half:ewRules[row].half,lo:12,hi:CITY_WIDTH-12}));
+ streets.push({...commercial,lo:commercial.westCol*STEP_X+10,hi:commercial.eastCol*STEP_X-14});
+ return streets.map(({name,row,half,lo,hi},i)=>{
+  const z=-row*STEP_Z+half+2.25;
+  const pavement=batches.get(sidewalk).filter(([x,y,cz,w,h,d])=>Math.abs(cz-z)<d/2&&Math.abs(y+h/2-.17)<.001)
+    .map(([x,y,cz,w])=>[x-w/2,x+w/2]);
+  const speed=1.38+((i*7)%12)*.091;
+  const x=i===1?GATE_X-7:lo+(hi-lo)*(.045+.91*((.61803399*i+.31)%1));
+  const dir=i%3===0?-1:1;
+  return {name,x,z,lo,hi,pavement,speed,dir,yaw:dir*Math.PI/2,turn:0,v:speed,spin:[0,0]};
+ });
+}
+function advanceRider(p,dt){
+ let travel=0,angle=0;
+ if(p.turn>0){
+  const left=Math.max(0,p.turn-dt);
+  angle=-p.dir*Math.PI*(T.MathUtils.smoothstep(p.turn,0,1.25)-T.MathUtils.smoothstep(left,0,1.25));
+  p.yaw+=angle;p.turn=left;
+  if(!left){p.dir*=-1;p.yaw=p.dir*Math.PI/2;}
+ }else{
+  const remaining=p.dir>0?p.hi-p.x:p.x-p.lo;
+  p.v=Math.min(p.speed,p.v+dt*1.5,Math.sqrt(3*Math.max(0,remaining)));
+  travel=Math.min(remaining,p.v*dt);
+  p.x+=p.dir*travel;
+  if(remaining<=travel){p.turn=1.25;p.v=0;}
+ }
+ // Wheel offsets and radii are in inches. Opposite spin during a pivot.
+ for(let j=0;j<2;j++)p.spin[j]=(p.spin[j]+(travel/.0254-(j?1:-1)*8.6*angle)/5.4)%(2*Math.PI);
+ let curb=0;
+ for(const [a,b] of p.pavement)curb=Math.max(curb,T.MathUtils.smoothstep(Math.min(p.x-a,b-p.x),-.42,.42));
+ p.y=.05+.12*curb;
+}
+
+// Coordinates in inches, local +Z forward. Merge static pieces once and share across riders.
+function createHoverboardRiders(){
+ const routes=makeRiderRoutes(),ink=0x191921,skin=0xf1ad7a,red=0xb11225,white=0xfffaf1;
+ const sphere=new T.SphereGeometry(1,12,8),boxGeo=new T.BoxGeometry(),cyl=new T.CylinderGeometry(1,1,1,32);
+ const part=new T.Object3D(),rgb=new T.Color();
+ function build(draw){
+  const positions=[],colors=[],normals=[],indices=[];
+  function add(g,c,x,y,z,w,h,d,rx=0,ry=0,rz=0){
+   part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.set(rx,ry,rz);part.updateMatrix();
+   const geo=g.clone().applyMatrix4(part.matrix),off=positions.length/3;rgb.set(c);
+   positions.push(...geo.attributes.position.array);normals.push(...geo.attributes.normal.array);
+   for(let i=0;i<geo.attributes.position.count;i++)colors.push(rgb.r,rgb.g,rgb.b);
+   for(const k of geo.index.array)indices.push(k+off);
+   geo.dispose();
+  }
+  draw(add);
+  const out=new T.BufferGeometry();
+  for(const [key,a] of Object.entries({position:positions,normal:normals,color:colors}))out.setAttribute(key,new T.Float32BufferAttribute(a,3));
+  out.setIndex(indices);return out;
+ }
+ const body=build(add=>{
+  const oval=(...v)=>add(sphere,...v),block=(...v)=>add(boxGeo,...v);
+  block(ink,0,6.2,0,14.4,2.8,7.2);block(0x30313a,0,7.78,0,14,.44,7);
+  oval(white,0,22.7,0,4.25,5.35,2.91);
+  oval(red,0,19.1,0,4.4,1.32,2.98);
+  oval(skin,0,27,0,1.92,2,1.83);oval(red,0,26.4,0,2.58,.39,2.16);
+  for(const s of [-1,1]){
+   const a=s*2.49;
+   oval(skin,a,13.5,0,1.56,4.31,1.6);
+   oval(0xe7d3b3,a,8.51,.49,1.81,.51,2.45);
+   oval(0xbc9a75,a,9.29,.5,1.75,1.09,2.36);
+   oval(0xe0c7a6,a,10.06,.96,1.68,.37,.65);
+   oval(white,a,15.05,0,2.25,.52,2.31);
+   oval(red,a,17.34,0,2.34,2.77,2.46);
+   oval(white,s*4.57,17.32,.25,.24,2.23,.29);
+   oval(skin,s*4.79,22.4,0,1.08,3.91,1.17,0,0,s*.15);
+   oval(red,s*3.46,24.92,0,.56,1.82,1.62,0,0,s*.23);
+   oval(skin,s*5.38,18.98,.17,1.06,1.33,1.03);
+   oval(skin,s*4.29,30.42,0,.71,1.01,.54);
+  }
+  oval(skin,0,30.87,0,4.47,4.52,4.21);
+  oval(0x211817,0,32.76,-.66,4.59,2.81,4.01);
+  for(let i=0;i<17;i++){
+   const x=(i-8)*.46;
+   oval(0x211817,x,34.75-x*x*.114,.1+Math.sin(i),.44,i===8?1.25:.94,.46,0,0,-x*.13);
+  }
+  for(const s of [-1,1]){
+   oval(0x512819,s*1.6,31.85,3.79,.76,.115,.13,0,0,-s*.07);
+   oval(white,s*1.6,30.96,3.87,.7,.43,.22);
+   oval(0x271810,s*1.58,30.97,4.04,.43,.43,.18);
+   oval(white,s*1.58-.1,31.11,4.2,.114,.114,.07);
+  }
+  oval(skin,0,30.12,4.12,.47,.33,.32);
+  oval(0x772b24,0,29.17,3.91,.92,.34,.15);
+  oval(white,0,29.31,4.04,.65,.105,.04);
+ });
+ const wheel=build(add=>{
+  const axle=(c,x,r,w)=>add(cyl,c,x,0,0,r,w,r,0,0,Math.PI/2);
+  axle(0x15161c,0,5.28,2.77);
+  for(const s of [-1,1]){
+   axle(0x373b45,s*1.39,3.94,.17);axle(0x171c24,s*1.49,3.43,.13);
+   axle(0x879099,s*1.57,.79,.1);
+   for(let i=0;i<5;i++){
+    const a=i*Math.PI*.4;
+    add(boxGeo,0x454d57,s*1.57,2*Math.cos(a),2*Math.sin(a),.08,2.28,.29,a);
+   }
+  }
+  for(let i=0;i<32;i++){
+   const a=i*Math.PI/16;
+   add(boxGeo,0x282931,0,5.33*Math.cos(a),5.33*Math.sin(a),2.57,.11,.8,a);
+  }
+ });
+ const cv=document.createElement('canvas');cv.width=256;cv.height=192;
+ const c=cv.getContext('2d');c.textAlign='center';c.fillStyle='#a81821';c.font='bold 100px ChinatownSigns, serif';
+ c.fillText('清華',128,103,245);c.font='bold 52px serif';c.fillText('– 1911 –',128,168);
+ const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;
+ const cloth=new T.MeshStandardMaterial({vertexColors:true,roughness:.76});
+ const decal=new T.MeshBasicMaterial({map,alphaTest:.38}),led=new T.MeshBasicMaterial({color:0x53deff});
+ const print=new T.PlaneGeometry(4.35,3.26,12,6),attr=print.attributes.position;
+ for(let i=0;i<attr.count;i++){
+  const x=attr.getX(i),y=attr.getY(i);
+  attr.setZ(i,2.91*Math.sqrt(1-(x/4.25)**2-(y/5.35)**2)+.036);
+ }
+ const bar=new T.BoxGeometry(11,.32,.1);
+ for(const p of routes){
+  const root=new T.Group();root.name='Hoverboard • '+p.name;root.scale.setScalar(.0254);
+  const logo=new T.Mesh(print,decal),light=new T.Mesh(bar,led);
+  logo.position.y=22.7;light.position.set(0,6.63,3.62);
+  root.add(new T.Mesh(body,cloth),logo,light);
+  p.wheels=[-1,1].map(s=>{
+   const tire=new T.Mesh(wheel,cloth);tire.position.set(s*8.6,5.4,0);root.add(tire);return tire;
+  });
+  p.root=root;scene.add(root);
+ }
+ return dt=>{
+  for(const p of routes){
+   advanceRider(p,dt);
+   p.root.position.set(p.x,p.y,p.z);p.root.rotation.y=p.yaw;
+   for(let j=0;j<2;j++)p.wheels[j].rotation.x=p.spin[j];
+  }
+ };
+}
+const updateHoverboards=createHoverboardRiders();
+
 const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  for(const p of pedestrians){advanceNpc(p,dt,CITY_DEPTH,STEP_Z);if(Math.abs(p.x-GATE_X)<7&&Math.abs(p.z-GATE_Z)<3)p.x=GATE_X+Math.sign(p.x-GATE_X)*5.6;}npcCrowd.update();blockWalkers?.update(dt);
@@ -840,6 +980,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.rotation.y=yaw;}
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · F to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
+ updateHoverboards(dt);
  updateStreetLife(dt);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
