@@ -721,8 +721,19 @@ function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;
 function el(tag,txt){const n=document.createElement(tag);if(txt)n.textContent=txt;return n;}
 function drawMap(cv,big=false){const c=cv.getContext('2d'),w=cv.width,h=cv.height,pad=big?80:10,py=big?38:10,xx=x=>pad+x/CITY_WIDTH*(w-pad-(big?28:10)),zz=z=>h-py+z/CITY_DEPTH*(h-py*2);c.fillStyle='#202e2e';c.fillRect(0,0,w,h);for(let i=0;i<COLS;i++)for(let j=0;j<ROWS;j++){c.fillStyle=(i+j)%2?'#686b5a':'#52665c';c.fillRect(xx(i*STEP_X)+3,zz(-(j+1)*STEP_Z)+3,xx(STEP_X)-xx(0)-6,zz(0)-zz(-STEP_Z)-6);}c.strokeStyle='#b8b1a1';c.lineWidth=big?1.5:1;for(let i=0;i<=COLS;i++){c.beginPath();c.moveTo(xx(i*STEP_X),zz(0));c.lineTo(xx(i*STEP_X),zz(-CITY_DEPTH));c.stroke();}for(let j=0;j<=ROWS;j++){c.beginPath();c.moveTo(xx(0),zz(-j*STEP_Z));c.lineTo(xx(CITY_WIDTH),zz(-j*STEP_Z));c.stroke();}
- c.beginPath();c.moveTo(xx(commercial.westCol*STEP_X),zz(-commercial.row*STEP_Z));c.lineTo(xx(commercial.eastCol*STEP_X),zz(-commercial.row*STEP_Z));c.stroke();for(const a of northSouthAlleys){c.beginPath();c.moveTo(xx(a.x),zz(-a.northRow*STEP_Z));c.lineTo(xx(a.x),zz(-a.southRow*STEP_Z));c.stroke();if(big){c.save();c.translate(xx(a.x)+4,zz(-(a.northRow+a.southRow)*STEP_Z/2));c.rotate(-Math.PI/2);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#e9e3d5';c.fillText(a.name,0,0);c.restore();}}if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}if(big)for(const p of realLocations){c.fillStyle='#67d9f0';c.beginPath();c.arc(xx(p.mapX),zz(p.mapZ),5,0,Math.PI*2);c.fill();}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
-function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Cyan: real-world address · Gold: walkable shops · Red: Dragon Gate · Cream: your position.'));for(const p of realLocations){const b=el('button',p.name+' · '+p.address.split(',')[0]);b.onclick=()=>showRealLocation(p);wrap.append(b);}showPanel(wrap);drawMap(cv,true);}
+ c.beginPath();c.moveTo(xx(commercial.westCol*STEP_X),zz(-commercial.row*STEP_Z));c.lineTo(xx(commercial.eastCol*STEP_X),zz(-commercial.row*STEP_Z));c.stroke();for(const a of northSouthAlleys){c.beginPath();c.moveTo(xx(a.x),zz(-a.northRow*STEP_Z));c.lineTo(xx(a.x),zz(-a.southRow*STEP_Z));c.stroke();if(big){c.save();c.translate(xx(a.x)+4,zz(-(a.northRow+a.southRow)*STEP_Z/2));c.rotate(-Math.PI/2);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#e9e3d5';c.fillText(a.name,0,0);c.restore();}}if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}if(big)for(const p of realLocations){c.fillStyle='#67d9f0';c.beginPath();c.arc(xx(p.mapX),zz(p.mapZ),5,0,Math.PI*2);c.fill();}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.save();
+ for(const walker of streetWalkers){
+  const x=xx(walker.x),y=zz(walker.z);
+  c.beginPath();c.arc(x,y,big?9:3,0,Math.PI*2);
+  c.fillStyle='#76ff95';c.fill();c.strokeStyle='#102a21';c.lineWidth=1.4;c.stroke();
+  if(big){
+   c.textAlign='center';c.textBaseline='middle';c.font='bold 9px system-ui';
+   c.fillStyle='#102a21';c.fillText(walker.name[0]+walker.name.slice(-1),x,y);
+  }
+ }
+ c.restore();
+ c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
+function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Green walkers · B1–B2 boys · G1–G4 girls · Cyan: real-world address · Gold: walkable shops · Red: Dragon Gate · Cream: your position.'));for(const p of realLocations){const b=el('button',p.name+' · '+p.address.split(',')[0]);b.onclick=()=>showRealLocation(p);wrap.append(b);}showPanel(wrap);drawMap(cv,true);}
 $('map').onclick=map;
 $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard controls'),el('h3','Car seats'),
  el('p','While riding, press 1–4 without Ctrl. The number pad works with Num Lock on.'));
@@ -1096,7 +1107,7 @@ createKings(T,scene,batches.get(sidewalk)).then(update=>{updateKings=update;}).c
 
 const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
- advanceStreetWalkers(streetWalkers,streetTime+=dt);
+ if(started)advanceStreetWalkers(streetWalkers,streetTime+=dt);
  npcCrowd.update();blockWalkers?.update(dt);
  for(const c of cars){const p=advanceTraffic(c,dt);c.g.userData.roll(p.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
@@ -1110,7 +1121,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else if(riding){}
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.rotation.y=yaw;}
- if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
+ if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));const fullMap=$('bigmap');if(fullMap&&!$('panel').hidden)drawMap(fullMap,true);if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
  updateHoverboards(dt);
  updateKings?.(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateStreetLife(dt);
