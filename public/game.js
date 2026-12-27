@@ -7,7 +7,7 @@ import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
 import {makeAutonomousCar} from './autonomous-car.js';
-import {createNpcCrowd,advanceNpc} from './npc-crowd.js';
+import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
@@ -498,9 +498,13 @@ const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
 const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);registerWindows(m,color);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 storefrontPhotos.build();
-const pedestrians=[];for(let i=0;i<Math.round(COLS*ROWS*1.5);i++){const p={role:'pedestrian',styleIndex:i,x:(i%(COLS+1))*STEP_X+(i%2?1:-1)*(i%(COLS+1)===GATE_COL?5.6:11.5),z:-rand()*(CITY_DEPTH-10),d:i%2?1:-1,s:.65+rand()*.7,phase:i*2.399};advanceNpc(p,0,CITY_DEPTH,STEP_Z);pedestrians.push(p);}
-const npcCrowd=createNpcCrowd(T,scene,[...pedestrians,...clerks]);
-// Keep the original 90 pedestrians and eight clerks; add 37 independent block-style walkers.
+// Task 26: retire the original street walkers while preserving the seeded scenery sequence and legacy hoverboard speed.
+const retiredPedestrianCount=Math.round(COLS*ROWS*1.5);
+let retiredPedestrianSpeedTotal=0;
+for(let i=0;i<retiredPedestrianCount;i++){rand();retiredPedestrianSpeedTotal+=.65+rand()*.7;}
+const legacyMeanWalkerSpeed=retiredPedestrianSpeedTotal/retiredPedestrianCount;
+const npcCrowd=createNpcCrowd(T,scene,clerks);
+// Keep the eight clerks and 37 independent block-style walkers.
 let blockWalkers=null;
 try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Additional block walkers could not load; original city retained',e);}
 function car(color,name){const g=makeAutonomousCar(T,color,name);scene.add(g);return g;}
@@ -926,8 +930,8 @@ function streetLife(){
 function makeRiderRoutes(){
  const streets=eastWest.map((name,row)=>({name,row,half:ewRules[row].half,lo:12,hi:CITY_WIDTH-12}));
  streets.push({...commercial,lo:commercial.westCol*STEP_X+10,hi:commercial.eastCol*STEP_X-14});
- // Original pedestrians use p.s in metres per second. Cruise 10% faster than their mean.
- const speed=1.1*pedestrians.reduce((sum,p)=>sum+p.s,0)/pedestrians.length;
+ // Preserve the previous hoverboard cruise speed after retiring the original pedestrians.
+ const speed=1.1*legacyMeanWalkerSpeed;
  return streets.flatMap(({name,row,half,lo,hi},i)=>{
   const firstSide=Math.random()<.5?-1:1;
   const width=name===commercial.name?COMMERCIAL_SIDEWALK_WIDTH:half===4?4:EW_SIDEWALK_WIDTH;
@@ -1088,7 +1092,7 @@ createKings(T,scene,batches.get(sidewalk)).then(update=>{updateKings=update;}).c
 
 const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
- for(const p of pedestrians){advanceNpc(p,dt,CITY_DEPTH,STEP_Z);if(Math.abs(p.x-GATE_X)<7&&Math.abs(p.z-GATE_Z)<3)p.x=GATE_X+Math.sign(p.x-GATE_X)*5.6;}npcCrowd.update();blockWalkers?.update(dt);
+ npcCrowd.update();blockWalkers?.update(dt);
  for(const c of cars){const p=advanceTraffic(c,dt);c.g.userData.roll(p.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(riding){near=null;updateRide();}
