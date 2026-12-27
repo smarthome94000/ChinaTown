@@ -829,18 +829,22 @@ function streetLife(){
 function makeRiderRoutes(){
  const streets=eastWest.map((name,row)=>({name,row,half:ewRules[row].half,lo:12,hi:CITY_WIDTH-12}));
  streets.push({...commercial,lo:commercial.westCol*STEP_X+10,hi:commercial.eastCol*STEP_X-14});
- return streets.map(({name,row,half,lo,hi},i)=>{
-  // Pick one sidewalk per rider; stay on that side for both directions.
-  const side=Math.random()<.5?-1:1;
+ // Original pedestrians use p.s in metres per second. Cruise 10% faster than their mean.
+ const speed=1.1*pedestrians.reduce((sum,p)=>sum+p.s,0)/pedestrians.length;
+ return streets.flatMap(({name,row,half,lo,hi},i)=>{
+  const firstSide=Math.random()<.5?-1:1;
   const width=name===commercial.name?COMMERCIAL_SIDEWALK_WIDTH:half===4?4:EW_SIDEWALK_WIDTH;
-  const z=-row*STEP_Z+side*(half+width/2);
-  const pavement=batches.get(sidewalk).filter(([x,y,cz,w,h,d])=>Math.abs(cz-z)<d/2&&Math.abs(y+h/2-.17)<.001)
-    .map(([x,y,cz,w])=>[x-w/2,x+w/2]);
-  // Original pedestrians use p.s in metres per second. Cruise 10% faster than their mean.
-  const speed=1.1*pedestrians.reduce((sum,p)=>sum+p.s,0)/pedestrians.length;
-  const x=i===1?GATE_X-7:lo+(hi-lo)*(.045+.91*((.61803399*i+.31)%1));
-  const dir=i%3===0?-1:1;
-  return {name,x,z,lo,hi,pavement,speed,side,dir,yaw:dir*Math.PI/2,turn:0,v:speed,spin:[0,0]};
+  const firstX=i===1?GATE_X-7:lo+(hi-lo)*(.045+.91*((.61803399*i+.31)%1));
+  const firstDir=i%3===0?-1:1;
+  // Start the partner on the other sidewalk, mirrored along the route.
+  // Equal distances to opposite ends keep their turnarounds synchronized.
+  return [0,1].map(partner=>{
+   const side=partner?-firstSide:firstSide,dir=partner?-firstDir:firstDir,x=partner?lo+hi-firstX:firstX;
+   const z=-row*STEP_Z+side*(half+width/2);
+   const pavement=batches.get(sidewalk).filter(([x,y,cz,w,h,d])=>Math.abs(cz-z)<d/2&&Math.abs(y+h/2-.17)<.001)
+     .map(([x,y,cz,w])=>[x-w/2,x+w/2]);
+   return {name,x,z,lo,hi,pavement,speed,side,dir,partner:!!partner,yaw:dir*Math.PI/2,turn:0,v:speed,spin:[0,0]};
+  });
  });
 }
 function advanceRider(p,dt){
@@ -949,7 +953,7 @@ function createHoverboardRiders(){
  }
  const bar=new T.BoxGeometry(11,.32,.1);
  for(const p of routes){
-  const root=new T.Group();root.name='Hoverboard • '+p.name;root.scale.setScalar(.0254);
+  const root=new T.Group();root.name='Hoverboard • '+p.name+(p.partner?' • opposite rider':' • original rider');root.scale.setScalar(.0254);
   const logo=new T.Mesh(print,decal),light=new T.Mesh(bar,led);
   logo.position.y=22.7;light.position.set(0,6.63,3.62);
   root.add(new T.Mesh(body,cloth),logo,light);
