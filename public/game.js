@@ -1,3 +1,4 @@
+import {createNewCharacters} from './task21-new-characters.js';
 import {createCornerCleaners,sutterCornerCap} from './grant-cleaners.js';
 import {createLongWalkerAnimation} from './long-walker.js';
 import {createStreetAnimation} from './street-animation.js';
@@ -515,6 +516,8 @@ let animateStreet;
 try{animateStreet=await createStreetAnimation(T,scene,streetWalkers);}catch(e){console.warn("Using fallback walkers",e);}
 let cobaltWalker;
 try{cobaltWalker=await createLongWalkerAnimation(T,scene);}catch(e){console.warn('Blue Boy One asset unavailable; rest of city preserved',e);}
+let newTask21Characters;
+try{newTask21Characters=await createNewCharacters(T,scene,batches.get(sidewalk));}catch(e){console.warn("New Task 21 character assets unavailable; rest of city preserved",e);}
 let cornerCleaners;
 try{cornerCleaners=await createCornerCleaners(T,scene);}catch(e){console.warn('Grant cleaner artwork unavailable; rest of city preserved',e);}
 const npcCrowd=createNpcCrowd(T,scene,animateStreet?clerks:[...clerks,...streetWalkers]);
@@ -1125,9 +1128,11 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  animateStreet?.(streetTime,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  cobaltWalker?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  cornerCleaners?.update(streetTime,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
+ newTask21Characters?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateKings?.(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateStreetLife(dt);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
+
 
 
