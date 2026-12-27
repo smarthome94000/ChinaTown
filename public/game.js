@@ -1,3 +1,4 @@
+import {createStreetAnimation} from './street-animation.js';
 import {task21Roster,advanceStreetWalkers} from './task21-pedestrian-roster.js';
 import {createKings} from './king.js';
 import * as T from './vendor/three.module.js';
@@ -507,7 +508,9 @@ const legacyMeanWalkerSpeed=retiredPedestrianSpeedTotal/retiredPedestrianCount;
 const streetWalkers=task21Roster(batches.get(sidewalk));
 let streetTime=0;
 advanceStreetWalkers(streetWalkers,streetTime);
-const npcCrowd=createNpcCrowd(T,scene,[...clerks,...streetWalkers]);
+let animateStreet;
+try{animateStreet=await createStreetAnimation(T,scene,streetWalkers);}catch(e){console.warn("Using fallback walkers",e);}
+const npcCrowd=createNpcCrowd(T,scene,animateStreet?clerks:[...clerks,...streetWalkers]);
 // Keep the eight clerks and 37 independent block-style walkers.
 let blockWalkers=null;
 try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Additional block walkers could not load; original city retained',e);}
@@ -1112,8 +1115,10 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.rotation.y=yaw;}
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
  updateHoverboards(dt);
+ animateStreet?.(streetTime,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateKings?.(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateStreetLife(dt);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
+
 
