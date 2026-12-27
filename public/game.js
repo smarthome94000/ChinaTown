@@ -4,6 +4,7 @@ import {xrEnvironment,probeVR,requestVR,vrMessage,vrError,createXRContext,prepar
 import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement} from './business-signs.js';
 import {loadSignFont} from './sign-font.js';
 import {canopyParts,sideStorefront,streetSide} from './storefront.js';
+import {createStorefrontPhotos} from './storefront-photos.js';
 import {makeAutonomousCar} from './autonomous-car.js';
 import {createNpcCrowd,advanceNpc} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
@@ -27,6 +28,7 @@ const materials=new Map(), material=c=>{if(!materials.has(c))materials.set(c,new
 // Task 14: building glass only. Keep the city's seeded layout RNG independent.
 const windowGlass=new Set(['#4a6268','#46585b','#526b80','#25383e','#263f43','#47575a','#47605d','#638b8e']);
 const windowGroups=[];
+const storefrontPhotos=createStorefrontPhotos(T,scene);
 const nightGlass=['#101c29','#ffc37c','#ffe1ab','#fff0d1','#f6b272'].map(color=>
  new T.MeshBasicMaterial({color,toneMapped:false}));
 const nightBatch=new T.MeshBasicMaterial({toneMapped:false});
@@ -35,6 +37,7 @@ function registerWindows(m,color){
  windowGroups.push({m,day:m.material,count:m.isInstancedMesh?m.count:1,colors:null});
 }
 function setWindowLights(on){
+ storefrontPhotos.setNight(on);
  // Sample without replacement for 75% coverage across the whole city.
  let remaining=windowGroups.reduce((sum,g)=>sum+g.count,0);
  let lit=Math.round(remaining*.75);
@@ -63,7 +66,7 @@ function setWindowLights(on){
   }
  }
 }
-function box(x,y,z,w,h,d,c,ry=0){if(!batches.has(c))batches.set(c,[]);batches.get(c).push([x,y,z,w,h,d,ry]);}
+function box(x,y,z,w,h,d,c,ry=0){storefrontPhotos.capture(x,y,z,w,h,d,c,ry);if(!batches.has(c))batches.set(c,[]);batches.get(c).push([x,y,z,w,h,d,ry]);}
 const rect=(x,z,w,d)=>rects.push({x,z,w,d});
 function mesh(g,c,x,y,z,parent=scene){const m=new T.Mesh(g,material(c));m.position.set(x,y,z);if(g.isShapeGeometry||g.type==='ShapeGeometry')registerWindows(m,c);parent.add(m);return m}
 function label(text,sub,x,y,z,w,h,rotation=0,bg='#253f37'){const key=JSON.stringify([text,sub,bg]);let b=signBatches.get(key);if(!b){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const c=cv.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,512,128);c.strokeStyle='#d0b36d';c.lineWidth=5;c.strokeRect(6,6,500,116);c.fillStyle='#fff2ce';c.textAlign='center';c.font='bold 39px ChinatownSigns, Georgia, sans-serif';c.fillText(text,256,53,484);c.font='27px ChinatownSigns, sans-serif';c.fillText(sub,256,99,484);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;b={material:new T.MeshBasicMaterial({map:t,side:T.DoubleSide}),placements:[]};signBatches.set(key,b);}b.placements.push([x,y,z,w,h,rotation]);}
@@ -390,7 +393,8 @@ function model465Grant(x,z,w,d){
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const lot of alleyLots(alley))box(lot.x,.19,cz,lot.width,.08,50,'#a49887');}else if(isCommercial){for(const s of [-1,1]){box(cx,.07,cz+s*18,74,.20,28,sidewalk);const f=frontage(row,s<0?1:0,true);box(cx-3.5,.19,f.center,67,.08,f.depth,'#a49887');}}else{box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');}
  // Between Grant and Kearny: close building gaps from Sutter to Sacramento and Pacific to Vallejo only.
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),x=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),w=lot?lot.width:closeSideGap?27:20,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),shop=col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(shop&&(row===3||alley)){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(!isCommercial)closeRearGap(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),x=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),w=lot?lot.width:closeSideGap?27:20,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),shop=col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;storefrontPhotos.begin(x,z,!(row===3&&f===0&&col===GATE_COL&&k===0));if(shop&&(row===3||alley)){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(!isCommercial)closeRearGap(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
+ storefrontPhotos.end();
  // Every east-west street's black lamps sit six inches (.1524m) beyond the curb,
  // measured from the road-facing base extent (.1902m). Grant's lamps are separate.
  for(let k=0;k<3;k++){
@@ -492,6 +496,7 @@ for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-ewRules[r].half-.2;if(placeAsset(imp
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
 const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);registerWindows(m,color);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
+storefrontPhotos.build();
 const pedestrians=[];for(let i=0;i<Math.round(COLS*ROWS*1.5);i++){const p={role:'pedestrian',styleIndex:i,x:(i%(COLS+1))*STEP_X+(i%2?1:-1)*(i%(COLS+1)===GATE_COL?5.6:11.5),z:-rand()*(CITY_DEPTH-10),d:i%2?1:-1,s:.65+rand()*.7,phase:i*2.399};advanceNpc(p,0,CITY_DEPTH,STEP_Z);pedestrians.push(p);}
 const npcCrowd=createNpcCrowd(T,scene,[...pedestrians,...clerks]);
 // Keep the original 90 pedestrians and eight clerks; add 37 independent block-style walkers.
@@ -1098,5 +1103,4 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  updateStreetLife(dt);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
-
 

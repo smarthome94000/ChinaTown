@@ -16,3 +16,5 @@ for(const path of ['loaders/GLTFLoader.js','utils/BufferGeometryUtils.js']){
  await writeFile('dist/vendor/'+path,source.replaceAll("from 'three'","from '../three.module.js'"));
 }
 await cp('assets/block-avatars/models','dist/assets/block-avatars/models',{recursive:true});
+
+await cp('assets/task16-storefronts/original','dist/assets/task16-storefronts',{recursive:true});
