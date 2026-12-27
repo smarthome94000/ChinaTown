@@ -33,3 +33,10 @@ Dec 26: the three named north-south alleys use the same 8-unit carriageway; thei
 Concrete repair: Grant's sidewalk strips now reach the actual cross-street curbs, preserving the Commercial Street opening. Subtle concrete slab joints are rendered on Grant, the three alleys, all two-lane east-west streets and Commercial. Crosswalk and roadway dimensions remain unchanged.
 
 Commercial refinement: match the three alleys with four-unit concrete sidewalks on both sides of Commercial, expanding the six neighboring buildings three units into the previous seven-unit setback. The Sacramento and Clay facades and their seven-unit sidewalks are unchanged. Two westbound lanes and the Grant–Kearny connection remain unchanged.
+
+## Continuous Waymo route (Dec 26, 2026)
+Replaces the previous six neighborhood circuits with one repeating left-turn loop. Start/end Powell & Bush; initially east on Bush to Kearny. The user approved Stockton southbound as the missing Broadway-to-Jackson connector.
+
+Bush east → Kearny north → Broadway west → Stockton south → Jackson east → Montgomery north → Pacific west → Powell south → Clay east → Grant north → Washington west → Powell south → California east → Montgomery north → Sacramento west → Powell south → Bush east → Kearny north → Pine west → Powell south → Bush east → Grant north → Broadway west → Powell south → repeat at Bush.
+
+Four autonomous cars (two white, two light blue) share one rounded, continuous 6,319.77-world-unit route. Treating one game unit as one metre, loop length is 3.927 miles and the equal cyclic gap is 1,579.94 m (0.982 mile), measured along the route, including wrap-around, not straight-line distance. All vehicles retain the same 8-unit/s speed and passenger functionality. Existing street directions and geometry remain unchanged. Automated route, road, layout and alley tests passed (17 tests); browser/VR visual validation pending.

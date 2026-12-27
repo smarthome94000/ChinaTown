@@ -22,8 +22,8 @@ Open http://localhost:4173. WebGL2 and hardware acceleration recommended.
 - 60 city blocks (10 north–south rows × 6 east–west columns) with original procedural multi-story facades, storefronts, street signs, sidewalks, lane markings, crosswalks, traffic lights.
 - Dragon Gate at Bush/Grant oriented south; default walking start south of the gate looking north.
 - Eight open shop interiors with simple fictional menus and clerk greetings.
-- Original low-poly walking pedestrians and shop clerks, and ten moving autonomous ambient vehicles (five white and five light blue; original generic models, no affiliation). Parked cars have been removed.
-- Street and aerial cameras, map and collision checks for buildings; no economy, driving, real traffic routing, or advanced NPC AI yet.
+- Original low-poly walking pedestrians and shop clerks, and four moving autonomous ambient vehicles (two white and two light blue; original generic models, no affiliation). Parked cars have been removed.
+- Street and aerial cameras, map and collision checks for buildings; no economy, player driving, real-world navigation, or advanced NPC AI yet.
 - The lighting toggle approximates day and night; signals are decorative and terrain is flat. This is a stylized 3D prototype, not photorealistic.
 
 Source: public/game.js (scene & interactions), public/layout.js (map & shop data), public/style.css. All world art generated in code, no reference photographs redistributed. Three.js MIT license copied into build output. Earlier design checkpoint retained in docs.
@@ -80,3 +80,6 @@ All 77 intersections have a separate 7.2-unit street-name pole left (west) of th
 
 ## Public web address — 2026-12-25
 Requested new address: https://chinatown-94108.onrender.com/ (pending Render subdomain change; availability not verified). Existing address: https://chinatown-c01.onrender.com/. Only the web address is to change; preserve all game files, assets, features and deployment settings. No replacement service has been created.
+
+### Continuous Waymo route — December 26, 2026
+The earlier ten-car/six-circuit configuration is superseded by the user-approved shared continuous Powell/Bush loop. Four Waymos follow legal left turns, including the Stockton connector from Broadway to Jackson. Equal spacing is 0.982 game mile measured along the route, not by straight-line proximity. See TRAFFIC-ROAD-SPEC.md for the full sequence and test details. Passenger-only ride mode is retained.

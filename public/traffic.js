@@ -1,35 +1,52 @@
-import {STEP_X,STEP_Z} from './layout.js';
+import {STEP_X,STEP_Z,northSouth,eastWest} from './layout.js';
 import {nsRules,roadAtRow,allows} from './road-rules.js';
-// Six separated neighborhood circuits. Adjacent circuits use opposite lanes of shared roads.
-const LANE=2,RADIUS=3,SPEED=8;
+
+// Shared continuous Waymo route; world units are treated as metres for route spacing.
+// Broadway and Jackson are joined by the legal southbound Stockton Street connector.
+export const WAYMO_WAYPOINTS=Object.freeze([
+ [1,1],[4,1],[4,9],[2,9],[2,7],[5,7],[5,8],[1,8],
+ [1,5],[3,5],[3,6],[1,6],[1,3],[5,3],[5,4],[1,4],
+ [1,1],[4,1],[4,2],[1,2],[1,1],[3,1],[3,9],[1,9]
+].map(p=>Object.freeze(p)));
+export const METRES_PER_MILE=1609.344;
+const LANE=2,RADIUS=4,SPEED=8;
 const paint=['#f4f4f1','#a7cde2'];
-function circuit(c0,c1,r0,r1){
- if(!allows(nsRules[c0],'north')||!allows(nsRules[c1],'south')||!allows(roadAtRow(r0),'west')||!allows(roadAtRow(r1),'east'))throw Error('Illegal traffic route');
- const L=c0*STEP_X+(c0===3?2:LANE),R=c1*STEP_X-LANE,B=-r0*STEP_Z-LANE,N=-r1*STEP_Z+LANE;
+const vectors={north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]};
+
+export function waymoRoute(){
+ const nodes=WAYMO_WAYPOINTS;
+ const legs=nodes.map(([c,r],i)=>{
+  const [nc,nr]=nodes[(i+1)%nodes.length];
+  if((c===nc)===(r===nr))throw Error('Disconnected Waymo route');
+  const axis=c===nc?'ns':'ew',index=axis==='ns'?c:r;
+  const direction=axis==='ns'?(nr>r?'north':'south'):(nc>c?'east':'west');
+  if(!allows(axis==='ns'?nsRules[index]:roadAtRow(index),direction))throw Error('Illegal Waymo route: '+(axis==='ns'?northSouth[index]:eastWest[index])+' '+direction);
+  return {axis,index,direction};
+ });
  const points=[];
- // Clockwise, right-hand traffic: north on west street, east on north street.
- const corners=[[L+RADIUS,N+RADIUS,Math.PI],[R-RADIUS,N+RADIUS,-Math.PI/2],[R-RADIUS,B-RADIUS,0],[L+RADIUS,B-RADIUS,Math.PI/2]];
- for(const [x,z,a] of corners)for(let j=0;j<=8;j++){const t=a+j*Math.PI/16;points.push([x+RADIUS*Math.cos(t),z+RADIUS*Math.sin(t)]);}
+ nodes.forEach(([c,r],i)=>{
+  const a=vectors[legs[(i+nodes.length-1)%nodes.length].direction],b=vectors[legs[i].direction];
+  if(a[0]*b[0]+a[1]*b[1]!==0)throw Error('Expected a turn at every waypoint');
+  // Intersect the incoming and outgoing right-hand lane centerlines.
+  const x=c*STEP_X-LANE*(a[1]+b[1]),z=-r*STEP_Z+LANE*(a[0]+b[0]);
+  const A=[x-RADIUS*a[0],z-RADIUS*a[1]],B=[x+RADIUS*b[0],z+RADIUS*b[1]];
+  for(let j=0;j<=16;j++){const t=j/16,h=1-t;points.push([h*h*A[0]+2*h*t*x+t*t*B[0],h*h*A[1]+2*h*t*z+t*t*B[1]]);}
+ });
  const segments=[];let length=0;
- for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);segments.push({a,dx,dz,start:length,l});length+=l;}
- return {points,segments,length,streets:{west:c0,east:c1,south:r0,north:r1},legs:[{axis:'ns',index:c0,direction:'north'},{axis:'ew',index:r1,direction:'east'},{axis:'ns',index:c1,direction:'south'},{axis:'ew',index:r0,direction:'west'}]};
-}
-// Northbound Kearny enters Commercial westbound, then Grant northbound.
-function commercialCircuit(){
- const nodes=[[4,4],[4,4.5],[3,4.5],[3,5],[5,5],[5,4]];
- const legs=nodes.map(([c,r],i)=>{const [nc,nr]=nodes[(i+1)%nodes.length],axis=c===nc?'ns':'ew',index=axis==='ns'?c:r,direction=axis==='ns'?(nr>r?'north':'south'):(nc>c?'east':'west');if(!allows(axis==='ns'?nsRules[index]:roadAtRow(index),direction))throw Error('Illegal Commercial route');return {axis,index,direction};});
- const v={north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]};
- const points=[];
- nodes.forEach(([c,r],i)=>{const a=v[legs[(i+nodes.length-1)%nodes.length].direction],b=v[legs[i].direction];const x=c*STEP_X-LANE*(a[1]+b[1]),z=-r*STEP_Z+LANE*(a[0]+b[0]);const A=[x-RADIUS*a[0],z-RADIUS*a[1]],B=[x+RADIUS*b[0],z+RADIUS*b[1]];for(let j=0;j<=12;j++){const k=j/12,h=1-k;points.push([h*h*A[0]+2*h*k*x+k*k*B[0],h*h*A[1]+2*h*k*z+k*k*B[1]]);}});
- const segments=[];let length=0;for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);segments.push({a,dx,dz,start:length,l});length+=l;}return {points,segments,length,legs};
+ for(let i=0;i<points.length;i++){
+  const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);
+  segments.push({a,dx,dz,start:length,l});length+=l;
+ }
+ return {points,segments,length,legs};
 }
 
 export function fleetPlan(){
- // Grant (column 3) is only a west circuit boundary: all Grant traffic travels north.
- const regions=[[3,5,0,1,2],[4,6,2,3,2],[3,5,4.5,5,2],[0,2,6,7,1],[3,5,8,9,2],[0,2,9,10,1]];
- const fleet=[];
- for(let j=0;j<regions.length;j++){const [c0,c1,r0,r1,count]=regions[j],route=j===2?commercialCircuit():circuit(c0,c1,r0,r1);for(let k=0;k<count;k++){const n=fleet.length;fleet.push({name:'Waymo '+(n+1),color:paint[n%2],route,region:j,distance:route.length*((k/count+0.17+j*.11)%1),speed:SPEED});}}
- return fleet;
+ const route=waymoRoute();
+ // Choose the smallest number of cars whose equal cyclic spacing is within 0.75–1 mile.
+ const count=Math.ceil(route.length/METRES_PER_MILE),spacing=route.length/count;
+ if(count<2||spacing<.75*METRES_PER_MILE)throw Error('Route cannot accommodate the requested vehicle spacing');
+ // Same speed and independent distance offsets preserve every gap across all laps.
+ return Array.from({length:count},(_,n)=>({name:'Waymo '+(n+1),color:paint[n%2],route,region:0,distance:n*spacing,speed:SPEED}));
 }
 export function trafficPose(route,distance){
  const s=((distance%route.length)+route.length)%route.length;
