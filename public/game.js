@@ -463,22 +463,80 @@ const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPos
 
  // Passenger-only ride mode. The autonomous route and speed remain untouched.
  let riding=null,exitRequested=false,rideYaw=0,ridePitch=0;
+ // Task 13: shared open cabin for passenger mode only. Local -Z points forward.
  const rideCabin=new T.Group();scene.add(rideCabin);rideCabin.visible=false;
- const cabinMat=(c)=>new T.MeshStandardMaterial({color:c,roughness:.78});
- const upholstery=cabinMat('#373e47'),soft=cabinMat('#bbb7ad'),darkCabin=cabinMat('#23272c'),screenMat=new T.MeshBasicMaterial({color:'#68abb8'});
- const cabinBox=(w,h,d,x,y,z,mat,rx=0)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.rotation.x=rx;rideCabin.add(m);return m;};
- cabinBox(1.86,.12,3.2,0,.39,.15,darkCabin);cabinBox(1.48,.08,1.65,0,1.77,.15,soft);
- cabinBox(1.88,.19,.85,0,.88,-1.45,upholstery);cabinBox(1.50,.19,.38,0,1.07,-.92,darkCabin);
- cabinBox(.32,.21,.035,0,1.18,-.77,screenMat,-.14);cabinBox(.23,.30,.90,0,.69,.05,darkCabin);
- for(const side of [-1,1]){
-  cabinBox(.12,.68,2.45,side*.89,.75,.18,upholstery);cabinBox(.15,.10,2.45,side*.86,1.11,.18,soft);
-  for(const [z,rx] of [[-.86,-.55],[.29,0],[1.28,.52]])cabinBox(.095,.70,.11,side*.75,1.42,z,soft,rx);
-  cabinBox(.59,.18,.63,side*.43,.65,-.08,upholstery);cabinBox(.56,.52,.19,side*.43,.94,.36,upholstery,-.14);cabinBox(.26,.18,.15,side*.43,1.31,.39,upholstery);
-  cabinBox(.66,.22,.62,side*.43,.65,.95,upholstery);cabinBox(.63,.50,.20,side*.43,.91,1.27,upholstery);
+ {
+  const finish=color=>new T.MeshStandardMaterial({color,roughness:.76});
+  const shell=finish('#242c36'),cloth=finish('#969da4'),pad=finish('#616b77'),
+   trim=finish('#d4d2c9'),belt=finish('#195dce'),rubber=finish('#151921'),release=finish('#dc4539');
+  const glass=new T.MeshBasicMaterial({color:'#abe1ec'});
+  const shapes=new Map();
+  // Project subdivided edges onto a rounded core, sharing geometry across seats.
+  function part(name,mat,w,h,d,x,y,z,r=.02,tilt=0){
+   r=Math.min(w/2,h/2,d/2,r);
+   const key=[w,h,d,r].join('/');
+   if(!shapes.has(key)){
+    const g=new T.BoxGeometry(w,h,d,7,7,7);
+    const {position:p,normal:n}=g.attributes;
+    const v=new T.Vector3(),core=new T.Vector3(),half=new T.Vector3(w,h,d).multiplyScalar(.5).addScalar(-r);
+    const low=half.clone().negate();
+    for(let i=0;i<p.count;i++){
+     v.fromBufferAttribute(p,i);
+     for(const axis of ['x','y','z']){
+      const t=v[axis],a=half[axis];
+      v[axis]=Math.sign(t)*(a+r*Math.max(0,(Math.abs(t)/(a+r)*7-1)/6));
+     }
+     core.copy(v).clamp(low,half);
+     v.sub(core).normalize();
+     n.setXYZ(i,v.x,v.y,v.z);
+     core.addScaledVector(v,r);
+     p.setXYZ(i,core.x,core.y,core.z);
+    }
+    shapes.set(key,g);
+   }
+   const m=new T.Mesh(shapes.get(key),mat);
+   m.name=name;m.position.set(x,y,z);m.rotation.x=tilt;rideCabin.add(m);return m;
+  }
+  function display(x,y,z,w){
+   part('Display bezel',rubber,w,.56*w,.032,x,y,z,.015);
+   part('Decorative glass',glass,w-.024,.56*w-.024,.005,x,y,z+.017);
+  }
+  part('Footwell',rubber,1.86,.12,3.2,0,.39,.15);
+  part('Dash',shell,1.84,.60,.64,0,.74,-1.13,.085);
+  part('Dash inlay',trim,1.74,.065,.12,0,.97,-.829);
+  part('Dash cap',pad,1.84,.10,.62,0,1.055,-1.11,.046);
+  part('Display mount',shell,.13,.18,.07,0,1.04,-.765);
+  display(0,1.13,-.716,.375);
+  part('Rear deck',shell,1.83,.62,.31,0,.74,1.54,.06);
+  part('Bench base',shell,1.65,.19,.69,0,.535,1.075,.065);
+  for(const s of [-1,1]){
+   part('Door',shell,.14,.59,2.64,s*.896,.74,.285,.058);
+   part('Door insert',cloth,.055,.23,2.39,s*.832,.815,.285,.027);
+   part('Door rail',pad,.16,.086,2.65,s*.89,1.024,.285,.042);
+   part('Satin piping',trim,.018,.018,2.46,s*.814,.959,.285);
+   for(const z of [-.22,.91])part('Armrest',shell,.115,.065,.52,s*.788,.80,z,.032);
+   const x=s*.43;
+   part('Seat base',shell,.59,.16,.59,x,.52,-.006,.055);
+   part('Front cushion',cloth,.61,.16,.66,x,.665,-.04,.073);
+   part('Seat shell',shell,.60,.56,.135,x,.939,.294,.065,-.14);
+   part('Seat pad',cloth,.56,.51,.135,x,.96,.222,.065,-.14);
+   part('Headrest',cloth,.302,.249,.155,x,1.303,.344,.071,-.09);
+   part('Shoulder belt',belt,.042,.485,.023,x+s*.248,.96,.15,.009,-.14);
+   display(x,1.013,.382,.337);
+  }
+  for(const s of [-1,0,1]){
+   const x=s*.539;
+   part('Rear cushion',cloth,.536,.148,.647,x,.669,1.046,.061);
+   part('Rear backrest',pad,.537,.565,.174,x,.976,1.324,.07,-.12);
+   part('Upholstered insert',cloth,.397,.444,.078,x,.973,1.249,.037,-.12);
+   part('Headrest',pad,.292,s?.224:.161,.149,x,s?1.337:1.303,1.369,.064);
+   if(s){
+    part('Blue webbing',belt,.041,.521,.017,x+s*.211,.994,1.207,.008,-.12);
+    part('Buckle',rubber,.06,.066,.061,s*.30,.746,1.167);
+    part('Release',release,.041,.011,.033,s*.30,.78,1.167);
+   }
+  }
  }
- cabinBox(1.52,.09,.15,0,1.73,-.68,soft);cabinBox(1.80,.25,.13,0,.96,1.45,upholstery);
- cabinBox(1.52,.08,.13,0,1.73,1.02,soft);cabinBox(.25,.1,.06,0,1.65,-.70,darkCabin);
- // Open windshield and side/rear windows keep the view unobstructed.
  function nearestRideCar(){let closest=null,dist=7.6;for(const c of cars){const d=Math.hypot(c.g.position.x-pos.x,c.g.position.z-pos.z);if(d<dist){closest=c;dist=d;}}return closest;}
  function pickRideExit(c){
   const {x,z}=c.g.position,opts=[];
