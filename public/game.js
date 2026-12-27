@@ -1,3 +1,4 @@
+import {createKings} from './king.js';
 import * as T from './vendor/three.module.js';
 import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
 import {xrEnvironment,probeVR,requestVR,vrMessage,vrError,createXRContext,prepareXRGraphics} from './vr-session.js';
@@ -1082,6 +1083,8 @@ function createHoverboardRiders(photoViews){
 let photoRiderViews=null;
 try{photoRiderViews=await loadPhotoRiderViews(T);}catch(e){console.warn('Photo riders unavailable; retaining original 3D rider fallback',e);}
 const updateHoverboards=createHoverboardRiders(photoRiderViews);
+let updateKings;
+createKings(T,scene,batches.get(sidewalk)).then(update=>{updateKings=update;}).catch(error=>console.warn('King pedestrians unavailable',error));
 
 const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
@@ -1100,6 +1103,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.rotation.y=yaw;}
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
  updateHoverboards(dt);
+ updateKings?.(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateStreetLife(dt);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
