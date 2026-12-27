@@ -8,14 +8,19 @@ export const WAYMO_WAYPOINTS=Object.freeze([
  [1,5],[3,5],[3,6],[1,6],[1,3],[5,3],[5,4],[1,4],
  [1,1],[4,1],[4,2],[1,2],[1,1],[3,1],[3,9],[1,9]
 ].map(p=>Object.freeze(p)));
+// Task 20: light-blue Waymos only; start and end at Stockton & Broadway.
+export const BLUE_WAYMO_WAYPOINTS=Object.freeze([
+ [2,9],[2,4],[1,4],[1,1],[3,1],[3,9],
+ [2,9],[2,4],[1,4],[1,1],[4,1],[4,9]
+].map(p=>Object.freeze(p)));
+export const BLUE_WAYMO_COLOR='#a7cde2';
 export const METRES_PER_MILE=1609.344;
 const LANE=2,RADIUS=4,SPEED=8;
 // Alternate white with turquoise and blue, repeating the requested 20/10/10 mix.
 const paint=['#f4f4f1','#a7e4cf','#f4f4f1','#a7cde2'];
 const vectors={north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]};
 
-export function waymoRoute(){
- const nodes=WAYMO_WAYPOINTS;
+export function waymoRoute(nodes=WAYMO_WAYPOINTS){
  const legs=nodes.map(([c,r],i)=>{
   const [nc,nr]=nodes[(i+1)%nodes.length];
   if((c===nc)===(r===nr))throw Error('Disconnected Waymo route');
@@ -42,11 +47,13 @@ export function waymoRoute(){
 }
 
 export function fleetPlan(){
- const route=waymoRoute();
- // Forty cars on the unchanged loop: approximately one tenth of a mile per gap.
- const count=40,spacing=route.length/count;
- // Same speed and independent distance offsets preserve every gap across all laps.
- return Array.from({length:count},(_,n)=>({name:'Waymo '+(n+1),color:paint[n%paint.length],route,region:0,distance:n*spacing,speed:SPEED}));
+ const route=waymoRoute(),blueRoute=waymoRoute(BLUE_WAYMO_WAYPOINTS);
+ // Keep all 40 existing cars and the white/turquoise route and offsets unchanged.
+ const count=40,spacing=route.length/count,blueCount=10,blueSpacing=blueRoute.length/blueCount;
+ return Array.from({length:count},(_,n)=>{
+  const color=paint[n%paint.length],blue=color===BLUE_WAYMO_COLOR;
+  return {name:'Waymo '+(n+1),color,route:blue?blueRoute:route,region:0,distance:blue?Math.floor(n/4)*blueSpacing:n*spacing,speed:SPEED};
+ });
 }
 export function trafficPose(route,distance){
  const s=((distance%route.length)+route.length)%route.length;
