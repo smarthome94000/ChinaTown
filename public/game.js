@@ -24,9 +24,48 @@ const clerks=[];
 const batches=new Map(), rects=[], signBatches=new Map(), rand=(()=>{let s=280;return ()=>((s=Math.imul(s,1664525)+1013904223|0)>>>0)/4294967296})();
 const palette=['#b99d85','#b77c65','#c6b9a2','#d2c4a3','#927c6e','#d0ae91','#aab4a2','#c2a584','#b5b4a4'];
 const materials=new Map(), material=c=>{if(!materials.has(c))materials.set(c,new T.MeshStandardMaterial({color:c,roughness:.84}));return materials.get(c)};
+// Task 14: building glass only. Keep the city's seeded layout RNG independent.
+const windowGlass=new Set(['#4a6268','#46585b','#526b80','#25383e','#263f43','#47575a','#47605d','#638b8e']);
+const windowGroups=[];
+const nightGlass=['#101c29','#ffc37c','#ffe1ab','#fff0d1','#f6b272'].map(color=>
+ new T.MeshBasicMaterial({color,toneMapped:false}));
+const nightBatch=new T.MeshBasicMaterial({toneMapped:false});
+function registerWindows(m,color){
+ if(!windowGlass.has(color))return;
+ windowGroups.push({m,day:m.material,count:m.isInstancedMesh?m.count:1,colors:null});
+}
+function setWindowLights(on){
+ // Sample without replacement for 75% coverage across the whole city.
+ let remaining=windowGroups.reduce((sum,g)=>sum+g.count,0);
+ let lit=Math.round(remaining*.75);
+ for(const group of windowGroups){
+  const {m,day,count}=group;
+  if(!on){
+   m.material=day;
+   if(m.isInstancedMesh)m.instanceColor=null;
+   continue;
+  }
+  if(m.isInstancedMesh){
+   m.material=nightBatch;
+   m.instanceColor=group.colors;
+  }
+  for(let i=0;i<count;i++){
+   const active=Math.random()*remaining<lit;
+   remaining--;
+   if(active)lit--;
+   const shade=nightGlass[active?1+Math.floor(Math.random()*4):0];
+   if(m.isInstancedMesh)m.setColorAt(i,shade.color);
+   else m.material=shade;
+  }
+  if(m.isInstancedMesh){
+   group.colors=m.instanceColor;
+   group.colors.needsUpdate=true;
+  }
+ }
+}
 function box(x,y,z,w,h,d,c,ry=0){if(!batches.has(c))batches.set(c,[]);batches.get(c).push([x,y,z,w,h,d,ry]);}
 const rect=(x,z,w,d)=>rects.push({x,z,w,d});
-function mesh(g,c,x,y,z,parent=scene){const m=new T.Mesh(g,material(c));m.position.set(x,y,z);parent.add(m);return m}
+function mesh(g,c,x,y,z,parent=scene){const m=new T.Mesh(g,material(c));m.position.set(x,y,z);if(g.isShapeGeometry||g.type==='ShapeGeometry')registerWindows(m,c);parent.add(m);return m}
 function label(text,sub,x,y,z,w,h,rotation=0,bg='#253f37'){const key=JSON.stringify([text,sub,bg]);let b=signBatches.get(key);if(!b){const cv=document.createElement('canvas');cv.width=512;cv.height=128;const c=cv.getContext('2d');c.fillStyle=bg;c.fillRect(0,0,512,128);c.strokeStyle='#d0b36d';c.lineWidth=5;c.strokeRect(6,6,500,116);c.fillStyle='#fff2ce';c.textAlign='center';c.font='bold 39px ChinatownSigns, Georgia, sans-serif';c.fillText(text,256,53,484);c.font='27px ChinatownSigns, sans-serif';c.fillText(sub,256,99,484);const t=new T.CanvasTexture(cv);t.colorSpace=T.SRGBColorSpace;b={material:new T.MeshBasicMaterial({map:t,side:T.DoubleSide}),placements:[]};signBatches.set(key,b);}b.placements.push([x,y,z,w,h,rotation]);}
 box(CITY_WIDTH/2,-.35,-CITY_DEPTH/2,CITY_WIDTH+50,.6,CITY_DEPTH+60,'#53595a');
 const sidewalk='#a7a39b',white='#f5f2e5',yellow='#d8ba56';
@@ -452,7 +491,7 @@ for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-ewRules[r].half-.2;if(placeAsset(imp
 // Batch identical shop sign textures/meshes for VR-friendly rendering.
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
-const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
+const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);registerWindows(m,color);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 const pedestrians=[];for(let i=0;i<Math.round(COLS*ROWS*1.5);i++){const p={role:'pedestrian',styleIndex:i,x:(i%(COLS+1))*STEP_X+(i%2?1:-1)*(i%(COLS+1)===GATE_COL?5.6:11.5),z:-rand()*(CITY_DEPTH-10),d:i%2?1:-1,s:.65+rand()*.7,phase:i*2.399};advanceNpc(p,0,CITY_DEPTH,STEP_Z);pedestrians.push(p);}
 const npcCrowd=createNpcCrowd(T,scene,[...pedestrians,...clerks]);
 // Keep the original 90 pedestrians and eight clerks; add 37 independent block-style walkers.
@@ -662,7 +701,7 @@ function setView(){$('view').textContent=(mode==='third'?'Third person':'First p
 function toggleView(){if(riding)return;if(mode==='orbit'){start('first');return;}mode=mode==='first'?'third':'first';setView();}
 function orbit(){if(riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
-$('light').onclick=()=>{night=!night;scene.background.set(night?'#17283c':'#a7c7db');scene.fog.color.copy(scene.background);hemi.intensity=night?.65:2.2;sun.intensity=night?.22:2.8;renderer.toneMappingExposure=night?1.0:1.25;$('light').textContent=night?'☾ Night':'☀ Day';};
+$('light').onclick=()=>{night=!night;setWindowLights(night);scene.background.set(night?'#17283c':'#a7c7db');scene.fog.color.copy(scene.background);hemi.intensity=night?.65:2.2;sun.intensity=night?.22:2.8;renderer.toneMappingExposure=night?1.0:1.25;$('light').textContent=night?'☾ Night':'☀ Day';};
 function showPanel(content){document.exitPointerLock?.();pressed.clear();$('panelContent').replaceChildren(content);$('panel').hidden=false;}
 function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;
