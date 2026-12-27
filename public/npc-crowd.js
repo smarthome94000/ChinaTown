@@ -86,11 +86,11 @@ export function npcParts(s){
  for(const side of [-1,1]){
   const a=side<0?'armL':'armR', l=side<0?'legL':'legR',x=side*.135;
   add(side*.267,1.277,0,.177,.27,.185,top,a);
-  add(side*.286,1.059,0,.153,.222,.158,top,a);
-  add(side*.29,.965,0,.157,.045,.158,shade(top,.77),a);
+  add(side*.286,1.059,0,.153,.222,.158,s.shortSleeves?skin:top,a);
+  if(!s.shortSleeves)add(side*.29,.965,0,.157,.045,.158,shade(top,.77),a);
   add(side*.29,.90,0,.112,.12,.12,skin,a,'bevel');
   add(x,.66,0,.177,.47,.205,kind==='skirt'?'#31343b':bottom,l);
-  add(x,.29,0,.160,.40,.184,kind==='skirt'?'#31343b':bottom,l);
+  add(x,.29,0,.160,.40,.184,kind==='shorts'?skin:kind==='skirt'?'#31343b':bottom,l);
   add(x,.075,-.048,.17,.15,.265,kind==='casual'||kind==='hoodie'?'#c7c7bf':'#32363a',l,'bevel');
  }
  return p;
@@ -114,9 +114,9 @@ export function createNpcCrowd(T,scene,agents){
  for(let i=0;i<agents.length;i++){
   const agent=agents[i],style={...npcStyle(agent.styleIndex??i,agent.role),...agent.look};
   const parts=npcParts(style);
-  if(agent.design==='cat-outfit')for(const x of [-.115,.115])
+  if(agent.design==='Girl 4')for(const x of [-.115,.115])
    parts.push({x,y:1.84,z:0,w:.11,h:.12,d:.07,rz:Math.PI/4,color:style.top,joint:'',shape:'box'});
-  if(agent.design?.endsWith('-floral'))for(const x of [-.115,.08])for(const y of [1.12,1.31])
+  if(agent.design==='Girl 1'||agent.design==='Girl 2')for(const x of [-.115,.08])for(const y of [1.12,1.31])
    for(const [dx,dy] of [[0,.025],[0,-.025],[.025,0],[-.025,0],[0,0]])
     parts.push({x:x+dx,y:y+dy,z:-.14,w:.025,h:.025,d:.016,color:dx||dy?'#fff6ee':'#ffbe28',joint:'',shape:'box'});
   descriptors.push({agent,style,parts});

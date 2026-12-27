@@ -24,3 +24,14 @@ test('one per street, six looks, opposite King, two round trips',()=>{
   assert.equal(turns,4);
  }
 });
+test('six named preview slots and requested clothing',()=>{
+ const looks=Object.fromEntries(task21Roster().map(a=>[a.name,a.look]));
+ assert.deepEqual(Object.keys(looks).sort(),['Boy 1','Boy 2','Girl 1','Girl 2','Girl 3','Girl 4']);
+ assert.equal(looks['Boy 1'].top,'#2786ed');
+ assert.equal(looks['Boy 2'].top,'#e32028');
+ assert.equal(looks['Boy 2'].kind,'casual');
+ assert.equal(looks['Girl 1'].top,'#ff84bd');
+ assert.equal(looks['Girl 2'].top,'#2466b7');
+ assert.equal(looks['Girl 3'].kind,'shorts');
+ assert.equal(looks['Girl 3'].bottom,'#14141b');
+});
