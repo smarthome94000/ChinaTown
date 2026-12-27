@@ -830,13 +830,17 @@ function makeRiderRoutes(){
  const streets=eastWest.map((name,row)=>({name,row,half:ewRules[row].half,lo:12,hi:CITY_WIDTH-12}));
  streets.push({...commercial,lo:commercial.westCol*STEP_X+10,hi:commercial.eastCol*STEP_X-14});
  return streets.map(({name,row,half,lo,hi},i)=>{
-  const z=-row*STEP_Z+half+2.25;
+  // Pick one sidewalk per rider; stay on that side for both directions.
+  const side=Math.random()<.5?-1:1;
+  const width=name===commercial.name?COMMERCIAL_SIDEWALK_WIDTH:half===4?4:EW_SIDEWALK_WIDTH;
+  const z=-row*STEP_Z+side*(half+width/2);
   const pavement=batches.get(sidewalk).filter(([x,y,cz,w,h,d])=>Math.abs(cz-z)<d/2&&Math.abs(y+h/2-.17)<.001)
     .map(([x,y,cz,w])=>[x-w/2,x+w/2]);
-  const speed=1.38+((i*7)%12)*.091;
+  // Original pedestrians use p.s in metres per second. Cruise 10% faster than their mean.
+  const speed=1.1*pedestrians.reduce((sum,p)=>sum+p.s,0)/pedestrians.length;
   const x=i===1?GATE_X-7:lo+(hi-lo)*(.045+.91*((.61803399*i+.31)%1));
   const dir=i%3===0?-1:1;
-  return {name,x,z,lo,hi,pavement,speed,dir,yaw:dir*Math.PI/2,turn:0,v:speed,spin:[0,0]};
+  return {name,x,z,lo,hi,pavement,speed,side,dir,yaw:dir*Math.PI/2,turn:0,v:speed,spin:[0,0]};
  });
 }
 function advanceRider(p,dt){
