@@ -112,8 +112,14 @@ export function createNpcCrowd(T,scene,agents){
  const material=new T.MeshStandardMaterial({color:0xffffff,roughness:.88,flatShading:true});
  const descriptors=[];
  for(let i=0;i<agents.length;i++){
-  const agent=agents[i],style=npcStyle(agent.styleIndex??i,agent.role);
-  descriptors.push({agent,style,parts:npcParts(style)});
+  const agent=agents[i],style={...npcStyle(agent.styleIndex??i,agent.role),...agent.look};
+  const parts=npcParts(style);
+  if(agent.design==='cat-outfit')for(const x of [-.115,.115])
+   parts.push({x,y:1.84,z:0,w:.11,h:.12,d:.07,rz:Math.PI/4,color:style.top,joint:'',shape:'box'});
+  if(agent.design?.endsWith('-floral'))for(const x of [-.115,.08])for(const y of [1.12,1.31])
+   for(const [dx,dy] of [[0,.025],[0,-.025],[.025,0],[-.025,0],[0,0]])
+    parts.push({x:x+dx,y:y+dy,z:-.14,w:.025,h:.025,d:.016,color:dx||dy?'#fff6ee':'#ffbe28',joint:'',shape:'box'});
+  descriptors.push({agent,style,parts});
  }
  const batches={};
  for(const shape of Object.keys(geometries)){
@@ -127,7 +133,7 @@ export function createNpcCrowd(T,scene,agents){
  function update(){
   for(const {agent:a,style:s,parts} of descriptors){
    const walk=a.role!=='clerk',wave=walk?Math.sin(a.phase||0):0;
-   root.position.set(a.x,a.y??0,a.z);root.rotation.set(0,walk?(a.d===1?Math.PI:0):(a.yaw??Math.PI),0);
+   root.position.set(a.x,a.y??0,a.z);root.rotation.set(0,a.yaw??(walk&&a.d!==1?0:Math.PI),0);
    root.scale.setScalar(s.scale);root.updateMatrix();
    for(const p of parts){
     const angle=p.joint==='legL'?wave*.38:p.joint==='legR'?-wave*.38:p.joint==='armL'?-wave*.32:p.joint==='armR'?wave*.32:0;

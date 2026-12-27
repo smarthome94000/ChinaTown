@@ -6,12 +6,24 @@ const streets=['Grant Ave','Washington St','Clay St','Jackson St','Stockton St',
  'California St',commercial.name,'Kearny St','Pacific Ave','Broadway'];
 
 export function kingRoutes(sidewalks=[]){
- return streets.map((name,i)=>{
+ return sidewalkRoutes(streets,sidewalks);
+}
+
+export function sidewalkRoutes(names,sidewalks=[],preview=false){
+ return names.map((name,i)=>{
   const col=northSouth.indexOf(name),ns=col>=0,short=name===commercial.name;
   const row=short?commercial.row:eastWest.indexOf(name);
   const road=ns?nsRules[col]:short?commercial:ewRules[row];
   const offset=road.half+(road.half===4?2:3.5);
-  const fixed=(ns?col*STEP_X:-row*STEP_Z)+(i%2?-offset:offset);
+  let side=i%2?-1:1;
+  if(preview){
+   // Face inward at the map boundary. Else prefer the sidewalk opposite King.
+   const k=streets.indexOf(name);
+   if(k>=0)side=k%2?1:-1;
+   if(ns&&col===0||!ns&&row===eastWest.length-1)side=1;
+   if(ns&&col===northSouth.length-1||!ns&&row===0)side=-1;
+  }
+  const fixed=(ns?col*STEP_X:-row*STEP_Z)+side*offset;
   const lo=ns?12:short?commercial.westCol*STEP_X+10:12;
   const hi=ns?CITY_DEPTH-12:short?commercial.eastCol*STEP_X-14:CITY_WIDTH-12;
   // Distance increases north or east. Cache raised pavement, including alley breaks.
@@ -21,7 +33,7 @@ export function kingRoutes(sidewalks=[]){
    const center=ns?-z:x,radius=(ns?d:w)/2;
    slabs.push([center-radius,center+radius]);
   }
-  const start=i===0?90:lo+(hi-lo)*(.08+.84*((.62*i+.32)%1));
+  const start=name==="Grant Ave"?90:lo+(hi-lo)*(.08+.84*((.62*i+.32)%1));
   return {name,ns,fixed,lo,hi,slabs,start,speed:1.18+.04*(i%5),reverse:i%2===1};
  });
 }

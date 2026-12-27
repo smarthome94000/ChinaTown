@@ -1,3 +1,4 @@
+import {task21Roster,advanceStreetWalkers} from './task21-pedestrian-roster.js';
 import {createKings} from './king.js';
 import * as T from './vendor/three.module.js';
 import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
@@ -503,7 +504,10 @@ const retiredPedestrianCount=Math.round(COLS*ROWS*1.5);
 let retiredPedestrianSpeedTotal=0;
 for(let i=0;i<retiredPedestrianCount;i++){rand();retiredPedestrianSpeedTotal+=.65+rand()*.7;}
 const legacyMeanWalkerSpeed=retiredPedestrianSpeedTotal/retiredPedestrianCount;
-const npcCrowd=createNpcCrowd(T,scene,clerks);
+const streetWalkers=task21Roster(batches.get(sidewalk));
+let streetTime=0;
+advanceStreetWalkers(streetWalkers,streetTime);
+const npcCrowd=createNpcCrowd(T,scene,[...clerks,...streetWalkers]);
 // Keep the eight clerks and 37 independent block-style walkers.
 let blockWalkers=null;
 try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Additional block walkers could not load; original city retained',e);}
@@ -1092,6 +1096,7 @@ createKings(T,scene,batches.get(sidewalk)).then(update=>{updateKings=update;}).c
 
 const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
+ advanceStreetWalkers(streetWalkers,streetTime+=dt);
  npcCrowd.update();blockWalkers?.update(dt);
  for(const c of cars){const p=advanceTraffic(c,dt);c.g.userData.roll(p.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
