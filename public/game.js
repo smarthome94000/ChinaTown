@@ -1,3 +1,4 @@
+import {createCornerCleaners,sutterCornerCap} from './grant-cleaners.js';
 import {createLongWalkerAnimation} from './long-walker.js';
 import {createStreetAnimation} from './street-animation.js';
 import {task21Roster,advanceStreetWalkers} from './task21-pedestrian-roster.js';
@@ -415,6 +416,7 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
 for(let row=0;row<ROWS;row++){const z=-row*80-40;for(const x of [-11.5,COLS*STEP_X+11.5])box(x,.07,z,7,.20,64,sidewalk);}
 // Match east–west perimeter sidewalks to the seven-unit interior width.
 for(let col=0;col<COLS;col++){const x=col*STEP_X+STEP_X/2;for(const z of [11.5,-CITY_DEPTH-11.5])box(x,.07,z,74,.20,7,sidewalk);}
+const cleanerCap=sutterCornerCap();box(cleanerCap.x,.07,cleanerCap.z,cleanerCap.w,.20,cleanerCap.d,sidewalk);
 function person(c){const g=new T.Group();mesh(new T.CapsuleGeometry(.24,.52,3,6),c,0,1.10,0,g);mesh(new T.SphereGeometry(.20,8,6),'#b88f71',0,1.75,0,g);mesh(new T.BoxGeometry(.18,.65,.20),'#37434a',-.14,.36,0,g);mesh(new T.BoxGeometry(.18,.65,.20),'#37434a',.14,.36,0,g);return g;}
 function roof(cx,y,cz,w,d,rise=1.65,edgeCurl=.5){const v=[], idx=[];const n=12;for(let i=0;i<=n;i++){const x=-w/2+i*w/n;const curl=edgeCurl*Math.pow(Math.abs(x)/(w/2),5);for(let j=0;j<5;j++){const t=j/4;v.push(x,y+rise*(1-Math.abs(t*2-1))+.22*Math.cos(t*Math.PI*2)+curl,cz+d*(t-.5));}}for(let i=0;i<n;i++)for(let j=0;j<4;j++){let a=i*5+j;idx.push(a,a+1,a+6,a,a+6,a+5);}const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setIndex(idx);g.computeVertexNormals();const m=new T.Mesh(g,new T.MeshStandardMaterial({color:'#26705a',side:T.DoubleSide,roughness:.52}));m.position.x=cx;scene.add(m);
  for(let i=0;i<=n;i++){let x=cx-w/2+i*w/n,c=edgeCurl*Math.pow(Math.abs(x-cx)/(w/2),5);box(x,y+.22+c,cz+d/2,.10,.15,.20,'#e1b46c');box(x,y+.22+c,cz-d/2,.10,.15,.20,'#e1b46c');}
@@ -513,6 +515,8 @@ let animateStreet;
 try{animateStreet=await createStreetAnimation(T,scene,streetWalkers);}catch(e){console.warn("Using fallback walkers",e);}
 let cobaltWalker;
 try{cobaltWalker=await createLongWalkerAnimation(T,scene);}catch(e){console.warn('Blue Boy One asset unavailable; rest of city preserved',e);}
+let cornerCleaners;
+try{cornerCleaners=await createCornerCleaners(T,scene);}catch(e){console.warn('Grant cleaner artwork unavailable; rest of city preserved',e);}
 const npcCrowd=createNpcCrowd(T,scene,animateStreet?clerks:[...clerks,...streetWalkers]);
 // Keep the eight clerks and 37 independent block-style walkers.
 let blockWalkers=null;
@@ -1120,6 +1124,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  updateHoverboards(dt);
  animateStreet?.(streetTime,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  cobaltWalker?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
+ cornerCleaners?.update(streetTime,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateKings?.(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateStreetLife(dt);
  renderer.render(scene,camera);
