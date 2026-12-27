@@ -4,17 +4,19 @@ import {fleetPlan,trafficPose,advanceTraffic,WAYMO_WAYPOINTS,METRES_PER_MILE} fr
 import {nsRules,roadAtRow,allows} from '../public/road-rules.js';
 import {STEP_X,STEP_Z,CITY_WIDTH,CITY_DEPTH,gateColliders,northSouth,eastWest} from '../public/layout.js';
 
-test('four autonomous cars, two paint colors, one shared route with legal route-distance gaps',()=>{
+test('forty autonomous cars, requested color mix, one shared route with approximately tenth-mile gaps',()=>{
  const cars=fleetPlan(),r=cars[0].route;
- assert.equal(cars.length,4);
- assert.equal(new Set(cars.map(c=>c.name)).size,4);
+ assert.equal(cars.length,40);
+ assert.equal(new Set(cars.map(c=>c.name)).size,40);
  assert.equal(cars[0].name,'Waymo 1');assert.equal(cars[1].name,'Waymo 2');
- assert.equal(cars.filter(c=>c.color==='#f4f4f1').length,2);
- assert.equal(cars.filter(c=>c.color==='#a7cde2').length,2);
+ assert.equal(cars.filter(c=>c.color==='#f4f4f1').length,20);
+ assert.equal(cars.filter(c=>c.color==='#a7cde2').length,10);
+ assert.equal(cars.filter(c=>c.color==='#a7e4cf').length,10);
  assert.ok(cars.every(c=>c.route===r&&c.speed===cars[0].speed&&c.speed>0));
  for(let i=0;i<cars.length;i++){
   const d=(cars[(i+1)%cars.length].distance-cars[i].distance+r.length)%r.length;
-  assert.ok(d>=.75*METRES_PER_MILE&&d<=METRES_PER_MILE);
+  assert.ok(Math.abs(d-r.length/40)<1e-8);
+  assert.ok(Math.abs(d/METRES_PER_MILE-.1)<.002);
  }
 });
 test('ordered Powell/Bush circuit includes Stockton connector, every turn is left, and all directions are legal',()=>{

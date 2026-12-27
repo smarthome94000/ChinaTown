@@ -10,7 +10,8 @@ export const WAYMO_WAYPOINTS=Object.freeze([
 ].map(p=>Object.freeze(p)));
 export const METRES_PER_MILE=1609.344;
 const LANE=2,RADIUS=4,SPEED=8;
-const paint=['#f4f4f1','#a7cde2'];
+// Alternate white with turquoise and blue, repeating the requested 20/10/10 mix.
+const paint=['#f4f4f1','#a7e4cf','#f4f4f1','#a7cde2'];
 const vectors={north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]};
 
 export function waymoRoute(){
@@ -42,11 +43,10 @@ export function waymoRoute(){
 
 export function fleetPlan(){
  const route=waymoRoute();
- // Choose the smallest number of cars whose equal cyclic spacing is within 0.75–1 mile.
- const count=Math.ceil(route.length/METRES_PER_MILE),spacing=route.length/count;
- if(count<2||spacing<.75*METRES_PER_MILE)throw Error('Route cannot accommodate the requested vehicle spacing');
+ // Forty cars on the unchanged loop: approximately one tenth of a mile per gap.
+ const count=40,spacing=route.length/count;
  // Same speed and independent distance offsets preserve every gap across all laps.
- return Array.from({length:count},(_,n)=>({name:'Waymo '+(n+1),color:paint[n%2],route,region:0,distance:n*spacing,speed:SPEED}));
+ return Array.from({length:count},(_,n)=>({name:'Waymo '+(n+1),color:paint[n%paint.length],route,region:0,distance:n*spacing,speed:SPEED}));
 }
 export function trafficPose(route,distance){
  const s=((distance%route.length)+route.length)%route.length;
