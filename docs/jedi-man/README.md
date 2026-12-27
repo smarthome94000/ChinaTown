@@ -13,6 +13,8 @@
 7. Added one independent Grant Ave walker in public/street-animation.js starting 18 m north of Bush on the west sidewalk, heading south. Height 1.88 m, speed 1.2 m/s. No King route changes.
 8. Tested with the actual roster and route code and simulated rendering over 13,000 ticks. All 48 frame selections were reached and position stayed within bounds to floating point precision. Included Girl 3 hair correction for the requested combined release.
 
+9. Render reported production deployment dep-dcopet4s728c739stes0 live on chinatown-94108 for b026917100994e95496e535e1952aa6df2ca8ae0 with both character changes. Main matched the release branch at verification.
+
 ## Resume here
 
-Check production Render deployment for this commit. Verify appearance on Grant near Bush.
+Visual check in the live city near Grant and Bush remains outstanding. No further deployment needed for this note.
