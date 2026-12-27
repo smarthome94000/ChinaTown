@@ -3,9 +3,14 @@ import assert from 'node:assert/strict';
 import {task21Roster,advanceStreetWalkers} from '../public/task21-pedestrian-roster.js';
 import {kingRoutes} from '../public/king-routes.js';
 import {CITY_WIDTH,CITY_DEPTH} from '../public/layout.js';
-test('one per street, six looks, opposite King, two round trips',()=>{
+test('six distinct walkers per street, opposite King, two round trips',()=>{
  const agents=task21Roster();
- assert.equal(agents.length,19);
+ assert.equal(agents.length,114);
+ for(const name of new Set(agents.map(a=>a.route.name))){
+  const group=agents.filter(a=>a.route.name===name);
+  assert.equal(group.length,6);
+  assert.equal(new Set(group.map(a=>a.design)).size,6);
+ }
  assert.equal(new Set(agents.map(a=>a.route.name)).size,19);
  assert.equal(new Set(agents.map(a=>a.design)).size,6);
  for(const a of agents){
