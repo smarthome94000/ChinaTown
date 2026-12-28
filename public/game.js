@@ -160,7 +160,6 @@ function marketRug(x,z,w,d){
  const W=canvas.width=Math.round(w*scale),H=canvas.height=Math.round(d*scale);
  const ctx=canvas.getContext('2d'),cell=Math.round(((w+d)/2-2*3.048)*scale/16);
  ctx.fillStyle='#b5ddf5';ctx.fillRect(0,0,W,H);
- ctx.strokeStyle='#86b9d6';ctx.lineWidth=5;ctx.strokeRect(6,6,W-12,H-12);
  const left=Math.round(W/2)-8*cell,top=Math.round(H/2)-8*cell;
  for(let r=0;r<16;r++)for(let c=0;c<16;c++){
    if((c<4||c>=12)&&(r<4||r>=12))continue;
@@ -170,21 +169,13 @@ function marketRug(x,z,w,d){
  ctx.strokeStyle='#56595e';ctx.lineWidth=2;ctx.beginPath();
  for(const [u,v] of [[4,0],[12,0],[12,4],[16,4],[16,12],[12,12],[12,16],[4,16],[4,12],[0,12],[0,4],[4,4]])ctx.lineTo(left+u*cell,top+v*cell);
  ctx.closePath();ctx.stroke();
- // Fine woven grain independent of the city random sequence.
- const pixels=ctx.getImageData(0,0,W,H);
- let seed=42;
- for(let i=0;i<pixels.data.length;i+=4){
-   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
-   const grain=(seed>>>28)-8+((i&4)?2:-2);
-   for(let j=0;j<3;j++)pixels.data[i+j]+=grain;
- }
- ctx.putImageData(pixels,0,0);
+
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const rug=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map,roughness:1}));
  rug.name='Golden Harvest wall-to-wall chess carpet';
  // Close the edge where the slab ends and the lower shop floor continues.
- const baseY=.17,backY=marketFloorY-.002;
- const backing=new T.Mesh(new T.BoxGeometry(w,backY-baseY,d),new T.MeshStandardMaterial({color:'#86b9d6',roughness:1}));
+ const baseY=.17,backY=marketFloorY-.0005;
+ const backing=new T.Mesh(new T.BoxGeometry(w,backY-baseY,d),new T.MeshStandardMaterial({color:'#b5ddf5',roughness:1}));
  backing.position.set(x,(backY+baseY)/2,z);scene.add(backing);
  rug.material.polygonOffset=true; rug.material.polygonOffsetFactor=-1; rug.material.polygonOffsetUnits=-1;
  rug.rotation.x=-Math.PI/2;rug.position.set(x,marketFloorY,z);scene.add(rug);
