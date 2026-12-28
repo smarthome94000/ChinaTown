@@ -20,7 +20,7 @@ import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH} from './road-rules.js';
 import {fleetPlan,trafficPose,advanceTraffic} from './traffic.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
-import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
+import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LION_Z,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
 let renderer;
 try{const canvas=document.createElement('canvas');const context=createXRContext(canvas);if(!context)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context,antialias:true});}catch(e){$('status').textContent='WebGL unavailable — enable hardware acceleration in your browser.';throw e}
@@ -526,17 +526,15 @@ for(const side of [-1,1]){
  box(gx+side*6,3.45,gz,3.25,.55,1.35,'#87392a');
  roof(gx+side*6,3.85,gz,3.7,2.3,.8,.28);
 }
-for(const dx of GATE_LIONS){
- box(gx+dx,.28,gz+2,.65,.56,.65,'#77756e');
- mesh(new T.SphereGeometry(.28,10,8),'#77756e',gx+dx,.82,gz+2);
- mesh(new T.SphereGeometry(.23,10,8),'#77756e',gx+dx,1.12,gz+2.12);
- const lx=gx+dx;
- for(let i=0;i<9;i++){const a=i*Math.PI*2/9;mesh(new T.SphereGeometry(.086,7,5),'#555854',lx+.19*Math.cos(a),1.12+.19*Math.sin(a),gz+2.06)}
- for(const s of [-1,1]){mesh(new T.SphereGeometry(.075,8,6),'#77756e',lx+s*.13,1.30,gz+2.12);mesh(new T.SphereGeometry(.105,8,6),'#85827b',lx+s*.17,.64,gz+2.21)}
- mesh(new T.SphereGeometry(.11,8,6),'#88847c',lx,.98,gz+2.34);
- mesh(new T.SphereGeometry(.09,8,6),'#706c64',lx+(dx<0?.13:-.13),.68,gz+2.29);
- for(const side of [-1,1])mesh(new T.SphereGeometry(.035,8,6),'#63a69b',gx+dx+side*.09,1.15,gz+2.32);
-}
+// Two south-facing guardians. The GLB stores one shared mesh in West and East nodes.
+import('./vendor/loaders/GLTFLoader.js').then(async ({GLTFLoader})=>{
+ const {scene:pair}=await new GLTFLoader().loadAsync(new URL('./StoneGuardians.glb',import.meta.url).href);
+ for(const [i,name] of ['West','East'].entries()){
+  const statue=pair.getObjectByName(name);
+  statue.position.set(gx+GATE_LIONS[i],.17,GATE_LION_Z);
+ }
+ scene.add(pair);
+}).catch(error=>console.error('Gate guardians failed to load',error));
 // Warm architectural lighting: emissive fixtures and two shadow-free local uplights.
 const gateGlow=new T.MeshStandardMaterial({color:'#ffe1a0',emissive:'#ffbd59',emissiveIntensity:2.5,roughness:.55});
 const gateLampGeometry=new T.BoxGeometry(.55,.12,.25);
