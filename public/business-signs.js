@@ -24,5 +24,5 @@ export function bladePlacement(f){const along=f.center-f.span*.23,depth=1.62,y=6
  {body:[f.face+f.side*depth/2,y,along,depth,h,.16],planes:[{x:f.face+f.side*depth/2,y,z:along+.085,rotation:0},{x:f.face+f.side*depth/2,y,z:along-.085,rotation:Math.PI}],brackets:[4.55,7.95].map(v=>[f.face+f.side*depth/2,v,along,depth,.12,.12]),w:depth-.04,h:h-.06};
 }
 
-// Bush/Grant NE corner: remove only the lowest balcony covering the GENERAL SUPPLIES fascia.
-export function allowBusinessBalcony(x,z,floor){return !(x===288&&z===-107&&floor===0);}
+// Citywide: omit only the second-floor balcony (upper-floor index 0).
+export function allowBusinessBalcony(x,z,floor){return floor>0;}
