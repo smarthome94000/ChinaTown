@@ -1,4 +1,4 @@
-import {STEP_X,STEP_Z,northSouth,eastWest} from './layout.js';
+import {BUSH_Z,STEP_X,STEP_Z,northSouth,eastWest} from './layout.js';
 import {nsRules,roadAtRow,allows} from './road-rules.js';
 
 // Shared continuous Waymo route; world units are treated as metres for route spacing.
@@ -48,12 +48,32 @@ export function waymoRoute(nodes=WAYMO_WAYPOINTS){
 
 export function fleetPlan(){
  const route=waymoRoute(),blueRoute=waymoRoute(BLUE_WAYMO_WAYPOINTS);
- // Keep all 40 existing cars and the white/turquoise route and offsets unchanged.
- const count=40,spacing=route.length/count,blueCount=10,blueSpacing=blueRoute.length/blueCount;
- return Array.from({length:count},(_,n)=>{
-  const color=paint[n%paint.length],blue=color===BLUE_WAYMO_COLOR;
-  return {name:'Waymo '+(n+1),color,route:blue?blueRoute:route,region:0,distance:blue?Math.floor(n/4)*blueSpacing:n*spacing,speed:SPEED};
+ // Pick physically separated mid-block starts even where routes share lanes.
+ const placed=[],candidates=new Map();
+ for(const path of [route,blueRoute]){
+  const slots=[];
+  for(let distance=0;distance<path.length;distance+=4){
+   const p=trafficPose(path,distance);
+   if(clearStart(p))slots.push({...p,distance});
+  }
+  candidates.set(path,slots);
+ }
+ return Array.from({length:40},(_,n)=>{
+  const color=paint[n%paint.length],path=color===BLUE_WAYMO_COLOR?blueRoute:route;
+  let best=null,score=-1;
+  for(const p of candidates.get(path)){
+   let nearest=Infinity;
+   for(const q of placed)nearest=Math.min(nearest,(p.x-q.x)**2+(p.z-q.z)**2);
+   if(nearest>score){score=nearest;best=p;}
+  }
+  placed.push(best);
+  return {name:'Waymo '+(n+1),color,route:path,region:0,distance:best.distance,speed:SPEED};
  });
+}
+export function clearStart(p){
+ const x=Math.abs(p.x-Math.round(p.x/STEP_X)*STEP_X);
+ const z=Math.abs(p.z-Math.round(p.z/STEP_Z)*STEP_Z);
+ return Math.abs(p.z-BUSH_Z)>20&&Math.max(x,z)>28;
 }
 export function trafficPose(route,distance){
  const s=((distance%route.length)+route.length)%route.length;

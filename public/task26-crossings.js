@@ -1,4 +1,4 @@
-import {trafficPose} from './traffic.js';
+import {trafficPose,clearStart} from './traffic.js';
 import {STEP_X,STEP_Z,COLS,ROWS} from './layout.js';
 import {nsRules,ewRules,commercial,alleyAtPosition} from './road-rules.js';
 
@@ -180,7 +180,7 @@ export function createCrossingController(cars,random=Math.random){
    const placed=[];
    for(const c of cars){
     let count=0;
-    while(placed.some(q=>carsOverlap(c.pose,q.pose,.35)||(junction(c.pose)!==null&&junction(c.pose)===junction(q.pose)))||people.some(p=>carHitsPerson(c.pose,p,.2))){
+    while((c.name?.startsWith("Waymo ")&&!clearStart(c.pose))||placed.some(q=>carsOverlap(c.pose,q.pose,.35)||(junction(c.pose)!==null&&junction(c.pose)===junction(q.pose)))||people.some(p=>carHitsPerson(c.pose,p,.2))){
      if(++count>Math.ceil(c.route.length))throw Error('No clear Waymo spawn');
      c.distance=(c.distance+1)%c.route.length;c.pose=pose(c);
     }

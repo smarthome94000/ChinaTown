@@ -96,3 +96,16 @@ test('NPC queue uses eight stable randomized 2–3 ft spacing variants along the
  }
  assert.ok(peds.every(a=>a.crossingState==='waiting'));
 });
+
+
+test('40 distributed starts avoid Bush but retain Bush on both routes',()=>{
+ const cars=fleetPlan(),controller=createCrossingController(cars);
+ assert.equal(cars.length,40);
+ controller.begin();controller.advance(.05);
+ for(const c of cars){
+  assert.ok(Math.abs(c.pose.z+80)>20);
+  for(const q of cars)if(c!==q)assert.ok(Math.hypot(c.pose.x-q.pose.x,c.pose.z-q.pose.z)>20);
+ }
+ for(const route of new Set(cars.map(c=>c.route)))
+  assert.ok(route.segments.some(s=>Math.abs(s.a[1]+80)<8&&Math.abs(s.dx)>40));
+});
