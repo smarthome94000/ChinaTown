@@ -109,3 +109,20 @@ test('40 distributed starts avoid Bush but retain Bush on both routes',()=>{
  for(const route of new Set(cars.map(c=>c.route)))
   assert.ok(route.segments.some(s=>Math.abs(s.a[1]+80)<8&&Math.abs(s.dx)>40));
 });
+
+test('all four approaches brake, stop six feet before the paint and resume',()=>{
+ for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1]]){
+  const route={length:100,segments:[{a:[270-35*dx,-80-35*dz],dx:100*dx,dz:100*dz,start:0,l:100}]};
+  const car={route,distance:0,speed:8},controller=createCrossingController([car]);
+  let braking=false,held=0;
+  for(let i=0;i<250;i++){
+   controller.begin();controller.advance(.05);
+   const gap=35-car.distance-(dx?4:8)-3.2-2.32;
+   if(!held)assert.ok(gap>=6*.3048);
+   if(car.actualSpeed>0&&car.actualSpeed<7&&!held)braking=true;
+   if(!car.moved){assert.ok(braking);assert.ok(gap>=6*.3048&&gap<6*.3048+.03);held++;}
+   if(car.distance>35)break;
+  }
+  assert.ok(held>=10&&car.distance>35);
+ }
+});

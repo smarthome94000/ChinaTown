@@ -23,9 +23,23 @@ export function inRoad(p,pad=.55){
  return Math.abs(p.x-c*STEP_X)<=nsRules[c].half+pad||Math.abs(p.z+r*STEP_Z)<=ewRules[r].half+pad||
   (p.x>=commercial.westCol*STEP_X&&p.x<=commercial.eastCol*STEP_X&&Math.abs(p.z+commercial.row*STEP_Z)<=commercial.half+pad)||!!alleyAtPosition(p.x,p.z,pad);
 }
+// Painted stripes extend 3.2 m beyond the curb. Reserve the front half
+// of the vehicle and six feet before the first stripe on each approach.
+const STOP_OFFSET=3.2+L+6*.3048;
+function approachDistance(p){
+ const c=Math.round(p.x/STEP_X),r=Math.round(-p.z/STEP_Z);
+ if(c<0||c>COLS||r<0||r>ROWS)return Infinity;
+ const x=p.x-c*STEP_X,z=p.z+r*STEP_Z;
+ // Turns start inside the junction. Only brake on the inbound straight.
+ if(Math.abs(Math.sin(p.yaw))>.9&&Math.abs(z)<=ewRules[r].half&&x*Math.sin(p.yaw)>0)
+  return Math.abs(x)-nsRules[c].half-STOP_OFFSET;
+ if(Math.abs(Math.cos(p.yaw))>.9&&Math.abs(x)<=nsRules[c].half&&z*Math.cos(p.yaw)>0)
+  return Math.abs(z)-ewRules[r].half-STOP_OFFSET;
+ return Infinity;
+}
 function junction(p){
  const c=clamp(Math.round(p.x/STEP_X),0,COLS),r=clamp(Math.round(-p.z/STEP_Z),0,ROWS);
- return Math.abs(p.x-c*STEP_X)<nsRules[c].half+7&&Math.abs(p.z+r*STEP_Z)<ewRules[r].half+7?c+':'+r:null;
+ return Math.abs(p.x-c*STEP_X)<nsRules[c].half+STOP_OFFSET&&Math.abs(p.z+r*STEP_Z)<ewRules[r].half+STOP_OFFSET?c+':'+r:null;
 }
 function pose(c,d=0){return trafficPose(c.route,c.distance+d);}
 const close=(a,b,r)=>Math.abs(a.x-b.x)<r&&Math.abs(a.z-b.z)<r;
@@ -70,6 +84,7 @@ export function createCrossingController(cars,random=Math.random){
   for(const [other,p] of prior)if(!seen.has(other)&&blocks(other,p))return true;
   return false;
  }
+ const stopped=new WeakMap();
  const waiting=new WeakMap(),crossings=new Map(),active=new WeakMap();
  let frame=0;
  function gate(key){
@@ -192,7 +207,18 @@ export function createCrossingController(cars,random=Math.random){
   for(const c of cars){const j=junction(c.pose);if(j!==null)locks.set(j,c);}
   const ordered=[...cars].sort((a,b)=>Number(junction(b.pose)!==null)-Number(junction(a.pose)!==null));
   for(const c of ordered){
-   const speed=Math.min(c.speed,(c.actualSpeed??c.speed)+2.4*dt),step=speed*dt;
+   const remaining=approachDistance(c.pose);
+   let speed=Math.min(c.speed,(c.actualSpeed??c.speed)+2.4*dt);
+   if(remaining>16||remaining<0)stopped.delete(c);
+   else if((stopped.get(c)??0)<.5){
+    // Brake at about 3 m/s², then dwell just outside the intersection lock.
+    const room=Math.max(0,remaining-.02);
+    if(room<1e-6){
+     speed=0;
+     stopped.set(c,(stopped.get(c)??0)+dt);
+    }else if(dt>0)speed=Math.min(speed,Math.sqrt(6*room),room/dt);
+   }
+   const step=speed*dt;
    const old=c.pose;
    let moved=step;
    // Check both the next pose and short lead distance for following clearance.
