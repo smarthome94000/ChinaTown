@@ -133,15 +133,32 @@ function businessLabel(b,x,y,z,w,h,rotation,vertical=false){const style=SIGN_PAL
 function addBusinessSigns(b,x,z,w,d,front,side){for(const f of businessFaces(x,z,w,d,front,side)){const horizontal=fasciaPlacement(f);if(f.axis==='z'){horizontal[1]=4.25;horizontal[2]=f.face+f.side*.42;horizontal[4]=.72;}businessLabel(b,...horizontal);
  const p=bladePlacement(f);if(f.axis==='z'){const shift=f.side*1.35;p.body[2]+=shift;for(const plane of p.planes)plane.z+=shift;for(const bracket of p.brackets){bracket[2]+=shift/2;bracket[5]+=1.35;}}box(...p.body,'#252e33');for(const bracket of p.brackets)box(...bracket,'#43494a');for(const plane of p.planes)businessLabel(b,plane.x,plane.y,plane.z,p.w,p.h,plane.rotation,true);
 }}
+// Task 27: clear ground-floor glazing at Golden Harvest Market only.
+const marketGlassMaterial=new T.MeshBasicMaterial({color:'#d9f4ff',transparent:true,opacity:.10,depthWrite:false,side:T.DoubleSide});
+function marketGlass(x,y,z,w,h,d){
+ const acrossX=w>d,geometry=new T.PlaneGeometry(acrossX?w:d,h);
+ const pane=new T.Mesh(geometry,marketGlassMaterial);
+ pane.name='Golden Harvest clear street glass';
+ pane.position.set(x,y,z);if(!acrossX)pane.rotation.y=Math.PI/2;
+ scene.add(pane);
+}
 function building(x,z,w,d,h,color,shop,front=1,side=0){
   // Use consistent rectangular procedural buildings; imported curved shells are excluded.
   const face=z+d/2*front, back=z-d/2*front, upper=h-3.8;
+  const clearMarket=shop?.name==='Golden Harvest Market'&&shop.row===GATE_ROW&&front===1&&side===1;
   box(x,3.8+upper/2,z,w,upper,d,color);box(x,h+.22,z,w+.6,.44,d+.6,'#5c5950');box(x,h+.65,z,w-.5,.45,d-.5,'#746d5e');box(x,3.85,face,w+.18,.30,.32,'#d5c4a1');
   if(shop){
-    box(x,1.9,back,w,3.8,.45,color);box(x-w/2,1.9,z,.45,3.8,d,color);box(x+w/2,1.9,z,.45,3.8,d,color);rect(x,back,w,.5);rect(x-w/2,z,.5,d);rect(x+w/2,z,.5,d);
+    box(x,1.9,back,w,3.8,.45,color);box(x-w/2,1.9,z,.45,3.8,d,color);if(clearMarket)marketGlass(x+w/2,1.9,z,.45,3.8,d);else box(x+w/2,1.9,z,.45,3.8,d,color);rect(x,back,w,.5);rect(x-w/2,z,.5,d);rect(x+w/2,z,.5,d);
     box(x,.095,z,w-.5,.15,d-.5,'#bb9c6e');box(x,1.2,face,w-5,2.4,.25,'#49645d'); // split front into open doorway
     // door is at center; replace solid visual with separate display sections
-    const arr=batches.get('#49645d');arr.pop();box(x-(w+3)/4,1.45,face,(w-3)/2,2.9,.20,'#638b8e');box(x+(w+3)/4,1.45,face,(w-3)/2,2.9,.20,'#638b8e');
+    const arr=batches.get('#49645d');arr.pop();
+    for(const px of [x-(w+3)/4,x+(w+3)/4]){
+      if(clearMarket){
+        // Reserve the original photo assignments without rendering the opaque pictures.
+        storefrontPhotos.capture(px,1.45,face,(w-3)/2,2.9,.20,'#638b8e');
+        marketGlass(px,1.9,face,(w-3)/2,3.8,.20);
+      }else box(px,1.45,face,(w-3)/2,2.9,.20,'#638b8e');
+    }
     rect(x-(w+3)/4,face,(w-3)/2,.3);rect(x+(w+3)/4,face,(w-3)/2,.3);
     box(x,0.55,z-4,5,1.1,1.2,'#81583c');box(x,1.13,z-4,5.2,.15,1.35,'#d3ac76');rect(x,z-4,5.2,1.35);
     for(let k=0;k<4;k++){box(x-7,1.35+k*.65,z-4,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(x-7,1.55+k*.65,z-5.6+q*.7,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
@@ -153,7 +170,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
   }
   rand(); // preserve the seeded neighborhood layout
   for(const p of canopyParts(x,z,w,d,'z',front))box(...p);
-  if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts)box(...p);}
+  if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts){if(clearMarket&&p[1]+p[4]/2<3){storefrontPhotos.capture(...p);continue;}box(...p);}}
   addBusinessSigns(businessFor(x,z,shop),x,z,w,d,front,side);
   for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
     if(rand()>.55&&allowBusinessBalcony(x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
