@@ -153,12 +153,22 @@ function marketGlass(x,y,z,w,h,d){
   bar(u,0,rail,h-2*rail);
  }
 }
-const marketSlabTop=.19+.08/2;
-const marketFloorY=marketSlabTop+.0254; // one inch above the highest slab
+const marketFloorY=.176; // thin carpet over the .17 entrance
 function marketRug(x,z,w,d){
+ // Keep the raised lot outside the market carpet only.
+ const key='#a49887';
+ batches.set(key,(batches.get(key)||[]).flatMap(item=>{
+  const [cx,y,cz,width,h,depth,ry]=item;
+  const a=cx-width/2,b=cx+width/2,c=cz-depth/2,e=cz+depth/2;
+  const l=Math.max(a,x-w/2),r=Math.min(b,x+w/2),n=Math.max(c,z-d/2),s=Math.min(e,z+d/2);
+  if(ry||l>=r||n>=s)return [item];
+  return [[a,l,c,e],[r,b,c,e],[l,r,c,n],[l,r,s,e]]
+   .filter(([i,j,k,m])=>j>i&&m>k)
+   .map(([i,j,k,m])=>[(i+j)/2,y,(k+m)/2,j-i,h,m-k,0]);
+ }));
  const canvas=document.createElement('canvas'),scale=1536/Math.max(w,d);
- const W=canvas.width=Math.round(w*scale),H=canvas.height=Math.round(d*scale);
- const ctx=canvas.getContext('2d'),cell=Math.round(((w+d)/2-2*3.048)*scale/16);
+ const W=canvas.width=2*Math.round(w*scale/2),H=canvas.height=2*Math.round(d*scale/2);
+ const ctx=canvas.getContext('2d'),cell=Math.round(((w+d)/2-2*3.048)*.90*scale/16);
  ctx.fillStyle='#b5ddf5';ctx.fillRect(0,0,W,H);
  const left=Math.round(W/2)-8*cell,top=Math.round(H/2)-8*cell;
  for(let r=0;r<16;r++)for(let c=0;c<16;c++){
@@ -206,7 +216,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
   box(x,3.8+upper/2,z,w,upper,d,color);box(x,h+.22,z,w+.6,.44,d+.6,'#5c5950');box(x,h+.65,z,w-.5,.45,d-.5,'#746d5e');box(x,3.85,face,w+.18,.30,.32,'#d5c4a1');
   if(shop){
     box(x,1.9,back,w,3.8,.45,color);box(x-w/2,1.9,z,.45,3.8,d,color);if(clearMarket)marketGlass(x+w/2,1.9,z,.45,3.8,d);else box(x+w/2,1.9,z,.45,3.8,d,color);rect(x,back,w,.5);rect(x-w/2,z,.5,d);rect(x+w/2,z,.5,d);
-    box(x,.095,z,w-.5,.15,d-.5,'#bb9c6e');box(x,1.2,face,w-5,2.4,.25,'#49645d'); // split front into open doorway
+    if(!clearMarket)box(x,.095,z,w-.5,.15,d-.5,'#bb9c6e');box(x,1.2,face,w-5,2.4,.25,'#49645d'); // split front into open doorway
     // door is at center; replace solid visual with separate display sections
     const arr=batches.get('#49645d');arr.pop();
     for(const px of [x-(w+3)/4,x+(w+3)/4]){
