@@ -211,8 +211,9 @@ export function createMarketChess(scene,x,z,floor=.17,rug=null){
    if(raised)m.position.y+=.014;
    if(rug){
     const copy=m.clone();
-    copy.position.set(p.x-7.5,raised ? .24 : .005,p.y-7.5);
-    copy.scale.set(.82/spacing,.82*Math.min(rug.stepX,.85)/spacing,.82/spacing);
+    const size=10*.0254/kingBaseTotal;
+    copy.position.set(p.x-7.5,.0127-.003+(raised ? .10 : 0),p.y-7.5);
+    copy.scale.set(size/rug.stepX,size,size/rug.stepZ);
     mirror.add(copy);
    }
   }
