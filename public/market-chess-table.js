@@ -223,6 +223,7 @@ export function createMarketChess(scene,x,z,floor=.17,rug=null){
   const bots=[0,1,2,3].filter(i=>modes.value==='bots'||(modes.value==='solo'&&i!==side)||(modes.value==='pair'&&i%2!==side%2));
   game.reset(bots.length===4?-1:side,opening,Number(direction.value),bots,bots.length===4?'running':null);
  }
- newGame.onclick=()=>{start();hide.onclick()};undo.onclick=()=>game.takeBack();
- start();return {name,x,z,panel,game,table,hit,mirror,rug};
+ let playing=false;
+ newGame.onclick=()=>{start();playing=true;hide.onclick()};undo.onclick=()=>game.takeBack();
+ start();return {name,x,z,panel,game,table,hit,mirror,rug,get playing(){return playing}};
 }
