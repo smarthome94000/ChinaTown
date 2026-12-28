@@ -23,10 +23,9 @@ export function makeAutonomousCar(T,color,name){
  const body=loft(profile.map(([z,w,h])=>{const d=Math.min(Math.abs(z+1.42),Math.abs(z-1.42));const arch=d<.47?.60*Math.sqrt(1-(d/.47)**2):0;const lower=.22+arch;return [[-w*.58,.24,z],[-w*.90,lower,z],[-w,Math.max(.68,lower+.03),z],[-w*.91,h-.11,z],[-w*.60,h-.025,z],[0,h,z],[w*.60,h-.025,z],[w*.91,h-.11,z],[w,Math.max(.68,lower+.03),z],[w*.90,lower,z],[w*.58,.24,z]]}),paint);body.name='Sculpted body and wheel arches';
  const cabinProfile=[[-1.03,.80,1.08],[-.86,.79,1.25],[-.55,.73,1.53],[-.30,.69,1.65],[.14,.68,1.68],[.72,.68,1.65],[1.08,.72,1.54],[1.48,.80,1.10]];
  const cabin=loft(cabinProfile.map(([z,w,h])=>[[-w,1.03,z],[-w*.97,1.07,z],[-w*.79,Math.max(1.08,h-.07),z],[-w*.45,h,z],[w*.45,h,z],[w*.79,Math.max(1.08,h-.07),z],[w*.97,1.07,z],[w,1.03,z]]),glass);cabin.name='Panoramic glazing';
- // Contrasting roof shell, pillars, sill panels and subtle door handles.
+ // Contrasting roof shell, sill panels and subtle door handles.
  loft([[-.51,.57,1.58],[-.29,.66,1.69],[.12,.66,1.72],[.68,.65,1.69],[1.01,.57,1.58]].map(([z,w,h])=>[[-w,h-.045,z],[-w*.9,h,z],[w*.9,h,z],[w,h-.045,z]]),paint);
  for(const side of [-1,1]){
-  for(const [y,z,rot] of [[1.29,-.68,-.63],[1.37,.22,0],[1.27,1.17,.57]]){const p=box(.06,.57,.075,paint,side*.71,y,z);p.rotation.x=rot}
   box(.05,.10,1.70,trim,side*.965,.37,0);for(const z of [-.34,.57])box(.028,.038,.18,alloy,side*.954,.91,z);
   oval(side*1.04,1.12,-.78,.16,.07,.16,paint);oval(side*1.035,1.06,-1.43,.135,.115,.24,trim);oval(side*1.035,1.07,-1.61,.11,.095,.08,glass);
   oval(side*.74,.68,-2.085,.22,.068,.14,lamp);oval(side*.73,.77,2.105,.23,.065,.10,red);

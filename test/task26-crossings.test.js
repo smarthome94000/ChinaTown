@@ -126,3 +126,16 @@ test('all four approaches brake, stop six feet before the paint and resume',()=>
   assert.ok(held>=10&&car.distance>35);
  }
 });
+
+
+test('stopped followers keep stable randomized 3 to 5 foot bumper gaps',()=>{
+ const route={length:100,segments:[{a:[100,-78],dx:100,dz:0,start:0,l:100}]};
+ const cars=[50,38,26,14].map((distance,i)=>({distance,route,speed:i?4:0}));
+ const values=[.5,0,.5,.99],ctl=createCrossingController(cars,()=>values.shift());
+ for(let i=0;i<300;i++){ctl.begin();ctl.advance(.05);}
+ for(let i=1;i<4;i++){
+  const feet=(cars[i-1].distance-cars[i].distance-4.64)/.3048;
+  assert.ok(feet>=i+1.98&&feet<=i+2.3,String(feet));
+  assert.equal(cars[i].moved,0);
+ }
+});

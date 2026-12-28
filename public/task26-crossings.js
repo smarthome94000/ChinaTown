@@ -84,6 +84,15 @@ export function createCrossingController(cars,random=Math.random){
   for(const [other,p] of prior)if(!seen.has(other)&&blocks(other,p))return true;
   return false;
  }
+ // Stable per-car queue clearance. The overlap test expands both cars.
+ const queueGap=new WeakMap(cars.map(car=>[car,(3+2*random())*.3048]));
+ function tooClose(car,p,other){
+  if(!close(p,other.pose,9))return false;
+  const dx=other.pose.x-p.x,dz=other.pose.z-p.z;
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
+  const following=Math.cos(p.yaw-other.pose.yaw)>.85&&dx*s+dz*c<0&&Math.abs(dx*c-dz*s)<2*W;
+  return carsOverlap(p,other.pose,following?queueGap.get(car)/2:.12);
+ }
  const stopped=new WeakMap();
  const waiting=new WeakMap(),crossings=new Map(),active=new WeakMap();
  let frame=0;
@@ -228,7 +237,7 @@ export function createCrossingController(cars,random=Math.random){
     const entering=j!==null&&junction(c.pose)!==j;
     const hold=entering&&g&&(g.ped||(g.car&&g.car!==c)||(!g.car&&g.queue.size));
     return hold||(j!==null&&locks.has(j)&&locks.get(j)!==c)||
-     cars.some(o=>o!==c&&carsOverlap(p,o.pose,.12))||
+     cars.some(o=>o!==c&&tooClose(c,p,o))||
      people.some(person=>carHitsPerson(p,person,.26));
    };
    if(blocked(step))moved=0;
