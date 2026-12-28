@@ -152,15 +152,44 @@ export function createMarketChess(scene,x,z,floor=.17,rug=null){
  }
  const panel=document.createElement('div');panel.className='market-chess';
  function el(tag,txt){const n=document.createElement(tag);if(txt)n.textContent=txt;return n}
- const heading=el('h2','Cyber Chess');const status=el('p');status.setAttribute('aria-live','polite');
- const legend=el('div');legend.style.cssText='display:flex;justify-content:space-between;gap:6px;font-size:12px;margin-bottom:8px';
- names.forEach((n,i)=>{const item=el('span',n);item.style.color=colors[i];legend.append(item)});
- const history=el('p');history.style.cssText='font-size:12px;max-height:64px;overflow:auto;white-space:pre-line';
- const modes=el('select');modes.setAttribute('aria-label','Game mode');modes.style.cssText='max-width:100%;background:#253a39;color:white;padding:8px';
- for(const [value,label] of [['north','North vs 3 AI'],['free','Freestyle'],['bots','4 AI Bots']]){const option=el('option',label);option.value=value;modes.append(option)}
- const newGame=el('button','New game'),undo=el('button','Take back');const bar=el('div');bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px';bar.append(modes,newGame,undo);
- panel.append(heading,status,legend,bar,history);
-
+ const style=el('style',`
+ #panel:has(.market-chess){left:12px;top:12px;transform:none;width:min(304px,94vw);max-height:calc(100dvh - 24px);box-sizing:border-box;background:#241b13f5;color:#fff4e2;border:1px solid #897860;border-radius:18px;padding:18px;scrollbar-color:#96836d #291f16;overscroll-behavior:contain}
+ #panel .market-chess h2{font:800 23px system-ui;margin:2px 0 14px}
+ .market-chess{font:14px/1.45 system-ui}
+ #panel .market-chess label{display:block;font-weight:700;padding:6px 0}
+ .market-chess :is(button,select){display:block;width:100%;box-sizing:border-box;color:inherit;font:700 14px system-ui;background:#403023;border:1px solid #88765f;padding:11px;border-radius:9px;margin:5px 0;cursor:pointer}
+ .market-chess button:hover:enabled{background:#60462d}
+ .market-chess :disabled{opacity:.55;cursor:default}
+ .market-chess summary{cursor:pointer;padding:5px 0}
+ .market-chess [aria-live]{background:#32251a;border:1px solid #806b56;border-radius:12px;padding:12px}
+ .market-chess p{margin:6px 0 12px}
+ .market-chess small{display:block;color:#e0cdb5;margin:5px 0 12px}
+ `);
+ function field(title,items){
+  const label=el('label',title),select=el('select');
+  for(const [value,text] of items){const option=el('option',text);option.value=value;select.append(option)}
+  select.value=items[0][0];label.append(select);panel.append(label);return select;
+ }
+ const help=el('details'),order=el('p'),status=el('p'),history=el('p'),log=el('details');
+ help.append(el('summary','How to play'),el('p','Choose settings and press New game to apply them. Hide the menu to aim with the crosshair. Pick up a piece on either board and release on a highlighted square, or click twice. Freestyle lets you play all four sides in turn.'));
+ status.setAttribute('aria-live','polite');history.style.whiteSpace='pre-line';
+ log.append(el('summary','Move history'),history);
+ const newGame=el('button','New game'),undo=el('button','Take back moves'),hide=el('button','Hide menu'),online=el('button','Play Online');
+ online.disabled=true;
+ panel.append(style,el('h2','Cyber Chess 4'),help,order,newGame,online,el('small','Online rooms unavailable in this build.'));
+ const modes=field('Players',[['free','Freestyle'],['solo','Solo vs 3 A.i Bots'],['pair','2 local players + 2 bots'],['bots','4 A.i Bots']]);
+ const seats=names.map((n,i)=>[String(i),n+' · '+['Blue','Gold','Light Green','Pink'][i]]);
+ const seat=field('Your seat',seats),first=field('First player',[['seat','Your seat moves first'],...seats]);
+ const direction=field('Turn direction',[['1','Clockwise'],['-1','Counterclockwise']]);
+ const theme=field('Board color',[['classic','Black & White'],['jade','Jade & Ivory'],['wood','Walnut & Honey']]);
+ panel.append(status,log,undo,hide);
+ hide.onclick=()=>document.getElementById('close').click();
+ theme.onchange=()=>{
+  const [a,b]={classic:['#ece8dd','#1b2224'],jade:['#fff5dc','#206556'],wood:['#f5d29b','#74452b']}[theme.value];
+  light.color.set(a);dark.color.set(b);
+  rug?.recolor?.(theme.value==='classic'?'#56595e':b,theme.value==='classic'?'#ffffff':a);
+ };
+ panel.addEventListener('keydown',e=>{if(e.key!=='Escape'&&e.code!=='KeyE')e.stopPropagation()});
  const game=createGame(render);
  function render(){
   const chosen=game.selected,legal=new Set(game.destinations.map(([a,b])=>key(a,b)));
@@ -187,9 +216,13 @@ export function createMarketChess(scene,x,z,floor=.17,rug=null){
     mirror.add(copy);
    }
   }
-  status.textContent=game.message;undo.disabled=!game.undoReady;history.textContent=game.history.slice(-6).join('\n');
+  order.textContent=game.order;status.textContent=game.message;undo.disabled=!game.undoReady;history.textContent=game.history.join('\n')||'No moves yet';
  }
- function start(){if(modes.value==='free')game.reset(-1,0,1,[]);else if(modes.value==='bots')game.reset(-1,0,1,[0,1,2,3],'running');else game.reset(spec.defaultSeat,spec.firstTurn)}
- newGame.onclick=start;undo.onclick=()=>game.takeBack();
- modes.value='free';start();return {name,x,z,panel,game,table,hit,mirror};
+ function start(){
+  const side=Number(seat.value),opening=first.value==='seat'?side:Number(first.value);
+  const bots=[0,1,2,3].filter(i=>modes.value==='bots'||(modes.value==='solo'&&i!==side)||(modes.value==='pair'&&i%2!==side%2));
+  game.reset(bots.length===4?-1:side,opening,Number(direction.value),bots,bots.length===4?'running':null);
+ }
+ newGame.onclick=()=>{start();hide.onclick()};undo.onclick=()=>game.takeBack();
+ start();return {name,x,z,panel,game,table,hit,mirror,rug};
 }
