@@ -1,5 +1,7 @@
 # Raycasting
 
+**On hold. Ask the user first and wait for explicit approval before starting Task 30 implementation, testing or deployment. This also applies to automated development runs.**
+
 ChinaTown · Task 30 · December 27, 2026
 
 ## NPC obstacle avoidance proposal
