@@ -1,3 +1,4 @@
+import {createMarketTV} from './market-tv.js';
 import {createMarketChess,marketChessPlacement} from './market-chess-table.js';
 import {createNewCharacters} from './task21-new-characters.js';
 import {createCornerCleaners,sutterCornerCap} from './grant-cleaners.js';
@@ -512,6 +513,7 @@ function roof(cx,y,cz,w,d,rise=1.65,edgeCurl=.5){const v=[], idx=[];const n=12;f
  for(let i=0;i<=n;i++){let x=cx-w/2+i*w/n,c=edgeCurl*Math.pow(Math.abs(x-cx)/(w/2),5);box(x,y+.22+c,cz+d/2,.10,.15,.20,'#e1b46c');box(x,y+.22+c,cz-d/2,.10,.15,.20,'#e1b46c');}
  box(cx,y+rise-.21,cz,w,.15,.20,'#c29a53');}
 const gx=GATE_X,gz=GATE_Z;
+const marketTV=marketChess?createMarketTV(T,scene,renderer,marketChess.panel,gx,gz):null;
 for(const c of gateColliders())if(c.z!==gz-4)rect(c.x,c.z,c.w,c.d); // rear lamp colliders follow the street-wide curbside placement
 for(const dx of GATE_POSTS){
  const inner=Math.abs(dx)<5,h=inner?5.2:3.1;
@@ -1254,6 +1256,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  newTask21Characters?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateKings?.(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateStreetLife(dt);
+ marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
 
