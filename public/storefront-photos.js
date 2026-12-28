@@ -71,10 +71,10 @@ export function createStorefrontPhotos(T,scene){
  const groups=new Map(),materials=new Set();
  let index=0,legacyIndex=0,lot=null,night=false;
  return {
-  begin(x,z,commercial=true,shop=null){
+  begin(x,z,commercial=true,shop=null,suppress=false){
    const old=legacyIndex;if(commercial)legacyIndex++;
    const bookstore=shop?.name==='Red Lantern Books';
-   lot=commercial?{x,z,bookstore,clearMarket:shop?.name==='Golden Harvest Market'&&shop.row===1,splitWide:Boolean(shop)&&!bookstore,legacy:bookstore?legacyVariant(old):null}:null;
+   lot=commercial?{x,z,bookstore,suppress,clearMarket:shop?.name==='Golden Harvest Market'&&shop.row===1,splitWide:Boolean(shop)&&!bookstore,legacy:bookstore?legacyVariant(old):null}:null;
   },
   end(){lot=null;},
   capture(...args){
@@ -83,7 +83,7 @@ export function createStorefrontPhotos(T,scene){
    return panels.map(panel=>{
     const variant=lot.bookstore?lot.legacy:storefrontVariant(index++);
     // Preserve the photo sequence for every other storefront, but leave the market glass clear.
-    if(lot.clearMarket)return variant;
+    if(lot.clearMarket||lot.suppress)return variant;
     const ratio=Math.round(panel.width/panel.height*10)/10,key=variant+':'+ratio;
     if(!groups.has(key))groups.set(key,{variant,ratio,panels:[]});groups.get(key).panels.push(panel);
     return variant;
