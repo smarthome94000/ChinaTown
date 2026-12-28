@@ -2,6 +2,7 @@ import {addMarketWallArt} from './market-wall-art.js';
 import {createMarketTV} from './market-tv.js';
 import {createMarketChess,marketChessPlacement} from './market-chess-table.js';
 import {createNewCharacters} from './task21-new-characters.js';
+import {createCyberTrio} from './task21-cyber-trio.js';
 import {createCornerCleaners,sutterCornerCap} from './grant-cleaners.js';
 import {createLongWalkerAnimation} from './long-walker.js';
 import {createStreetAnimation} from './street-animation.js';
@@ -622,6 +623,8 @@ let animateStreet;
 try{animateStreet=await createStreetAnimation(T,scene,streetWalkers);}catch(e){console.warn("Using fallback walkers",e);}
 let cobaltWalker;
 try{cobaltWalker=await createLongWalkerAnimation(T,scene);}catch(e){console.warn('Blue Boy One asset unavailable; rest of city preserved',e);}
+let cyberTrio;
+try{cyberTrio=await createCyberTrio(T,scene,batches.get(sidewalk));}catch(e){console.warn('Task 21 cyber trio unavailable; rest of city preserved',e);}
 let newTask21Characters;
 try{newTask21Characters=await createNewCharacters(T,scene,batches.get(sidewalk));}catch(e){console.warn("New Task 21 character assets unavailable; rest of city preserved",e);}
 let cornerCleaners;
@@ -1271,6 +1274,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  cobaltWalker?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  cornerCleaners?.update(streetTime,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  newTask21Characters?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
+ cyberTrio?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateKings?.(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
  updateStreetLife(dt);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
