@@ -15,7 +15,7 @@ import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement,a
 import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
-import {makeAutonomousCar} from './autonomous-car.js';
+import {makeAutonomousCar} from './autonomous-car.js?v=window13b';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
