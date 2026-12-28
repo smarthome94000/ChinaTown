@@ -20,7 +20,7 @@ import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH} from './road-rules.js';
 import {fleetPlan,trafficPose,advanceTraffic} from './traffic.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
-import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
+import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LION_Z,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
 let renderer;
 try{const canvas=document.createElement('canvas');const context=createXRContext(canvas);if(!context)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context,antialias:true});}catch(e){$('status').textContent='WebGL unavailable — enable hardware acceleration in your browser.';throw e}
@@ -583,7 +583,7 @@ function guardianStone(){
 const stoneGuardian=guardianStone();
 for(const dx of GATE_LIONS){
  const lion=stoneGuardian.clone();
- lion.position.set(gx+dx,0,gz+2);
+ lion.position.set(gx+dx,0,GATE_LION_Z);
  scene.add(lion);
 }
 // Warm architectural lighting: emissive fixtures and two shadow-free local uplights.
