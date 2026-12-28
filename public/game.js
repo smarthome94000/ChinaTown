@@ -153,6 +153,35 @@ function marketGlass(x,y,z,w,h,d){
   bar(u,0,rail,h-2*rail);
  }
 }
+function marketRug(x,z,w,d){
+ const canvas=document.createElement('canvas'),scale=1536/Math.max(w,d);
+ const W=canvas.width=Math.round(w*scale),H=canvas.height=Math.round(d*scale);
+ const ctx=canvas.getContext('2d'),cell=Math.floor(Math.min(W,H)/20);
+ ctx.fillStyle='#b5ddf5';ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='#86b9d6';ctx.lineWidth=5;ctx.strokeRect(6,6,W-12,H-12);
+ const left=Math.round(W/2)-8*cell,top=Math.round(H/2)-8*cell;
+ for(let r=0;r<16;r++)for(let c=0;c<16;c++){
+   if((c<4||c>=12)&&(r<4||r>=12))continue;
+   ctx.fillStyle=(r+c)%2?'#ffffff':'#56595e';
+   ctx.fillRect(left+c*cell,top+r*cell,cell,cell);
+ }
+ ctx.strokeStyle='#56595e';ctx.lineWidth=2;ctx.beginPath();
+ for(const [u,v] of [[4,0],[12,0],[12,4],[16,4],[16,12],[12,12],[12,16],[4,16],[4,12],[0,12],[0,4],[4,4]])ctx.lineTo(left+u*cell,top+v*cell);
+ ctx.closePath();ctx.stroke();
+ // Fine woven grain independent of the city random sequence.
+ const pixels=ctx.getImageData(0,0,W,H);
+ let seed=42;
+ for(let i=0;i<pixels.data.length;i+=4){
+   seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+   const grain=(seed>>>28)-8+((i&4)?2:-2);
+   for(let j=0;j<3;j++)pixels.data[i+j]+=grain;
+ }
+ ctx.putImageData(pixels,0,0);
+ const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+ const rug=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map,roughness:1}));
+ rug.name='Golden Harvest wall-to-wall chess carpet';
+ rug.rotation.x=-Math.PI/2;rug.position.set(x,.182,z);scene.add(rug);
+}
 let marketChess=null;
 function building(x,z,w,d,h,color,shop,front=1,side=0){
   // Use consistent rectangular procedural buildings; imported curved shells are excluded.
@@ -176,7 +205,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
     for(let k=0;k<4;k++){box(x-7,1.35+k*.65,z-4,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(x-7,1.55+k*.65,z-5.6+q*.7,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
     rect(x-7,z-4,1.3,4);
     if(!clearMarket){box(x+7,.65,z-4,2,1.3,3,'#9d563b');rect(x+7,z-4,2,3);}
-    if(clearMarket){const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z);rect(center.x,center.z,.762,.762);}
+    if(clearMarket){marketRug(x,z+.0625,w-.45,d-.325);const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z,.182);rect(center.x,center.z,.762,.762);}
     shop.entry={x,z:face+1.6};shop.counter={x,z:z-2.4};
     shop.hasClerk=!clearMarket;
     const styleIndex=clerkStyle++;
