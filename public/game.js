@@ -526,16 +526,65 @@ for(const side of [-1,1]){
  box(gx+side*6,3.45,gz,3.25,.55,1.35,'#87392a');
  roof(gx+side*6,3.85,gz,3.7,2.3,.8,.28);
 }
+// Shared indexed stone carving, facing Bush Street (+Z).
+function guardianStone(){
+ const p=[],n=[],colors=[],idx=[];
+ const stone=0xa09e96,shade=0x797973,rim=0xbab8ae,dark=0x393938;
+ function part(g,x,y,z,a,b,c,color=stone,tilt=0){
+  g.scale(a,b,c).rotateZ(tilt).translate(x,y,z);
+  const start=p.length/3,tint=new T.Color(color);
+  p.push(...g.attributes.position.array);n.push(...g.attributes.normal.array);
+  for(let i=0;i<g.attributes.position.count;i++)colors.push(tint.r,tint.g,tint.b);
+  for(const i of g.index.array)idx.push(start+i);
+  g.dispose();
+ }
+ const oval=(...args)=>part(new T.SphereGeometry(1,12,8),...args);
+ const curl=(x,y,z,r,t)=>part(new T.TorusGeometry(r,t,6,16),x,y,z,1,1,1,rim);
+ for(const [y,w,h,col] of [[.2,.65,.06,shade],[.255,.62,.05,rim],[.337,.58,.115,shade],[.41,.64,.04,rim],[.443,.61,.026,stone]])
+  part(new T.BoxGeometry(),0,y,0,w,h,w,col);
+ for(let i=-2;i<=2;i++){curl(i*.112,.337,.29,.043,.009);oval(i*.112,.337,.293,.023,.023,.012)}
+ oval(0,.675,-.07,.19,.22,.224);
+ oval(0,.86,.056,.209,.265,.172);
+ oval(0,1.154,.082,.206,.182,.175);
+ for(let i=0;i<15;i++){
+  const u=i*Math.PI*2/15,x=.21*Math.sin(u),y=1.14+.191*Math.cos(u);
+  oval(x,y,.033,.074,.068,.111,shade);
+  curl(x,y,.129,.045,.012);
+  oval(x,y,.144,.026,.026,.017);
+ }
+ oval(0,1.056,.244,.128,.077,.045,dark);
+ oval(0,.997,.257,.115,.032,.066);
+ oval(0,1.163,.286,.075,.042,.041,shade);
+ for(const k of [-1,1]){
+  oval(k*.137,.62,-.127,.108,.165,.15);
+  oval(k*.135,.694,.126,.066,.215,.073,stone,-k*.09);
+  oval(k*.14,.51,.179,.087,.058,.093);
+  for(let j=-1;j<=1;j++)oval(k*.14+j*.043,.49,.254,.025,.034,.038,rim);
+  oval(k*.18,1.284,.108,.046,.098,.04,stone,-k*.59);
+  oval(k*.19,1.29,.137,.024,.061,.018,shade,-k*.59);
+  oval(k*.078,1.197,.231,.056,.041,.026,shade);
+  oval(k*.078,1.197,.253,.031,.029,.018,rim);
+  oval(k*.078,1.197,.27,.014,.017,.009,dark);
+  oval(k*.087,1.238,.248,.098,.033,.034,stone,k*.31);
+  oval(k*.057,1.119,.267,.077,.043,.047,rim);
+  oval(k*.033,1.161,.323,.016,.011,.006,dark);
+  part(new T.ConeGeometry(.016,.055,8),k*.079,1.07,.293,1,1,1,rim,Math.PI);
+  for(let j=0;j<5;j++)oval(k*(.035+j*.032),.803+j*.024,.224-j*.013,.023,.024,.018,rim);
+ }
+ curl(0,.77,.228,.049,.013);
+ oval(0,.77,.233,.031,.04,.017,shade);
+ const tail=new T.CatmullRomCurve3([[0,.57,-.21],[.09,.61,-.285],[.11,.74,-.29],[.035,.83,-.27],[-.05,.86,-.24],[-.072,.938,-.19],[0,.96,-.16],[.024,.914,-.17]].map(v=>new T.Vector3(...v)));
+ part(new T.TubeGeometry(tail,30,.026,8,false),0,0,0,1,1,1);
+ const g=new T.BufferGeometry();
+ for(const [key,data] of [['position',p],['normal',n],['color',colors]])g.setAttribute(key,new T.Float32BufferAttribute(data,3));
+ g.setIndex(idx);
+ return new T.Mesh(g,new T.MeshStandardMaterial({vertexColors:true,roughness:.94}));
+}
+const stoneGuardian=guardianStone();
 for(const dx of GATE_LIONS){
- box(gx+dx,.28,gz+2,.65,.56,.65,'#77756e');
- mesh(new T.SphereGeometry(.28,10,8),'#77756e',gx+dx,.82,gz+2);
- mesh(new T.SphereGeometry(.23,10,8),'#77756e',gx+dx,1.12,gz+2.12);
- const lx=gx+dx;
- for(let i=0;i<9;i++){const a=i*Math.PI*2/9;mesh(new T.SphereGeometry(.086,7,5),'#555854',lx+.19*Math.cos(a),1.12+.19*Math.sin(a),gz+2.06)}
- for(const s of [-1,1]){mesh(new T.SphereGeometry(.075,8,6),'#77756e',lx+s*.13,1.30,gz+2.12);mesh(new T.SphereGeometry(.105,8,6),'#85827b',lx+s*.17,.64,gz+2.21)}
- mesh(new T.SphereGeometry(.11,8,6),'#88847c',lx,.98,gz+2.34);
- mesh(new T.SphereGeometry(.09,8,6),'#706c64',lx+(dx<0?.13:-.13),.68,gz+2.29);
- for(const side of [-1,1])mesh(new T.SphereGeometry(.035,8,6),'#63a69b',gx+dx+side*.09,1.15,gz+2.32);
+ const lion=stoneGuardian.clone();
+ lion.position.set(gx+dx,0,gz+2);
+ scene.add(lion);
 }
 // Warm architectural lighting: emissive fixtures and two shadow-free local uplights.
 const gateGlow=new T.MeshStandardMaterial({color:'#ffe1a0',emissive:'#ffbd59',emissiveIntensity:2.5,roughness:.55});
