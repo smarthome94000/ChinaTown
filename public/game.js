@@ -279,10 +279,10 @@ function model465Grant(x,z,w,d){
  label('GRANT PLAZA','HOTEL',east-3,3.6,north-1.28,5.8,.58,Math.PI,navy);
  facade('east',-7.2,1.55,2.9,2.7,.13,dark,.15);facade('east',-7.2,1.55,2.60,2.45,.10,glass,.24);facade('east',-7.2,1.55,.10,2.6,.12,cream,.32);
  label('465','GRANT AVE',east+.34,2.95,z-7.2,1.1,.36,Math.PI/2,navy);
- // Light metal fire escapes on Grant, entirely overhead.
+ // Preserve fire escapes on the third floor and above; omit the second-floor platform and its connecting stairs.
  const metal='#c7c5b4',sz=z+1;
  function rail(a,b){const A=new T.Vector3(...a),B=new T.Vector3(...b),mid=A.clone().add(B).multiplyScalar(.5);const m=mesh(new T.CylinderGeometry(.045,.045,A.distanceTo(B),6),metal,mid.x,mid.y,mid.z);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize());}
- for(let i=0;i<4;i++){const y=4.65+i*3.05;box(east+.55,y,sz,1.1,.13,3.4,metal);box(east+1.04,y+.77,sz,.07,.07,3.4,metal);for(let k=-3;k<=3;k++)box(east+1.04,y+.4,sz+k*.5,.05,.8,.05,metal);if(i<3){const dir=i%2?1:-1;for(let j=0;j<10;j++){const t=j/9;box(east+.63,y+t*3.05,sz+dir*(t-.5)*3.0,.72,.08,.30,metal);}rail([east+1,y+.6,sz-dir*1.5],[east+1,y+3.65,sz+dir*1.5]);}}
+ for(let i=1;i<4;i++){const y=4.65+i*3.05;box(east+.55,y,sz,1.1,.13,3.4,metal);box(east+1.04,y+.77,sz,.07,.07,3.4,metal);for(let k=-3;k<=3;k++)box(east+1.04,y+.4,sz+k*.5,.05,.8,.05,metal);if(i<3){const dir=i%2?1:-1;for(let j=0;j<10;j++){const t=j/9;box(east+.63,y+t*3.05,sz+dir*(t-.5)*3.0,.72,.08,.30,metal);}rail([east+1,y+.6,sz-dir*1.5],[east+1,y+3.65,sz+dir*1.5]);}}
 }
 
 
@@ -319,7 +319,7 @@ function model465Grant(x,z,w,d){
  function landmarkEscape(x,z,edge,axis,levels,metal){
   const east=axis==='east'; const at=(u,o)=>east?[edge+o,z+u]:[x+u,edge-o];
   const rail=(a,b)=>{const A=new T.Vector3(...a),B=new T.Vector3(...b),m=A.clone().add(B).multiplyScalar(.5),r=mesh(new T.CylinderGeometry(.045,.045,A.distanceTo(B),6),metal,m.x,m.y,m.z);r.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),B.sub(A).normalize());};
-  for(let i=0;i<levels;i++){const y=4.8+i*3.3,dir=i%2?1:-1;let [px,pz]=at(0,.65);box(px,y,pz,east?1.15:4.4,.12,east?4.4:1.15,metal);
+  for(let i=1;i<levels;i++){const y=4.8+i*3.3,dir=i%2?1:-1;let [px,pz]=at(0,.65);box(px,y,pz,east?1.15:4.4,.12,east?4.4:1.15,metal);
    for(let j=-4;j<=4;j++){[px,pz]=at(j*.5,1.15);box(px,y+.45,pz,.06,.86,.06,metal);}
    let A=at(-2.15,1.15),B=at(2.15,1.15);rail([A[0],y+.85,A[1]],[B[0],y+.85,B[1]]);
    if(i<levels-1){for(let j=0;j<12;j++){const t=j/11;[px,pz]=at(dir*(t-.5)*4,.68);box(px,y+3.3*t,pz,east?.8:.32,.09,east?.32:.8,metal);}
