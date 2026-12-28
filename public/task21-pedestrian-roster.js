@@ -31,10 +31,11 @@ export function task21Roster(sidewalks=[],random=Math.random){
   });
  });
 }
-export function advanceStreetWalkers(agents,time){
+export function advanceStreetWalkers(agents,time,controller,dt=0){
  for(const a of agents){
-  const {x,y,z,yaw}=kingPose(a.route,time);
+  const {x,y,z,yaw}=controller?controller.clock(a,dt,t=>kingPose(a.route,t)):kingPose(a.route,time);
   Object.assign(a,{x,y,z,yaw:yaw+Math.PI});
   a.phase=(a.route.ns?-z:x)*5.4;
  }
 }
+

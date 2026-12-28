@@ -21,11 +21,11 @@ async function addJedi(T,scene,agents,loader){
  mesh.name='Jedi Man / Grant Ave';
  mesh.scale.set(1.88,1.88,1.88);
  scene.add(mesh);
- return (time,eye)=>{
-  const {x,y,z,yaw}=kingPose(route,time);
+ return (time,eye,controller,dt)=>{
+  const {x,y,z,yaw}=controller?controller.clock(route,dt,t=>kingPose(route,t)):kingPose(route,time);
   const angle=Math.atan2(eye.x-x,eye.z-z);
   const view=Math.round((yaw-angle)*4/Math.PI)&7;
-  const step=Math.floor(time*route.speed*6/1.2)%6;
+  const step=Math.floor((controller?route.motionTime??0:time)*route.speed*6/1.2)%6;
   mesh.geometry=frames[view*6+step];
   mesh.position.set(x,y,z);
   mesh.rotation.y=angle;
@@ -58,14 +58,14 @@ export async function createStreetAnimation(T,scene,agents,loader=new T.TextureL
   return {mesh,a,index,height:walkerHeight(a.design)};
  });
  const jedi=await addJedi(T,scene,agents,loader).catch(e=>console.warn('Jedi Man unavailable',e));
- return (time,camera)=>{
+ return (time,camera,controller,dt=0)=>{
   camera.getWorldPosition(eye);
-  jedi?.(time,eye);
+  jedi?.(time,eye,controller,dt);
   for(const {mesh,a,index,height} of actors){
    const dx=eye.x-a.x,dz=eye.z-a.z,angle=Math.atan2(dx,dz);
    const relative=a.yaw+Math.PI-angle;
    const away=Math.cos(relative)<-.22;
-   const step=Math.floor(time*a.route.speed/1.26/.12+index*3.71)%8;
+   const step=Math.floor((controller?a.motionTime??0:time)*a.route.speed/1.26/.12+index*3.71)%8;
    mesh.geometry=frames[away?8+Math.floor(step/2):step];
    mesh.position.set(a.x,a.y,a.z);
    mesh.rotation.y=angle;
@@ -73,3 +73,4 @@ export async function createStreetAnimation(T,scene,agents,loader=new T.TextureL
   }
  };
 }
+

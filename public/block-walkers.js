@@ -42,6 +42,7 @@ export async function createBlockWalkers(T,scene){
   const model=models.get(name);
   batches.push(makeBatches(T,scene,model??template,others.filter(a=>a.design===name),model?undefined:blueMaterial));
  }
- const update=dt=>{for(const a of all)advanceBlockWalker(a,dt);for(const b of batches)b.update();};
+ const update=(dt,controller)=>{for(const a of all){if(controller)controller.mutable(a,dt,advanceBlockWalker);else advanceBlockWalker(a,dt);}for(const b of batches)b.update();};
  update(0);return {update,blues,others};
 }
+

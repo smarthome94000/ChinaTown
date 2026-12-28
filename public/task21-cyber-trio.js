@@ -86,14 +86,14 @@ export async function createCyberTrio(T,scene,sidewalks){
   mesh.scale.setScalar(a.spec.height);const p=trioPose(a,0);mesh.position.set(p.x,p.y,p.z);
   a.mesh=mesh;scene.add(mesh);
  }
- function update(dt,camera){
+ function update(dt,camera,controller){
   time+=Number.isFinite(dt)?Math.max(0,dt):0;camera.getWorldPosition(eye);
   for(const a of agents){
-   const p=trioPose(a,time),angle=Math.atan2(eye.x-p.x,eye.z-p.z),relative=Math.atan2(Math.sin(angle-p.yaw),Math.cos(angle-p.yaw));
+   const p=controller?controller.clock(a,dt,t=>trioPose(a,t)):trioPose(a,time),angle=Math.atan2(eye.x-p.x,eye.z-p.z),relative=Math.atan2(Math.sin(angle-p.yaw),Math.cos(angle-p.yaw));
    const side=Math.abs(Math.sin(relative))>.55&&Math.cos(relative)>-.55;
    const frame=a.spec.walk&&side?walk[relative>0?1:0][p.frame]:views[a.spec.id-1][trioView(relative,a.spec.reverseViews)];
    a.mesh.geometry=frame.geo;a.mesh.material=frame.mat;
-   a.mesh.position.set(p.x,p.y+(a.spec.walk&&!side?.012*Math.sin(time*16+a.phase*2*Math.PI):0),p.z);
+   a.mesh.position.set(p.x,p.y+(a.spec.walk&&!side?.012*Math.sin((controller?a.motionTime??0:time)*16+a.phase*2*Math.PI):0),p.z);
    a.mesh.rotation.y=angle;
   }
  }

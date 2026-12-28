@@ -1,6 +1,6 @@
 import {northSouth,eastWest} from './layout.js';
 import {sidewalkRoutes,kingPose} from './king-routes.js';
-import {longWalkerRoute,advanceLongWalker,walkerPose} from './long-walker.js';
+import {longWalkerRoute,advanceLongWalker,walkerPose,advanceProtectedLongWalker} from './long-walker.js';
 export const BABY_HEIGHT=28*.0254, RIDER_BODY_HEIGHT=69*.0254, RIDER_PLATFORM_HEIGHT=5*.0254;
 export function newCharacterRoster(sidewalks=[],random=Math.random){
  const group=(names,kind,min,max)=>sidewalkRoutes(names,sidewalks,true).map((base,i)=>({
@@ -48,10 +48,10 @@ export async function createNewCharacters(T,scene,sidewalks){
   a.mesh=new T.Mesh(geo,mat);a.mesh.name=a.id;scene.add(a.mesh);
  }
  let time=0;
- function update(dt,camera){
+ function update(dt,camera,controller){
   time+=dt;camera.getWorldPosition(eye);
   for(const a of agents){
-   const p=advanceNewCharacter(a,time,dt),angle=Math.atan2(eye.x-p.x,eye.z-p.z);
+   const p=controller?(a.long?(()=>{const q=advanceProtectedLongWalker(a.walker,dt,controller);if(a.walker.crossingState!=="waiting")a.motionTime=(a.motionTime??0)+dt;return {...q,yaw:q.yaw+Math.PI,frame:Math.floor(((a.motionTime??0)*8+a.phase*8)%8)};})():controller.clock(a,dt,t=>advanceNewCharacter(a,t,0))):advanceNewCharacter(a,time,dt),angle=Math.atan2(eye.x-p.x,eye.z-p.z);
    const rel=Math.atan2(Math.sin(angle-p.yaw),Math.cos(angle-p.yaw));
    const v=(Math.round(rel*4/Math.PI)+8)%8,isRider=a.kind==='Black Rider';
    // Baby walking frames show a three-quarter view; front/back use matching stills with a subtle gait bob.
@@ -59,8 +59,9 @@ export async function createNewCharacters(T,scene,sidewalks){
    const data=motion?walkViews[v===1||v===2?1:0][p.frame]:isRider?riderViews[(8-v)%8]:babyViews[v];
    a.mesh.geometry=data.geo;a.mesh.material=data.mat;
    const h=isRider?RIDER_BODY_HEIGHT+RIDER_PLATFORM_HEIGHT:BABY_HEIGHT;
-   a.mesh.scale.setScalar(h);a.mesh.position.set(p.x,p.y+(!isRider&&!motion?.012*Math.sin(time*16+a.phase*6.28):0),p.z);a.mesh.rotation.y=angle;
+   a.mesh.scale.setScalar(h);a.mesh.position.set(p.x,p.y+(!isRider&&!motion?.012*Math.sin((controller?a.motionTime??0:time)*16+a.phase*6.28):0),p.z);a.mesh.rotation.y=angle;
   }
  }
  return {agents,update};
 }
+

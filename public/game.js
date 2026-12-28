@@ -21,7 +21,8 @@ import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH} from './road-rules.js';
-import {fleetPlan,trafficPose,advanceTraffic} from './traffic.js';
+import {fleetPlan,trafficPose} from './traffic.js';
+import {createCrossingController} from './task26-crossings.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LION_Z,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
@@ -635,6 +636,7 @@ let blockWalkers=null;
 try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Additional block walkers could not load; original city retained',e);}
 function car(color,name){const g=makeAutonomousCar(T,color,name);scene.add(g);return g;}
 const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
+const crossingController=createCrossingController(cars);
 
  // Passenger-only ride mode. The autonomous route and speed remain untouched.
  // Numbering follows the reference photo looking back from the dashboard.
@@ -1231,10 +1233,10 @@ function createHoverboardRiders(photoViews){
   });
   p.root=root;scene.add(root);
  }
- return dt=>{
+ return (dt,controller)=>{
   (renderer.xr.isPresenting?renderer.xr.getCamera():camera).getWorldPosition(viewer);
   for(const p of routes){
-   advanceRider(p,dt);
+   if(controller){const next={...p,spin:[...p.spin]};advanceRider(next,dt);if(controller.allow(p,p,next)){const state=p.crossingState;Object.assign(p,next);p.crossingState=state;}}else advanceRider(p,dt);
    p.root.position.set(p.x,p.y,p.z);p.root.rotation.y=p.yaw;
    if(p.photo){
     const angle=Math.atan2(viewer.x-p.x,viewer.z-p.z)-p.yaw,frameIndex=photoRiderFrame(angle);
@@ -1252,9 +1254,18 @@ createKings(T,scene,batches.get(sidewalk)).then(update=>{updateKings=update;}).c
 
 const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
- advanceStreetWalkers(streetWalkers,streetTime+=dt);
- npcCrowd.update();blockWalkers?.update(dt);
- for(const c of cars){const p=advanceTraffic(c,dt);c.g.userData.roll(p.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
+ crossingController.begin();
+ const viewCamera=renderer.xr.isPresenting?renderer.xr.getCamera():camera;
+ advanceStreetWalkers(streetWalkers,streetTime+=dt,crossingController,dt);
+ npcCrowd.update();blockWalkers?.update(dt,crossingController);
+ updateHoverboards(dt,crossingController);
+ animateStreet?.(streetTime,viewCamera,crossingController,dt);
+ cobaltWalker?.update(dt,viewCamera,crossingController);
+ newTask21Characters?.update(dt,viewCamera,crossingController);
+ cyberTrio?.update(dt,viewCamera,crossingController);
+ updateKings?.(dt,viewCamera,crossingController);
+ crossingController.advance(dt);
+ for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(riding){near=null;updateRide();}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back')),s=Number(active('right'))-Number(active('left')),spd=(active('run')?7:3.7)*dt/(Math.hypot(f,s)||1);let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
@@ -1269,17 +1280,12 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.rotation.y=yaw;}
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
- updateHoverboards(dt);
- animateStreet?.(streetTime,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
- cobaltWalker?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
- cornerCleaners?.update(streetTime,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
- newTask21Characters?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
- cyberTrio?.update(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
- updateKings?.(dt,renderer.xr.isPresenting?renderer.xr.getCamera():camera);
+ cornerCleaners?.update(streetTime,viewCamera);
  updateStreetLife(dt);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
+
 
 
 

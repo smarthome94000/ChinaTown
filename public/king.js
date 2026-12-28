@@ -28,11 +28,12 @@ export async function createKings(T,scene,sidewalks){
  });
  const eye=new T.Vector3();
  let elapsed=0;
- return (dt,camera)=>{
+ return (dt,camera,controller)=>{
   elapsed+=dt;
   camera.getWorldPosition(eye);
-  for(const {mesh,route} of walkers){
-   const {x,y,z,yaw}=kingPose(route,elapsed);
+  for(const agent of walkers){
+   const {mesh,route}=agent;
+   const {x,y,z,yaw}=controller?controller.clock(agent,dt,t=>kingPose(route,t)):kingPose(route,elapsed);
    const center=y+KING_HEIGHT/2,dx=eye.x-x,dz=eye.z-z;
    const frame=kingView(yaw,dx,eye.y-center,dz);
    mesh.geometry=frames[frame];
@@ -42,3 +43,4 @@ export async function createKings(T,scene,sidewalks){
   }
  };
 }
+

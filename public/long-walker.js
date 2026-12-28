@@ -45,6 +45,12 @@ export function advanceLongWalker(walker,dt){
  return walkerPose(walker);
 }
 
+export function advanceProtectedLongWalker(walker,dt,controller){
+ const next={...walker},p=advanceLongWalker(next,dt);
+ if(controller.allow(walker,walkerPose(walker),p)){Object.assign(walker,next);}
+ return walkerPose(walker);
+}
+
 export async function createLongWalkerAnimation(T,scene,loader=new T.TextureLoader()){
  const walker=createLongWalker();
  const map=await loader.loadAsync(new URL('./walk/cobalt-walker.webp',import.meta.url).href);
@@ -58,8 +64,8 @@ export async function createLongWalkerAnimation(T,scene,loader=new T.TextureLoad
  const mat=new T.MeshBasicMaterial({map,alphaTest:.90,side:T.DoubleSide});
  const mesh=new T.Mesh(frames[0],mat),eye=new T.Vector3();
  mesh.name=walker.name+' / long Waymo route';scene.add(mesh);
- function update(dt,camera){
-  const a=advanceLongWalker(walker,dt);
+ function update(dt,camera,controller){
+  const a=controller?advanceProtectedLongWalker(walker,dt,controller):advanceLongWalker(walker,dt);
   camera.getWorldPosition(eye);
   const angle=Math.atan2(eye.x-a.x,eye.z-a.z);
   const relative=a.yaw+Math.PI-angle,dot=Math.cos(relative);
@@ -71,3 +77,4 @@ export async function createLongWalkerAnimation(T,scene,loader=new T.TextureLoad
  }
  return {walker,mesh,update};
 }
+
