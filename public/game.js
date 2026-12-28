@@ -153,6 +153,7 @@ function marketGlass(x,y,z,w,h,d){
   bar(u,0,rail,h-2*rail);
  }
 }
+const marketFloorY=.19+.08/2+.012; // slab top plus carpet thickness
 function marketRug(x,z,w,d){
  const canvas=document.createElement('canvas'),scale=1536/Math.max(w,d);
  const W=canvas.width=Math.round(w*scale),H=canvas.height=Math.round(d*scale);
@@ -180,7 +181,7 @@ function marketRug(x,z,w,d){
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const rug=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map,roughness:1}));
  rug.name='Golden Harvest wall-to-wall chess carpet';
- rug.rotation.x=-Math.PI/2;rug.position.set(x,.182,z);scene.add(rug);
+ rug.rotation.x=-Math.PI/2;rug.position.set(x,marketFloorY,z);scene.add(rug);
  function recolor(dark,light){
   for(let r=0;r<16;r++)for(let c=0;c<16;c++){
    if((c<4||c>=12)&&(r<4||r>=12))continue;
@@ -224,7 +225,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
     for(let k=0;k<4;k++){box(shelfX,1.35+k*.65,z-4,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(shelfX,1.55+k*.65,z-5.6+q*.7,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
     rect(shelfX,z-4,1.3,4);
     if(!clearMarket){box(x+7,.65,z-4,2,1.3,3,'#9d563b');rect(x+7,z-4,2,3);}
-    if(clearMarket){const rug=marketRug(x,z+.0625,w-.45,d-.325);const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z,.182,rug);rect(center.x,center.z,.762,.762);}
+    if(clearMarket){const rug=marketRug(x,z+.0625,w-.45,d-.325);const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z,marketFloorY,rug);rect(center.x,center.z,.762,.762);}
     shop.entry={x,z:face+1.6};shop.counter={x,z:z-2.4};
     shop.hasClerk=!clearMarket;
     const styleIndex=clerkStyle++;
