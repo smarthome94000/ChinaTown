@@ -21,6 +21,12 @@ export const shops=[
 ['Good Fortune Florist','吉祥花店','Orchids · $15','Chrysanthemums · $8','The flowers are especially lovely today.'],
 ['Moon Bridge Café','月橋咖啡','Milk tea · $5','Sesame pastry · $4','Hello, neighbor. Take your time.']
 ].map(([name,han,a,b,greeting],row)=>({name,han,items:[a,b],greeting,row,x:GATE_X-20,z:-row*STEP_Z-8}));
+// The three additional walk-in merchants at Bush & Grant. The original eight remain first.
+shops.push(
+ {corner:'NE',row:GATE_ROW,col:GATE_COL,half:0,slot:0,name:'General Supplies',han:'日用雜貨',items:['Notebook · $3','Reusable bag · $5'],greeting:'Welcome! Browse our everyday supplies.',x:GATE_X+18,z:BUSH_Z-27},
+ {corner:'SW',row:GATE_ROW-1,col:GATE_COL-1,half:1,slot:2,name:'Noodle House',han:'手工麵館',items:['Handmade noodles · $12','Tea · $3'],greeting:'Welcome! Our noodles are made fresh.',x:GATE_X-18,z:BUSH_Z+27},
+ {corner:'SE',row:GATE_ROW-1,col:GATE_COL,half:1,slot:0,name:'Bookstore',han:'中華書店',items:['Neighborhood guide · $8','Calligraphy book · $12'],greeting:'Welcome! Take your time exploring our books.',x:GATE_X+18,z:BUSH_Z+27}
+);
 export function identify(x,z){return northSouth[Math.max(0,Math.min(COLS,Math.round(x/STEP_X)))]+' & '+eastWest[Math.max(0,Math.min(ROWS,Math.round(-z/STEP_Z)))];}
 export const bounds={minX:-14,maxX:CITY_WIDTH+14,minZ:-CITY_DEPTH-14,maxZ:26};
 export const clamp=(v,min,max)=>Math.min(max,Math.max(min,v));
