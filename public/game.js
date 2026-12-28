@@ -153,7 +153,8 @@ function marketGlass(x,y,z,w,h,d){
   bar(u,0,rail,h-2*rail);
  }
 }
-const marketFloorY=.19+.08/2+.012; // slab top plus carpet thickness
+const marketSlabTop=.19+.08/2;
+const marketFloorY=marketSlabTop+.0254; // one inch above the highest slab
 function marketRug(x,z,w,d){
  const canvas=document.createElement('canvas'),scale=1536/Math.max(w,d);
  const W=canvas.width=Math.round(w*scale),H=canvas.height=Math.round(d*scale);
@@ -181,6 +182,11 @@ function marketRug(x,z,w,d){
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  const rug=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map,roughness:1}));
  rug.name='Golden Harvest wall-to-wall chess carpet';
+ // Close the edge where the slab ends and the lower shop floor continues.
+ const baseY=.17,backY=marketFloorY-.002;
+ const backing=new T.Mesh(new T.BoxGeometry(w,backY-baseY,d),new T.MeshStandardMaterial({color:'#86b9d6',roughness:1}));
+ backing.position.set(x,(backY+baseY)/2,z);scene.add(backing);
+ rug.material.polygonOffset=true; rug.material.polygonOffsetFactor=-1; rug.material.polygonOffsetUnits=-1;
  rug.rotation.x=-Math.PI/2;rug.position.set(x,marketFloorY,z);scene.add(rug);
  function recolor(dark,light){
   for(let r=0;r<16;r++)for(let c=0;c<16;c++){
