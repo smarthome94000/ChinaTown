@@ -6,7 +6,7 @@ import {createCyberTrio} from './task21-cyber-trio.js';
 import {createCornerCleaners,sutterCornerCap} from './grant-cleaners.js';
 import {createLongWalkerAnimation} from './long-walker.js';
 import {createStreetAnimation} from './street-animation.js';
-import {task21Roster,advanceStreetWalkers} from './task21-pedestrian-roster.js';
+import {cityRoster,advanceStreetWalkers} from './task21-pedestrian-roster.js';
 import {createKings} from './king.js';
 import * as T from './vendor/three.module.js';
 import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
@@ -617,7 +617,7 @@ const retiredPedestrianCount=Math.round(COLS*ROWS*1.5);
 let retiredPedestrianSpeedTotal=0;
 for(let i=0;i<retiredPedestrianCount;i++){rand();retiredPedestrianSpeedTotal+=.65+rand()*.7;}
 const legacyMeanWalkerSpeed=retiredPedestrianSpeedTotal/retiredPedestrianCount;
-const streetWalkers=task21Roster(batches.get(sidewalk));
+const streetWalkers=cityRoster(batches.get(sidewalk));
 let streetTime=0;
 advanceStreetWalkers(streetWalkers,streetTime);
 let animateStreet;

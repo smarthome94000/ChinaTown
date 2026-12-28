@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {fleetPlan,trafficPose} from '../public/traffic.js';
 import {createCrossingController,carsOverlap,carHitsPerson,NPC_GAPS_FT} from '../public/task26-crossings.js';
 import {trioRoster,trioPose} from '../public/task21-cyber-trio.js';
-import {task21Roster,advanceStreetWalkers} from '../public/task21-pedestrian-roster.js';
+import {cityRoster,advanceStreetWalkers} from '../public/task21-pedestrian-roster.js';
 import {makeBlueWalkers,makeAdditionalWalkers,advanceBlockWalker} from '../public/block-walker-routes.js';
 import {newCharacterRoster,advanceNewCharacter} from '../public/task21-new-characters.js';
 import {createLongWalker,advanceProtectedLongWalker} from '../public/long-walker.js';
@@ -31,7 +31,7 @@ test('pedestrian stops at curb for approaching car and resumes when clear',()=>{
  assert.ok(a.motionTime>0);assert.equal(a.crossingState,'crossing');
 });
 test('actual forty-car network and populated pedestrian routes avoid overlap for five simulated minutes',()=>{
- const cars=fleetPlan(),c=createCrossingController(cars),random=rng(),trio=trioRoster(),street=task21Roster([],random),blocks=[...makeBlueWalkers(random),...makeAdditionalWalkers(random)],newChars=newCharacterRoster([],random),long=createLongWalker(random),kings=kingRoutes().map(route=>({route}));
+ const cars=fleetPlan(),c=createCrossingController(cars),random=rng(),trio=trioRoster(),street=cityRoster([],random),blocks=[...makeBlueWalkers(random),...makeAdditionalWalkers(random)],newChars=newCharacterRoster([],random),long=createLongWalker(random),kings=kingRoutes().map(route=>({route}));
  let waits=0,total=0,lowest=Infinity;const moved=cars.map(()=>0);
  for(let i=0;i<6000;i++){
   c.begin();
@@ -138,4 +138,22 @@ test('stopped followers keep stable randomized 3 to 5 foot bumper gaps',()=>{
   assert.ok(feet>=i+1.98&&feet<=i+2.3,String(feet));
   assert.equal(cars[i].moved,0);
  }
+});
+
+import {inRoad} from '../public/task26-crossings.js';
+test('Year One Pedestrians has 366 walkers and fresh regular sidewalk starts',()=>{
+ const random=rng();
+ const count=makeBlueWalkers().length+makeAdditionalWalkers().length+kingRoutes().length+
+  trioRoster().filter(a=>a.spec.walk).length+newCharacterRoster().filter(a=>a.kind==='Baby Number Three').length+2; // Jedi and cobalt
+ const starts=new Set();
+ for(let run=0;run<20;run++){
+  const crowd=cityRoster([],random);
+  assert.equal(crowd.length+count,366);
+  advanceStreetWalkers(crowd,0);
+  assert.equal(crowd.filter(a=>inRoad(a)).length,0);
+  const positions=crowd.map(a=>[a.x,a.z].join(','));
+  assert.equal(new Set(positions).size,crowd.length);
+  starts.add(positions.join('|'));
+ }
+ assert.equal(starts.size,20);
 });
