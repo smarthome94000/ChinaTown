@@ -70,6 +70,20 @@ export function createCrossingController(cars,random=Math.random){
   for(const [other,p] of prior)if(!seen.has(other)&&blocks(other,p))return true;
   return false;
  }
+ // Cache swept vehicle bounds for each straight segment and each turn facet.
+ // Include the pedestrian radius and the same clearance used by advance().
+ const corridors=[...new Set(cars.map(c=>c.route))].flatMap(route=>route.segments.map(({a,dx,dz,l})=>{
+  const x=Math.abs(dx)/l,z=Math.abs(dz)/l;
+  const padX=L*x+W*z+P+.26*(x+z),padZ=L*z+W*x+P+.26*(x+z);
+  return [a[0]+Math.min(0,dx)-padX,a[0]+Math.max(0,dx)+padX,
+          a[1]+Math.min(0,dz)-padZ,a[1]+Math.max(0,dz)+padZ];
+ }));
+ function independent(key,p,acrossX){
+  const [col,row]=key.split(':').map(Number);
+  const x=acrossX?col*STEP_X:p.x,z=acrossX?p.z:-row*STEP_Z;
+  const w=acrossX?nsRules[col].half+.55:0,h=acrossX?0:ewRules[row].half+.55;
+  return !corridors.some(([left,right,top,bottom])=>left<=x+w&&right>=x-w&&top<=z+h&&bottom>=z-h);
+ }
  const waiting=new WeakMap(),crossings=new Map(),active=new WeakMap();
  let frame=0;
  function gate(key){
@@ -122,8 +136,10 @@ export function createCrossingController(cars,random=Math.random){
    const onRoad=inRoad(current),enter=!onRoad&&inRoad(next);
    const key=active.get(agent)??(enter?crossingKey(current,next):null);
    if(!onRoad&&!active.has(agent)&&follows(agent,current,next,ux,uz))stop=true;
-   let managed=false;
-   if(!stop&&key!==null&&key!==undefined){
+   // A clear sidewalk crossing never requests or holds the intersection.
+   const free=enter&&key!=null&&!active.has(agent)&&independent(key,next,Math.abs(dx)>Math.abs(dz));
+   let managed=free;
+   if(!free&&!stop&&key!==null&&key!==undefined){
     const g=gate(key);managed=true;
     if(g.ped===agent){g.lastPedFrame=frame;}
     else{

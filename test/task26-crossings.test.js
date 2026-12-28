@@ -129,3 +129,25 @@ test('wallward pairs on narrow, wide and Commercial sidewalks leave a foot betwe
   }
  }
 });
+
+test('Grant crossings allow opposing walkers together on the clear sides of Bush and Broadway',()=>{
+ for(const [z,free] of [[-68.5,true],[-91.5,false],[-731.5,true],[-708.5,false]]){
+  const cars=fleetPlan(),ctl=createCrossingController(cars);
+  ctl.begin();
+  const cross=side=>ctl.allow({},{x:270+side*4.56,z},{x:270+side*4.51,z});
+  const a=cross(-1),b=cross(1);
+  assert.equal(a&&b,free,'z='+z);
+ }
+});
+test('parallel car inside junction does not block either direction or acquire a pedestrian hold',()=>{
+ const route={length:500,segments:[{a:[0,-78],dx:500,dz:0,start:0,l:500}]};
+ const car={route,distance:270,speed:8},ctl=createCrossingController([car]);
+ const walkers=[{},{}];
+ for(let i=0;i<160;i++){
+  ctl.begin();
+  walkers.forEach((a,k)=>ctl.clock(a,.05,t=>({x:270+(k?1:-1)*(4.56-t*1.5),z:-68.5})));
+  ctl.advance(.05);
+  assert.ok(car.moved>0);
+ }
+ for(const a of walkers)assert.ok(a.motionTime>7.99);
+});
