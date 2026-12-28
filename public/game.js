@@ -211,13 +211,14 @@ function chessMenuAvailable(){
 }
 function chessOpen(){return !$('panel').hidden&&marketChess?.panel.isConnected}
 
-function building(x,z,w,d,h,color,shop,front=1,side=0){
+function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h){
   // Use consistent rectangular procedural buildings; imported curved shells are excluded.
   const face=z+d/2*front, back=z-d/2*front, upper=h-3.8;
   const clearMarket=shop?.name==='Golden Harvest Market'&&shop.row===GATE_ROW&&front===1&&side===1;
+  const clearCorner=Boolean(shop?.corner),clearStreet=clearMarket||clearCorner;
   box(x,3.8+upper/2,z,w,upper,d,color);box(x,h+.22,z,w+.6,.44,d+.6,'#5c5950');box(x,h+.65,z,w-.5,.45,d-.5,'#746d5e');box(x,3.85,face,w+.18,.30,.32,'#d5c4a1');
   if(shop){
-    box(x,1.9,back,w,3.8,.45,color);box(x-w/2,1.9,z,.45,3.8,d,color);if(clearMarket)marketGlass(x+w/2,1.9,z,.45,3.8,d);else box(x+w/2,1.9,z,.45,3.8,d,color);rect(x,back,w,.5);rect(x-w/2,z,.5,d);rect(x+w/2,z,.5,d);
+    box(x,1.9,back,w,3.8,.45,color);for(const s of [-1,1]){if(clearStreet&&s===side)marketGlass(x+s*w/2,1.9,z,.45,3.8,d);else box(x+s*w/2,1.9,z,.45,3.8,d,color);}rect(x,back,w,.5);rect(x-w/2,z,.5,d);rect(x+w/2,z,.5,d);
     if(!clearMarket)box(x,.095,z,w-.5,.15,d-.5,'#bb9c6e');box(x,1.2,face,w-5,2.4,.25,'#49645d'); // split front into open doorway
     // door is at center; replace solid visual with separate display sections
     const arr=batches.get('#49645d');arr.pop();
@@ -226,30 +227,33 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
         // Reserve the original photo assignments without rendering the opaque pictures.
         storefrontPhotos.capture(px,1.45,face,(w-3)/2,2.9,.20,'#638b8e');
         marketGlass(px,1.9,face,(w-3)/2,3.8,.20);
-      }else box(px,1.45,face,(w-3)/2,2.9,.20,'#638b8e');
+      }else if(clearCorner)marketGlass(px,1.9,face,(w-3)/2,3.8,.20);else box(px,1.45,face,(w-3)/2,2.9,.20,'#638b8e');
     }
     rect(x-(w+3)/4,face,(w-3)/2,.3);rect(x+(w+3)/4,face,(w-3)/2,.3);
-    if(!clearMarket){box(x,0.55,z-4,5,1.1,1.2,'#81583c');box(x,1.13,z-4,5.2,.15,1.35,'#d3ac76');rect(x,z-4,5.2,1.35);}
-    const shelfX=clearMarket?x-w/2+1.1:x-7;
-    for(let k=0;k<4;k++){box(shelfX,1.35+k*.65,z-4,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(shelfX,1.55+k*.65,z-5.6+q*.7,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
-    rect(shelfX,z-4,1.3,4);
-    if(!clearMarket){box(x+7,.65,z-4,2,1.3,3,'#9d563b');rect(x+7,z-4,2,3);}
+    if(!clearMarket){box(x,0.55,z-4*front,5,1.1,1.2,'#81583c');box(x,1.13,z-4*front,5.2,.15,1.35,'#d3ac76');rect(x,z-4*front,5.2,1.35);}
+    const shelfX=clearMarket?x-w/2+1.1:clearCorner?x-side*(w/2-1.1):x-7;
+    for(let k=0;k<4;k++){box(shelfX,1.35+k*.65,z-4*front,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(shelfX,1.55+k*.65,z+(-5.6+q*.7)*front,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
+    rect(shelfX,z-4*front,1.3,4);
+    if(!clearMarket){box(x+(clearCorner?side:1)*7,.65,z-4*front,2,1.3,3,'#9d563b');rect(x+(clearCorner?side:1)*7,z-4*front,2,3);}
     if(clearMarket){addMarketWallArt(T,scene,x,z,w,d,marketFloorY);const rug=marketRug(x,z+.0625,w-.45,d-.325);const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z,marketFloorY,rug);rect(center.x,center.z,.762,.762);}
-    shop.entry={x,z:face+1.6};shop.counter={x,z:z-2.4};
+    shop.entry={x,z:face+front*1.6};shop.counter={x,z:z-2.4*front};if(clearCorner){shop.x=x;shop.z=z;shop.front=front;}
     shop.hasClerk=!clearMarket;
-    const styleIndex=clerkStyle++;
-    if(shop.hasClerk)clerks.push({role:'clerk',styleIndex,x,y:.15,z:z-5.2,yaw:Math.PI});
+    const styleIndex=clearCorner?8+['NE','SW','SE'].indexOf(shop.corner):clerkStyle++;
+    if(shop.hasClerk)clerks.push({role:'clerk',styleIndex,x,y:.15,z:z-5.2*front,yaw:front===1?Math.PI:0});
   }else{box(x,1.9,z,w,3.8,d,'#77736a');rect(x,z,w,d);for(const bay of storefrontBays(w,Math.round(x+z))){const px=x+bay.center;box(px,1.45,face,bay.width,2.7,.17,'#47605d');box(px,1.45,face+front*.12,.13,2.7,.1,'#a6a59b');}
     if(front===1){rand();rand();} // preserve seeded building appearance
   }
+  // New walk-in lots consume the exact pre-upgrade random draws of their old exterior.
+  if(clearCorner&&front===1){rand();rand();}
   rand(); // preserve the seeded neighborhood layout
   for(const p of canopyParts(x,z,w,d,'z',front))box(...p);
-  if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts){if(clearMarket&&p[1]+p[4]/2<3){storefrontPhotos.capture(...p);continue;}box(...p);}}
-  addBusinessSigns(businessFor(x,z,shop),x,z,w,d,front,side);
+  if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts){if(clearStreet&&p[1]+p[4]/2<3){if(clearMarket)storefrontPhotos.capture(...p);continue;}box(...p);}}
+  addBusinessSigns(businessFor(x,z,shop),x,z,w,d,front,clearCorner?0:side);
+   const floorRolls=Array.from({length:Math.floor((legacyHeight-4)/3)},()=>rand());
   for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
-    if(rand()>.55&&allowBusinessBalcony(x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
+    if(!clearCorner&&floorRolls[floor]>.55&&allowBusinessBalcony(x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
   }
-  for(let k=0;k<Math.floor(w/4);k++)box(x-w/2+2+k*4,h-.23,face+.09,2.8,.22,.23,'#d5c4a0');
+  for(let k=0;k<Math.floor(w/4);k++)box(x-w/2+2+k*4,h-.23,face+(clearCorner?front*.09:.09),2.8,.22,.23,'#d5c4a0');
   box(x+5,h+1.05,z-3,3.2,1.2,3,'#6a6c66');
 }
 
@@ -490,7 +494,18 @@ function model465Grant(x,z,w,d){
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const lot of alleyLots(alley))box(lot.x,.19,cz,lot.width,.08,50,'#a49887');}else if(isCommercial){for(const s of [-1,1]){box(cx,.07,cz+s*18,74,.20,28,sidewalk);const f=frontage(row,s<0?1:0,true);box(cx-3.5,.19,f.center,67,.08,f.depth,'#a49887');}}else{box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');}
  // Between Grant and Kearny: close building gaps from Sutter to Sacramento and Pacific to Vallejo only.
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),x=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),w=lot?lot.width:closeSideGap?27:20,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),shop=col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops[row]:null;const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;storefrontPhotos.begin(x,z,!(row===3&&f===0&&col===GATE_COL&&k===0),shop);if(shop&&(row===3||alley)){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}building(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(!isCommercial)closeRearGap(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),x=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),w=lot?lot.width:closeSideGap?27:20,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),cornerShop=shops.find(s=>s.corner&&s.row===row&&s.col===col&&s.half===f&&s.slot===k),shop=cornerShop||(col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops.find(s=>!s.corner&&s.row===row):null);const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;storefrontPhotos.begin(x,z,!(row===3&&f===0&&col===GATE_COL&&k===0),cornerShop?null:shop,Boolean(cornerShop));if(shop&&(row===3||alley)){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(cornerShop){
+    // Match Golden Harvest's 23 m cream, flat-roof building; only Bush-facing entrance is open.
+    // Reserve old decorative photos so the rest of Chinatown retains its exact storefronts.
+    const front=f?-1:1,side=streetSide(k),face=z+front*buildingDepth/2;
+    for(const bay of storefrontBays(w,Math.round(x+z)))storefrontPhotos.capture(x+bay.center,1.45,face,bay.width,2.7,.17,'#47605d');
+    for(const p of sideStorefront(x,z,w,buildingDepth,side).parts)storefrontPhotos.capture(...p);
+    storefrontPhotos.end();
+    building(x,z,w,buildingDepth,23,'#e4e0d5',shop,front,side,corner?14:h);
+    closeRearGap(x,z,w,buildingDepth,23,'#e4e0d5',front);
+    continue;
+   }
+   building(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(!isCommercial)closeRearGap(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
  storefrontPhotos.end();
  // Every east-west street's black lamps sit six inches (.1524m) beyond the curb,
  // measured from the road-facing base extent (.1902m). Grant's lamps are separate.
