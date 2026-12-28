@@ -1,3 +1,4 @@
+import {addMarketWallArt} from './market-wall-art.js';
 import {createMarketTV} from './market-tv.js';
 import {createMarketChess,marketChessPlacement} from './market-chess-table.js';
 import {createNewCharacters} from './task21-new-characters.js';
@@ -233,7 +234,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
     for(let k=0;k<4;k++){box(shelfX,1.35+k*.65,z-4,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(shelfX,1.55+k*.65,z-5.6+q*.7,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
     rect(shelfX,z-4,1.3,4);
     if(!clearMarket){box(x+7,.65,z-4,2,1.3,3,'#9d563b');rect(x+7,z-4,2,3);}
-    if(clearMarket){const rug=marketRug(x,z+.0625,w-.45,d-.325);const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z,marketFloorY,rug);rect(center.x,center.z,.762,.762);}
+    if(clearMarket){addMarketWallArt(T,scene,x,z,w,d,marketFloorY);const rug=marketRug(x,z+.0625,w-.45,d-.325);const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z,marketFloorY,rug);rect(center.x,center.z,.762,.762);}
     shop.entry={x,z:face+1.6};shop.counter={x,z:z-2.4};
     shop.hasClerk=!clearMarket;
     const styleIndex=clerkStyle++;
