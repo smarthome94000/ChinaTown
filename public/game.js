@@ -156,7 +156,7 @@ function marketGlass(x,y,z,w,h,d){
 function marketRug(x,z,w,d){
  const canvas=document.createElement('canvas'),scale=1536/Math.max(w,d);
  const W=canvas.width=Math.round(w*scale),H=canvas.height=Math.round(d*scale);
- const ctx=canvas.getContext('2d'),cell=Math.floor(Math.min(W,H)/20);
+ const ctx=canvas.getContext('2d'),cell=Math.round(((w+d)/2-2*3.048)*scale/16);
  ctx.fillStyle='#b5ddf5';ctx.fillRect(0,0,W,H);
  ctx.strokeStyle='#86b9d6';ctx.lineWidth=5;ctx.strokeRect(6,6,W-12,H-12);
  const left=Math.round(W/2)-8*cell,top=Math.round(H/2)-8*cell;
@@ -181,6 +181,7 @@ function marketRug(x,z,w,d){
  const rug=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshStandardMaterial({map,roughness:1}));
  rug.name='Golden Harvest wall-to-wall chess carpet';
  rug.rotation.x=-Math.PI/2;rug.position.set(x,.182,z);scene.add(rug);
+ return {x,z,w,d,stepX:cell*w/W,stepZ:cell*d/H};
 }
 let marketChess=null;
 function building(x,z,w,d,h,color,shop,front=1,side=0){
@@ -202,10 +203,11 @@ function building(x,z,w,d,h,color,shop,front=1,side=0){
     }
     rect(x-(w+3)/4,face,(w-3)/2,.3);rect(x+(w+3)/4,face,(w-3)/2,.3);
     if(!clearMarket){box(x,0.55,z-4,5,1.1,1.2,'#81583c');box(x,1.13,z-4,5.2,.15,1.35,'#d3ac76');rect(x,z-4,5.2,1.35);}
-    for(let k=0;k<4;k++){box(x-7,1.35+k*.65,z-4,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(x-7,1.55+k*.65,z-5.6+q*.7,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
-    rect(x-7,z-4,1.3,4);
+    const shelfX=clearMarket?x-w/2+1.1:x-7;
+    for(let k=0;k<4;k++){box(shelfX,1.35+k*.65,z-4,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(shelfX,1.55+k*.65,z-5.6+q*.7,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
+    rect(shelfX,z-4,1.3,4);
     if(!clearMarket){box(x+7,.65,z-4,2,1.3,3,'#9d563b');rect(x+7,z-4,2,3);}
-    if(clearMarket){marketRug(x,z+.0625,w-.45,d-.325);const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z,.182);rect(center.x,center.z,.762,.762);}
+    if(clearMarket){const rug=marketRug(x,z+.0625,w-.45,d-.325);const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z,.182,rug);rect(center.x,center.z,.762,.762);}
     shop.entry={x,z:face+1.6};shop.counter={x,z:z-2.4};
     shop.hasClerk=!clearMarket;
     const styleIndex=clerkStyle++;
@@ -814,6 +816,40 @@ window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||selectRideS
 window.addEventListener('keyup',e=>pressed.delete(e.code));window.addEventListener('blur',()=>pressed.clear());
 renderer.domElement.addEventListener('click',()=>{if(started&&mode!=='orbit'&&$('panel').hidden&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){if(riding){rideYaw-=e.movementX*.0023;ridePitch=clamp(ridePitch-e.movementY*.0023,-1.45,1.45);}else{yaw-=e.movementX*.0023;pitch=clamp(pitch-e.movementY*.0023,-1.27,1.27);}}});
+const chessRay=new T.Raycaster();
+let chessHold=null;
+function chessTarget(e,controller){
+ if(!started||riding||mode==='orbit'||!$('panel').hidden||!marketChess?.hit)return;
+ if(controller){
+  chessRay.ray.origin.setFromMatrixPosition(controller.matrixWorld);
+  chessRay.ray.direction.set(0,0,-1).transformDirection(controller.matrixWorld);
+ }else{
+  const b=renderer.domElement.getBoundingClientRect();
+  chessRay.setFromCamera(document.pointerLockElement?{x:0,y:0}:{x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},camera);
+ }
+ return marketChess.hit(chessRay);
+}
+function chessDown(e,controller){
+ if(chessHold||(!controller&&e.button!==0))return;
+ const pt=chessTarget(e,controller);
+ if(!pt)return;
+ const game=marketChess.game;
+ game.choose(...pt);
+ if(game.selected)chessHold={id:controller||e.pointerId,p:game.selected};
+}
+function chessUp(e,controller){
+ if(!chessHold||chessHold.id!==(controller||e.pointerId))return;
+ const {p}=chessHold;chessHold=null;
+ const pt=chessTarget(e,controller);
+ if(pt&&(p.x!==pt[0]||p.y!==pt[1]))marketChess.game.drop(p,pt);
+}
+renderer.domElement.addEventListener('pointerdown',e=>chessDown(e));
+window.addEventListener('pointerup',e=>chessUp(e));
+for(const type of ['blur','pointercancel'])window.addEventListener(type,()=>{chessHold=null});
+for(const controller of xrControllers){
+ controller.addEventListener('selectstart',e=>chessDown(e,controller));
+ controller.addEventListener('selectend',e=>chessUp(e,controller));
+}
 let drag=null;renderer.domElement.addEventListener('pointerdown',e=>{if(mode==='orbit'||e.pointerType==='touch'){drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};if(mode==='orbit'){orbitAngle-=dx*.006;orbitZoom=clamp(orbitZoom+dy*1.4,80,Math.max(1600,fitOrbit()*1.5));}else if(riding){rideYaw-=dx*.006;ridePitch=clamp(ridePitch-dy*.006,-1.45,1.45);}else{yaw-=dx*.006;pitch=clamp(pitch-dy*.006,-1.2,1.2);}});renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);renderer.domElement.addEventListener('wheel',e=>{if(mode==='orbit'){e.preventDefault();orbitZoom=clamp(orbitZoom+e.deltaY*.6,80,Math.max(1600,fitOrbit()*1.5));}},{passive:false});
 document.querySelectorAll('[data-move]').forEach(b=>{const a=b.dataset.move;const stop=()=>touch.delete(a);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch.add(a);};b.onpointerup=stop;b.onpointercancel=stop;});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(mode==='orbit')orbitZoom=fitOrbit();renderer.setSize(innerWidth,innerHeight);});
@@ -1177,7 +1213,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(riding){near=null;updateRide();}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back')),s=Number(active('right'))-Number(active('left')),spd=(active('run')?7:3.7)*dt/(Math.hypot(f,s)||1);let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
- near=marketChess&&Math.hypot(pos.x-marketChess.x,pos.z-marketChess.z)<1.8?marketChess:realLocations.find(p=>Math.hypot(pos.x-p.entry.x,pos.z-p.entry.z)<4.5||Math.hypot(pos.x-p.x,pos.z-(p.z-15))<6)||shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near;if(near)$('prompt').textContent=keyName(keys.interact)+' · '+near.name+(near===marketChess?' — Play chess':near.id?' — View building information':near.hasClerk?' — View menu / greet clerk':' — View menu');const availableCar=nearestRideCar();if(availableCar&&!near){$('prompt').hidden=false;$('prompt').textContent=keyName(keys.interact)+' · Ride '+availableCar.name;}
+ near=marketChess&&Math.hypot(pos.x-marketChess.x,pos.z-marketChess.z)<1.8?marketChess:realLocations.find(p=>Math.hypot(pos.x-p.entry.x,pos.z-p.entry.z)<4.5||Math.hypot(pos.x-p.x,pos.z-(p.z-15))<6)||shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near;if(near)$('prompt').textContent=keyName(keys.interact)+' · '+near.name+(near===marketChess?' — Chess options / undo':near.id?' — View building information':near.hasClerk?' — View menu / greet clerk':' — View menu');const availableCar=nearestRideCar();if(availableCar&&!near){$('prompt').hidden=false;$('prompt').textContent=keyName(keys.interact)+' · Ride '+availableCar.name;}
  }
  else{$('prompt').hidden=true;near=null;}
  if(renderer.xr.isPresenting){player.visible=false;}
