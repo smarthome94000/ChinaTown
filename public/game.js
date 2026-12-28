@@ -12,7 +12,7 @@ import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
 import {xrEnvironment,probeVR,requestVR,vrMessage,vrError,createXRContext,prepareXRGraphics} from './vr-session.js';
 import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement,allowBusinessBalcony} from './business-signs.js';
 import {loadSignFont} from './sign-font.js';
-import {canopyParts,sideStorefront,streetSide} from './storefront.js';
+import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
 import {makeAutonomousCar} from './autonomous-car.js';
 import {createNpcCrowd} from './npc-crowd.js';
@@ -246,8 +246,9 @@ function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h){
   // New walk-in lots consume the exact pre-upgrade random draws of their old exterior.
   if(clearCorner&&front===1){rand();rand();}
   rand(); // preserve the seeded neighborhood layout
-  for(const p of canopyParts(x,z,w,d,'z',front))box(...p);
-  if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts){if(clearStreet&&p[1]+p[4]/2<3){if(clearMarket)storefrontPhotos.capture(...p);continue;}box(...p);}}
+  // Only the eleven interactive merchant shops are awning-free; other storefronts keep their trim.
+   if(!shop)for(const p of canopyParts(x,z,w,d,'z',front))box(...p);
+  if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts){if(shop&&(p[6]===CANOPY_RED||p[6]===CANOPY_WHITE))continue;if(clearStreet&&p[1]+p[4]/2<3){if(clearMarket)storefrontPhotos.capture(...p);continue;}box(...p);}}
   addBusinessSigns(businessFor(x,z,shop),x,z,w,d,front,clearCorner?0:side);
    const floorRolls=Array.from({length:Math.floor((legacyHeight-4)/3)},()=>rand());
   for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
