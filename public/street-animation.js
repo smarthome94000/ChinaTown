@@ -1,10 +1,11 @@
+import {lane} from './walking-lanes.js';
 import {kingPose} from './king-routes.js';
 import {STEP_Z} from './layout.js';
 
 async function addJedi(T,scene,agents,loader){
  const base=agents.find(a=>a.route.name==='Grant Ave');
  if(!base)return;
- const route={...base.route,start:STEP_Z+18,speed:1.2,reverse:true};
+ const route={...lane(base.route),start:STEP_Z+18,speed:1.2,reverse:true};
  const map=await loader.loadAsync(new URL('./walk/jedi.webp',import.meta.url).href);
  map.colorSpace=T.SRGBColorSpace;
  map.generateMipmaps=false;
@@ -73,4 +74,3 @@ export async function createStreetAnimation(T,scene,agents,loader=new T.TextureL
   }
  };
 }
-

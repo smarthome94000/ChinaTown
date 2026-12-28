@@ -1,3 +1,4 @@
+import {laneCoordinate} from './walking-lanes.js';
 import {GLTFLoader} from './vendor/loaders/GLTFLoader.js';
 import {makeBlueSkin} from './blue-walker-skin.js';
 import {AVATAR_NAMES,makeBlueWalkers,makeAdditionalWalkers,advanceBlockWalker} from './block-walker-routes.js';
@@ -34,6 +35,7 @@ export async function createBlockWalkers(T,scene){
    models.set(name,gltf.scene);
   }catch(e){console.warn('Block avatar unavailable: '+name,e);}
  }));
+ for(const a of all){a.fixed=laneCoordinate(a.fixed,a.axis==='z');advanceBlockWalker(a,0);}
  const template=models.get('M01_Wei')??models.values().next().value;
  if(!template)throw Error('No block-avatar models loaded');
  const blueMaterial=new T.MeshStandardMaterial({map:makeBlueSkin(T),roughness:1,metalness:0});
@@ -45,4 +47,3 @@ export async function createBlockWalkers(T,scene){
  const update=(dt,controller)=>{for(const a of all){if(controller)controller.mutable(a,dt,advanceBlockWalker);else advanceBlockWalker(a,dt);}for(const b of batches)b.update();};
  update(0);return {update,blues,others};
 }
-

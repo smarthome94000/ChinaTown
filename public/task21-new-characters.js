@@ -1,13 +1,14 @@
+import {lane,shift} from './walking-lanes.js';
 import {northSouth,eastWest} from './layout.js';
 import {sidewalkRoutes,kingPose} from './king-routes.js';
 import {longWalkerRoute,advanceLongWalker,walkerPose,advanceProtectedLongWalker} from './long-walker.js';
 export const BABY_HEIGHT=28*.0254, RIDER_BODY_HEIGHT=69*.0254, RIDER_PLATFORM_HEIGHT=5*.0254;
-export function newCharacterRoster(sidewalks=[],random=Math.random){
+export function newCharacterRoster(sidewalks=[],random=Math.random,lanes=false){
  const group=(names,kind,min,max)=>sidewalkRoutes(names,sidewalks,true).map((base,i)=>({
-  id:kind+'-'+(i+1),kind,route:{...base,start:base.lo+(base.hi-base.lo)*(.04+.92*random()),reverse:random()<.5,speed:min+(max-min)*random()},phase:random(),long:false
+  id:kind+'-'+(i+1),kind,route:{...(lanes&&kind==='Baby Number Three'?lane(base,true):base),start:base.lo+(base.hi-base.lo)*(.04+.92*random()),reverse:random()<.5,speed:min+(max-min)*random()},phase:random(),long:false
  }));
  const extra=(kind,count,min,max)=>{
-  const route=longWalkerRoute(),speed=min+(max-min)*random();
+  const route=longWalkerRoute(undefined,lanes&&kind==='Baby Number Three'?shift(true):0),speed=min+(max-min)*random();
   return {id:kind+'-'+count,kind,long:true,phase:random(),walker:{route,distance:random()*route.length,walkDistance:random()*1.5,speed}};
  };
  return [...group(eastWest,'Baby Number Three',.65,.85),extra('Baby Number Three',12,.65,.85),
@@ -42,7 +43,7 @@ export async function createNewCharacters(T,scene,sidewalks){
  const build=(im,rects)=>[...rects.map(r=>cut(T,im,r)),...rects.slice(1,4).reverse().map(r=>cut(T,im,r,true))];
  const babyViews=build(baby,babyRects),riderViews=build(rider,riderRects);
  const walkViews=[false,true].map(flip=>Array.from({length:8},(_,i)=>cut(T,walk,[(i%4)*256,Math.floor(i/4)*256+6,256,245],flip)));
- const agents=newCharacterRoster(sidewalks),eye=new T.Vector3();
+ const agents=newCharacterRoster(sidewalks,Math.random,true),eye=new T.Vector3();
  for(const a of agents){
   const {geo,mat}=(a.kind==='Black Rider'?riderViews:babyViews)[0];
   a.mesh=new T.Mesh(geo,mat);a.mesh.name=a.id;scene.add(a.mesh);
@@ -64,4 +65,3 @@ export async function createNewCharacters(T,scene,sidewalks){
  }
  return {agents,update};
 }
-

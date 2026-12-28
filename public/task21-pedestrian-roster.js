@@ -1,3 +1,4 @@
+import {lane} from './walking-lanes.js';
 import {northSouth,eastWest} from './layout.js';
 import {commercial} from './road-rules.js';
 import {sidewalkRoutes,kingPose} from './king-routes.js';
@@ -39,3 +40,37 @@ export function advanceStreetWalkers(agents,time,controller,dt=0){
  }
 }
 
+
+// Add ordinary walkers without duplicating the separately managed characters.
+import {inRoad} from './task26-crossings.js';
+export function cityRoster(sidewalks=[],random=Math.random){
+ const agents=task21Roster(sidewalks,random);
+ const groups=new Map();
+ for(const a of agents){
+  if(!groups.has(a.route.name))groups.set(a.route.name,[]);
+  groups.get(a.route.name).push(a);
+ }
+ // Use long streets for extra walkers. Commercial has only a short sidewalk.
+ const streets=[...groups.values()].filter(group=>group[0].route.name!==commercial.name);
+ const offset=Math.floor(random()*streets.length);
+ for(let i=0;i<183;i++){
+  const group=streets[(offset+i)%streets.length];
+  const base=group[Math.floor(random()*CHARACTER_IDS.length)];
+  const a={...base,look:{...base.look},route:{...base.route,reverse:random()<.5}};
+  group.push(a);agents.push(a);
+ }
+ // Spread each street across walkable positions, skipping crossings and alleys.
+ for(const group of groups.values()){
+  for(const a of group)a.route=lane(a.route,true);
+  const route=group[0].route,slots=[];
+  for(let p=route.lo+1;p<route.hi-1;p+=.5){
+   const point=route.ns?{x:route.fixed,z:-p}:{x:p,z:route.fixed};
+   if(!inRoad(point,.85))slots.push(p);
+  }
+  if(slots.length<group.length)throw Error('Insufficient sidewalk on '+route.name);
+  group.forEach((a,i)=>{
+   a.route.start=slots[Math.floor((i+.15+.7*random())*slots.length/group.length)];
+  });
+ }
+ return agents;
+}

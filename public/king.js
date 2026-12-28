@@ -1,3 +1,4 @@
+import {lane} from './walking-lanes.js';
 import {kingRoutes,kingPose,kingView,KING_HEIGHT} from './king-routes.js';
 
 // Visible bounds in the 1536 x 1024 transparent sheet, clockwise from front.
@@ -20,7 +21,7 @@ export async function createKings(T,scene,sidewalks){
   }
   return geometry;
  });
- const walkers=kingRoutes(sidewalks).map(route=>{
+ const walkers=kingRoutes(sidewalks).map(r=>lane(r)).map(route=>{
   const mesh=new T.Mesh(frames[0],material);
   mesh.name='King · '+route.name;
   scene.add(mesh);
@@ -43,4 +44,3 @@ export async function createKings(T,scene,sidewalks){
   }
  };
 }
-

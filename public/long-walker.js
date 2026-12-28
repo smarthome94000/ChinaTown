@@ -1,3 +1,4 @@
+import {shift} from './walking-lanes.js';
 import {WAYMO_WAYPOINTS} from './traffic.js';
 import {STEP_X,STEP_Z} from './layout.js';
 import {nsRules,ewRules,isCrossing} from './road-rules.js';
@@ -7,12 +8,12 @@ import {nsRules,ewRules,isCrossing} from './road-rules.js';
 export const BLUE_WALKER_SPEED=1.25;
 export const BLUE_WALKER_HEIGHT=1.75;
 export const BLUE_WALKER_POSES=5;
-export function longWalkerRoute(nodes=WAYMO_WAYPOINTS){
+export function longWalkerRoute(nodes=WAYMO_WAYPOINTS,lateral=0){
  const legs=nodes.map(([c,r],i)=>{
   const [nc,nr]=nodes[(i+1)%nodes.length];
   const dx=Math.sign(nc-c),dz=-Math.sign(nr-r);
   const half=dx?ewRules[r].half:nsRules[c].half;
-  return {dx,dz,offset:half+(half===4?2:3.5)};
+  return {dx,dz,offset:half+(half===4?2:3.5)+lateral};
  });
  const points=nodes.map(([c,r],i)=>{
   const a=legs[(i+legs.length-1)%legs.length],b=legs[i];
@@ -25,8 +26,8 @@ export function longWalkerRoute(nodes=WAYMO_WAYPOINTS){
  });
  return {points,segments,length};
 }
-export function createLongWalker(random=Math.random){
- const route=longWalkerRoute();
+export function createLongWalker(random=Math.random,lateral=0){
+ const route=longWalkerRoute(undefined,lateral);
  return {name:'Blue Boy One',route,distance:random()*route.length,walkDistance:random()*1.5,speed:BLUE_WALKER_SPEED};
 }
 export function walkerPose(walker){
@@ -52,7 +53,7 @@ export function advanceProtectedLongWalker(walker,dt,controller){
 }
 
 export async function createLongWalkerAnimation(T,scene,loader=new T.TextureLoader()){
- const walker=createLongWalker();
+ const walker=createLongWalker(Math.random,shift(false));
  const map=await loader.loadAsync(new URL('./walk/cobalt-walker.webp',import.meta.url).href);
  map.colorSpace=T.SRGBColorSpace;
  const w=map.image.width/5,h=map.image.height/3;
@@ -77,4 +78,3 @@ export async function createLongWalkerAnimation(T,scene,loader=new T.TextureLoad
  }
  return {walker,mesh,update};
 }
-

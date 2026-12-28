@@ -1,3 +1,4 @@
+import {lane,shift} from './walking-lanes.js';
 import {northSouth,STEP_X,STEP_Z,CITY_DEPTH} from './layout.js';
 import {nsRules,ewRules} from './road-rules.js';
 import {sidewalkRoutes,kingPose} from './king-routes.js';
@@ -10,9 +11,9 @@ export const TRIO=[
 export const LOOP_STREETS=['Bush St','Stockton St','Pine St','Grant Ave'];
 const mod=(x,n)=>((x%n)+n)%n;
 // Inner sidewalks of the Bush/Stockton/Pine/Grant rectangle.
-export function trioLoop(){
- const west=2*STEP_X+nsRules[2].half+3.5,east=3*STEP_X-nsRules[3].half-2;
- const south=-STEP_Z-ewRules[1].half-3.5,north=-2*STEP_Z+ewRules[2].half+3.5;
+export function trioLoop(offset=0){
+ const west=2*STEP_X+nsRules[2].half+3.5+offset,east=3*STEP_X-nsRules[3].half-2-offset;
+ const south=-STEP_Z-ewRules[1].half-3.5-offset,north=-2*STEP_Z+ewRules[2].half+3.5+offset;
  const corners=[{x:east,z:south},{x:west,z:south},{x:west,z:north},{x:east,z:north}];
  let length=0;
  const segments=corners.map((a,i)=>{
@@ -21,7 +22,7 @@ export function trioLoop(){
  });
  return {corners,segments,length};
 }
-export function trioRoster(sidewalks=[]){
+export function trioRoster(sidewalks=[],lanes=false){
  const bases=sidewalkRoutes(northSouth,sidewalks,true),loop=trioLoop();
  const agents=bases.flatMap((base,col)=>TRIO.map((spec,i)=>{
   const side=(col===0?1:col===northSouth.length-1?-1:((i+col)%2?1:-1));
@@ -36,6 +37,10 @@ export function trioRoster(sidewalks=[]){
  }));
  for(const [i,spec] of TRIO.entries()){
   agents.push({id:'trio-'+spec.id+'-loop',spec,loop,start:loop.length*i/3,phase:i/3});
+ }
+ if(lanes)for(const a of agents)if(a.spec.walk){
+  if(a.loop){const next=trioLoop(shift(false));a.start*=next.length/a.loop.length;a.loop=next;}
+  else a.route=lane(a.route);
  }
  return agents;
 }
@@ -79,7 +84,7 @@ export async function createCyberTrio(T,scene,sidewalks){
  const imgs=await Promise.all([...TRIO.map(a=>a.atlas),'walk.webp'].map(loadImg));
  const views=imgs.slice(0,3).map(im=>Array.from({length:8},(_,i)=>sprite(T,im,i)));
  const walk=[false,true].map(flip=>Array.from({length:8},(_,i)=>sprite(T,imgs[3],i,flip)));
- const agents=trioRoster(sidewalks),eye=new T.Vector3();let time=0;
+ const agents=trioRoster(sidewalks,true),eye=new T.Vector3();let time=0;
  for(const a of agents){
   const first=views[a.spec.id-1][0],mesh=new T.Mesh(first.geo,first.mat);
   mesh.name=a.spec.name+' / '+(a.loop?'Bush-Stockton-Pine-Grant Loop':a.route.name);
