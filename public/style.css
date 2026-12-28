@@ -14,3 +14,49 @@ body.menu-hidden .brand{background:#171b1dcc;border-radius:5px;padding:4px 7px}
 body.menu-hidden #menuControls,body.menu-hidden #mini,body.menu-hidden #intro,body.menu-hidden #touch,body.menu-hidden #prompt{display:none!important}
 @media(pointer:coarse){#intro{bottom:140px}}
 @media(max-width:700px){#menuToggle{padding:6px 7px;font-size:10px}.menu-tools{gap:4px}}
+
+/* Mobile gameplay: safe-area-aware controls, a compact HUD and scrollable dialogs. */
+body.mobile-game #world canvas{touch-action:none}
+body.mobile-game header{padding:calc(8px + env(safe-area-inset-top)) calc(10px + env(safe-area-inset-right)) 8px calc(10px + env(safe-area-inset-left));align-items:center;z-index:5}
+body.mobile-game .brand{gap:5px;min-width:0}
+body.mobile-game .brand strong{font-size:12px;letter-spacing:.08em}
+body.mobile-game .seal{font-size:17px;height:32px}
+body.mobile-game #menuToggle{font-size:12px;min-height:44px;min-width:86px}
+body.mobile-game #menuControls{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(56px + env(safe-area-inset-top));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:min(210px,52vw);gap:5px;max-height:calc(100dvh - 170px);overflow:auto}
+body.mobile-game #menuControls button{min-height:44px;padding:5px;white-space:normal;font-size:12px}
+body.mobile-game #location{top:calc(57px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));max-width:40vw;padding:7px 9px;gap:6px;z-index:2}
+body.mobile-game #location small{font-size:8px}
+body.mobile-game #location strong{font-size:11px;overflow-wrap:anywhere}
+body.mobile-game #mini{display:none}
+body.mobile-game #intro{left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));width:min(340px,90vw);max-width:90vw;padding:16px;max-height:calc(100dvh - 145px);overflow:auto;z-index:3}
+body.mobile-game #intro h1{font-size:36px}
+body.mobile-game #intro button{min-height:44px}
+body.mobile-game #reticle{display:none}
+body.mobile-game #touch{display:none;position:absolute;left:calc(12px + env(safe-area-inset-left));right:calc(12px + env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));align-items:end;justify-content:space-between;pointer-events:none;z-index:4}
+body.mobile-game.game-started:not(.game-orbit) #touch{display:flex}
+body.mobile-game #touch button{pointer-events:auto;touch-action:none;user-select:none;-webkit-user-select:none;min-width:48px;min-height:48px;margin:0;padding:7px;font-size:17px;font-weight:650;background:#172526d9}
+body.mobile-game #touch button:active{background:#55716e}
+body.mobile-game .touch-movement{display:grid;grid-template-columns:repeat(3,50px);grid-template-rows:repeat(2,50px);gap:4px}
+body.mobile-game [data-move="forward"]{grid-column:2;grid-row:1}
+body.mobile-game [data-move="left"]{grid-column:1;grid-row:2}
+body.mobile-game [data-move="back"]{grid-column:2;grid-row:2}
+body.mobile-game [data-move="right"]{grid-column:3;grid-row:2}
+body.mobile-game .touch-actions{display:grid;gap:6px}
+body.mobile-game #touch .touch-actions button{min-width:85px;font-size:13px}
+body.mobile-game .touch-seats{display:none}
+body.mobile-game.game-riding .touch-movement,body.mobile-game.game-riding [data-move="run"]{display:none}
+body.mobile-game.game-riding .touch-seats{display:grid;grid-template-columns:repeat(2,50px);gap:4px}
+body.mobile-game .touch-seats button[aria-pressed="true"]{background:#55716e}
+body.mobile-game #prompt{bottom:calc(132px + env(safe-area-inset-bottom));max-width:90vw;width:max-content;font-size:12px;text-align:center;padding:8px 10px;z-index:3}
+body.mobile-game #panel{width:min(480px,94vw);max-width:94vw;max-height:calc(100dvh - 28px - env(safe-area-inset-top) - env(safe-area-inset-bottom));padding:16px;z-index:10;overscroll-behavior:contain}
+body.mobile-game #panel button{white-space:normal;min-height:44px}
+body.mobile-game #panel input{font-size:16px}
+body.mobile-game #panel h2{font-size:26px}
+body.mobile-game #panel:not([hidden])~#touch{display:none!important}
+body.mobile-game.menu-hidden #touch,body.mobile-game.menu-hidden #menuControls,body.mobile-game.menu-hidden #prompt{display:none!important}
+@media(orientation:landscape) and (max-height:500px){
+ body.mobile-game #menuControls{width:min(330px,50vw);grid-template-columns:repeat(3,minmax(0,1fr));max-height:130px}
+ body.mobile-game #intro{width:min(360px,62vw);max-height:calc(100dvh - 80px);padding:10px}
+ body.mobile-game #intro h1{font-size:27px;margin:6px 0}body.mobile-game #intro p{margin:5px 0}body.mobile-game #intro small{margin-top:6px}
+ body.mobile-game #prompt{bottom:calc(12px + env(safe-area-inset-bottom));max-width:calc(100vw - 300px)}
+}
