@@ -116,7 +116,7 @@ export function marketChessPlacement(x,z,w,d,beams=null){
 }
 export const boardToPanel=(x,y)=>[15-x,15-y];
 export const panelToBoard=(x,y)=>[15-x,15-y];
-export function createMarketChess(scene,x,z,floor=.17){
+export function createMarketChess(scene,x,z,floor=.17,rug=null){
  const name='Cyber Chess';const table=new T.Group();table.position.set(x,floor,z);scene.add(table);
  const jade=new T.MeshStandardMaterial({color:'#24554b',roughness:.4}),edge=new T.MeshStandardMaterial({color:'#173630',roughness:.4}),gold=new T.MeshStandardMaterial({color:'#ad8c50',metalness:.5,roughness:.45});
  function block(w,h,d,x,y,z,mat){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);table.add(m);return m}
@@ -126,42 +126,70 @@ export function createMarketChess(scene,x,z,floor=.17){
  block(.742,.035,.742,0,h-.058,0,edge);block(.762,.025,.762,0,h-.027,0,jade);block(.70,.015,.70,0,h-.0075,0,gold);
  const board=new T.Group();board.position.y=h;table.add(board);
  const sqGeo=new T.BoxGeometry(spacing-.0007,.002,spacing-.0007),light=new T.MeshStandardMaterial({color:'#ece8dd'}),dark=new T.MeshStandardMaterial({color:'#1b2224'}),selectMat=new T.MeshStandardMaterial({color:'#e6b650'}),legalMat=new T.MeshStandardMaterial({color:'#519777'});
- const squares=new Map();for(const [a,b] of points){let m=new T.Mesh(sqGeo,(a+b)%2?dark:light);m.position.set((a-7.5)*spacing,.001,(b-7.5)*spacing);board.add(m);squares.set(key(a,b),m)}
+ const squares=new Map();for(const [a,b] of points){let m=new T.Mesh(sqGeo,(a+b)%2?dark:light);m.position.set((a-7.5)*spacing,.001,(b-7.5)*spacing);board.add(m);m.userData.cell=[a,b];squares.set(key(a,b),m)}
  const figures=new T.Group();board.add(figures);const material=new T.MeshStandardMaterial({vertexColors:true,roughness:.47,side:T.DoubleSide});
+ const mirror=new T.Group(),markers=new T.Group();
+ const tile=new T.PlaneGeometry(.98,.98);
+ if(rug){
+  mirror.position.set(rug.x,floor+.003,rug.z);
+  mirror.scale.set(rug.stepX,1,rug.stepZ);
+  mirror.add(markers);scene.add(mirror);
+ }
+ function hit(caster){
+  const ray=caster.ray;
+  const {origin:o,direction:v}=ray;
+  if(!rug||Math.abs(o.x-rug.x)>rug.w/2||Math.abs(o.z-rug.z)>rug.d/2||v.y>=0)return;
+  for(const mesh of caster.intersectObjects([table,mirror],true)){
+   const cell=mesh.object.userData.cell;
+   if(cell)return cell;
+   if(mesh.object.parent===table)return;
+  }
+  const distance=(floor-o.y)/v.y;
+  if(distance<0)return;
+  const a=Math.floor(8+(o.x+distance*v.x-rug.x)/rug.stepX);
+  const b=Math.floor(8+(o.z+distance*v.z-rug.z)/rug.stepZ);
+  if(squares.has(key(a,b))&&a>=0&&a<16&&b>=0&&b<16)return [a,b];
+ }
  const panel=document.createElement('div');panel.className='market-chess';
  function el(tag,txt){const n=document.createElement(tag);if(txt)n.textContent=txt;return n}
  const heading=el('h2','Cyber Chess');const status=el('p');status.setAttribute('aria-live','polite');
  const legend=el('div');legend.style.cssText='display:flex;justify-content:space-between;gap:6px;font-size:12px;margin-bottom:8px';
  names.forEach((n,i)=>{const item=el('span',n);item.style.color=colors[i];legend.append(item)});
- const canvas=el('canvas');canvas.width=canvas.height=640;canvas.style.cssText='display:block;width:100%;height:auto;aspect-ratio:1;cursor:pointer;touch-action:manipulation;border:1px solid #6b8f86';canvas.tabIndex=0;canvas.setAttribute('role','application');canvas.setAttribute('aria-label','Chess board. Use arrow keys and Enter to select a piece or destination.');
- const ctx=canvas.getContext('2d');const history=el('p');history.style.cssText='font-size:12px;max-height:64px;overflow:auto;white-space:pre-line';
+ const history=el('p');history.style.cssText='font-size:12px;max-height:64px;overflow:auto;white-space:pre-line';
  const modes=el('select');modes.setAttribute('aria-label','Game mode');modes.style.cssText='max-width:100%;background:#253a39;color:white;padding:8px';
  for(const [value,label] of [['north','North vs 3 AI'],['free','Freestyle'],['bots','4 AI Bots']]){const option=el('option',label);option.value=value;modes.append(option)}
  const newGame=el('button','New game'),undo=el('button','Take back');const bar=el('div');bar.style.cssText='display:flex;gap:8px;flex-wrap:wrap;margin-top:12px';bar.append(modes,newGame,undo);
- panel.append(heading,status,legend,canvas,bar,history);
- let cursor=[7,14],keyboard=false;
+ panel.append(heading,status,legend,bar,history);
+
  const game=createGame(render);
  function render(){
   const chosen=game.selected,legal=new Set(game.destinations.map(([a,b])=>key(a,b)));
   for(const [a,b] of points){const k=key(a,b);squares.get(k).material=chosen?.x===a&&chosen?.y===b?selectMat:legal.has(k)?legalMat:(a+b)%2?dark:light}
   figures.clear();
+  if(rug){
+   mirror.clear();markers.clear();mirror.add(markers);
+   for(const [a,b] of points){
+    const mat=squares.get(key(a,b)).material;
+    if(mat!==selectMat&&mat!==legalMat)continue;
+    const mark=new T.Mesh(tile,mat);mark.rotation.x=-Math.PI/2;
+    mark.position.set(a-7.5,0,b-7.5);mark.userData.cell=[a,b];markers.add(mark);
+   }
+  }
   for(const p of game.pieces.values()){
    const m=new T.Mesh(pieceGeometry(p.type,p.side),material);
-   m.position.set((p.x-7.5)*spacing,.002,(p.y-7.5)*spacing);m.rotation.y=spec.facingYaw[p.side];m.scale.setScalar(.82);figures.add(m)
+   m.position.set((p.x-7.5)*spacing,.002,(p.y-7.5)*spacing);m.rotation.y=spec.facingYaw[p.side];m.scale.setScalar(.82);m.userData.cell=[p.x,p.y];figures.add(m);
+   const raised=chosen===p;
+   if(raised)m.position.y+=.014;
+   if(rug){
+    const copy=m.clone();
+    copy.position.set(p.x-7.5,raised ? .24 : .005,p.y-7.5);
+    copy.scale.set(.82/spacing,.82*Math.min(rug.stepX,.85)/spacing,.82/spacing);
+    mirror.add(copy);
+   }
   }
-  ctx.fillStyle='#142c29';ctx.fillRect(0,0,640,640);
-  const step=36,margin=32;ctx.textAlign='center';ctx.textBaseline='middle';
-  for(const [a,b] of points){const [u,v]=boardToPanel(a,b),X=margin+u*step,Y=margin+v*step,k=key(a,b);
-   ctx.fillStyle=chosen?.x===a&&chosen?.y===b?'#e6b650':legal.has(k)?'#519777':(a+b)%2?'#253034':'#eae5d9';ctx.fillRect(X,Y,step-1,step-1);
-   const p=game.pieces.get(k);if(p){ctx.font='30px serif';ctx.lineWidth=3;ctx.strokeStyle='#162323';ctx.strokeText(symbols[p.type],X+step/2,Y+step/2);ctx.fillStyle=colors[p.side];ctx.fillText(symbols[p.type],X+step/2,Y+step/2)}
-   if(keyboard&&cursor[0]===u&&cursor[1]===v){ctx.strokeStyle='#ffdf74';ctx.lineWidth=3;ctx.strokeRect(X+1,Y+1,step-3,step-3)}
-  }
-  ctx.font='bold 16px sans-serif';ctx.fillStyle=colors[0];ctx.fillText('NORTH',320,626);ctx.fillStyle=colors[2];ctx.fillText('SOUTH',320,15);ctx.fillStyle=colors[1];ctx.fillText('E',15,320);ctx.fillStyle=colors[3];ctx.fillText('W',625,320);
   status.textContent=game.message;undo.disabled=!game.undoReady;history.textContent=game.history.slice(-6).join('\n');
  }
  function start(){if(modes.value==='free')game.reset(-1,0,1,[]);else if(modes.value==='bots')game.reset(-1,0,1,[0,1,2,3],'running');else game.reset(spec.defaultSeat,spec.firstTurn)}
  newGame.onclick=start;undo.onclick=()=>game.takeBack();
- canvas.addEventListener('click',e=>{const r=canvas.getBoundingClientRect(),u=Math.floor(((e.clientX-r.left)*640/r.width-32)/36),v=Math.floor(((e.clientY-r.top)*640/r.height-32)/36);const [a,b]=panelToBoard(u,v);keyboard=false;if(zone(a,b)!==-2)game.choose(a,b)});
- canvas.addEventListener('keydown',e=>{const delta={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!delta&&e.key!=='Enter'&&e.key!==' ')return;e.preventDefault();e.stopPropagation();keyboard=true;if(delta){cursor=cursor.map((v,i)=>Math.min(15,Math.max(0,v+delta[i])));render()}else{const [a,b]=panelToBoard(...cursor);if(zone(a,b)!==-2)game.choose(a,b)}});
- start();return {name,x,z,panel,game,table};
+ modes.value='free';start();return {name,x,z,panel,game,table,hit,mirror};
 }
