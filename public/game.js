@@ -133,14 +133,23 @@ function businessLabel(b,x,y,z,w,h,rotation,vertical=false){const style=SIGN_PAL
 function addBusinessSigns(b,x,z,w,d,front,side){for(const f of businessFaces(x,z,w,d,front,side)){const horizontal=fasciaPlacement(f);if(f.axis==='z'){horizontal[1]=4.25;horizontal[2]=f.face+f.side*.42;horizontal[4]=.72;}businessLabel(b,...horizontal);
  const p=bladePlacement(f);if(f.axis==='z'){const shift=f.side*1.35;p.body[2]+=shift;for(const plane of p.planes)plane.z+=shift;for(const bracket of p.brackets){bracket[2]+=shift/2;bracket[5]+=1.35;}}box(...p.body,'#252e33');for(const bracket of p.brackets)box(...bracket,'#43494a');for(const plane of p.planes)businessLabel(b,plane.x,plane.y,plane.z,p.w,p.h,plane.rotation,true);
 }}
-// Task 27: clear ground-floor glazing at Golden Harvest Market only.
-const marketGlassMaterial=new T.MeshBasicMaterial({color:'#d9f4ff',transparent:true,opacity:.10,depthWrite:false,side:T.DoubleSide});
+// Task 27: lightly gray-tinted, framed ground-floor glazing at Golden Harvest Market only.
+const marketGlassMaterial=new T.MeshBasicMaterial({color:'#c6c6c6',transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide});
 function marketGlass(x,y,z,w,h,d){
- const acrossX=w>d,geometry=new T.PlaneGeometry(acrossX?w:d,h);
+ const acrossX=w>d,span=acrossX?w:d,geometry=new T.PlaneGeometry(span,h);
  const pane=new T.Mesh(geometry,marketGlassMaterial);
  pane.name='Golden Harvest clear street glass';
  pane.position.set(x,y,z);if(!acrossX)pane.rotation.y=Math.PI/2;
  scene.add(pane);
+ // Slim neutral-gray perimeter rails and mullions, all within the original pane.
+ const frame='#5b6060',rail=.10,depth=.13;
+ const bar=(u,v,a,b)=>acrossX?box(x+u,y+v,z,a,b,depth,frame):box(x,y+v,z+u,depth,b,a,frame);
+ for(const v of [-h/2+rail/2,h/2-rail/2])bar(0,v,span,rail);
+ const bays=Math.max(1,Math.ceil(span/3.2));
+ for(let i=0;i<=bays;i++){
+  const u=(i/bays-.5)*(span-rail);
+  bar(u,0,rail,h-2*rail);
+ }
 }
 function building(x,z,w,d,h,color,shop,front=1,side=0){
   // Use consistent rectangular procedural buildings; imported curved shells are excluded.
