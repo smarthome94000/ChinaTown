@@ -12,7 +12,15 @@ export const MARKET_CHESS_SPEC = Object.freeze({
   vrEnabled: false
 });
 export function marketChessCenterFromBeams(corners) {
-  if (!Array.isArray(corners) || corners.length !== 4 || corners.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.z))) throw new Error('Four beam positions required');
+  if (!Array.isArray(corners) || ![3,4].includes(corners.length) || corners.some(p=>!Number.isFinite(p.x)||!Number.isFinite(p.z))) throw new Error('Three or four beam positions required');
+  // With three rectangular corner posts, the longest pair is the diagonal.
+  // Reject non-rectangular or coincident input rather than inventing a center.
+  if (corners.length === 3) {
+    const pairs = [[0,1],[0,2],[1,2]].map(([i,j])=>({i,j,d:(corners[i].x-corners[j].x)**2+(corners[i].z-corners[j].z)**2})).sort((a,b)=>b.d-a.d);
+    const [{i,j,d},b,c]=pairs;
+    if (c.d <= 1e-10 || Math.abs(d-b.d-c.d) > 0.02*d) throw new Error('Three beams must form rectangular corners');
+    return {x:(corners[i].x+corners[j].x)/2,z:(corners[i].z+corners[j].z)/2};
+  }
   return {x:corners.reduce((n,p)=>n+p.x,0)/4,z:corners.reduce((n,p)=>n+p.z,0)/4};
 }
 
