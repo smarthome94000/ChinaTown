@@ -25,7 +25,7 @@ export function inRoad(p,pad=.55){
 }
 function junction(p){
  const c=clamp(Math.round(p.x/STEP_X),0,COLS),r=clamp(Math.round(-p.z/STEP_Z),0,ROWS);
- return Math.abs(p.x-c*STEP_X)<nsRules[c].half+4&&Math.abs(p.z+r*STEP_Z)<ewRules[r].half+4?c+':'+r:null;
+ return Math.abs(p.x-c*STEP_X)<nsRules[c].half+7&&Math.abs(p.z+r*STEP_Z)<ewRules[r].half+7?c+':'+r:null;
 }
 function pose(c,d=0){return trafficPose(c.route,c.distance+d);}
 const close=(a,b,r)=>Math.abs(a.x-b.x)<r&&Math.abs(a.z-b.z)<r;
@@ -37,21 +37,106 @@ function crossingThreat(cars,p){
   return false;
  });
 }
-export function createCrossingController(cars){
- let people=[],first=true;
- const waiting=new WeakMap();
+// The road being crossed is selected from the travel axis, not the curb height.
+function crossingKey(p,next){
+ const dx=next.x-p.x,dz=next.z-p.z;
+ const c=clamp(Math.round(p.x/STEP_X),0,COLS),r=clamp(Math.round(-p.z/STEP_Z),0,ROWS);
+ if(Math.abs(dx)>Math.abs(dz)){
+  if(Math.abs(p.z+r*STEP_Z)>ewRules[r].half+6)return null;
+  if(Math.abs(next.x-c*STEP_X)>nsRules[c].half+.55)return null;
+ }else{
+  if(Math.abs(p.x-c*STEP_X)>nsRules[c].half+6)return null;
+  if(Math.abs(next.z+r*STEP_Z)>ewRules[r].half+.55)return null;
+ }
+ return c+':'+r;
+}
+export const NPC_GAPS_FT=Object.freeze([2,2.1,2.2,2.4,2.5,2.6,2.8,3]);
+export function createCrossingController(cars,random=Math.random){
+ let people=[],first=true,prior=new Map(),seen=new Map();
+ const gaps=new WeakMap();
+ function gap(agent){
+  if(!gaps.has(agent))gaps.set(agent,NPC_GAPS_FT[Math.min(7,Math.floor(random()*8))]*.3048);
+  return gaps.get(agent);
+ }
+ // Soft same-direction following: do not gridlock opposing walkers or hold someone in a road.
+ function follows(agent,current,next,ux,uz){
+  const space=gap(agent);
+  const blocks=(other,p)=>{
+   if(other===agent||p.ux*ux+p.uz*uz<.8||!close(current,p,space+1))return false;
+   const dx=p.x-current.x,dz=p.z-current.z,ahead=dx*ux+dz*uz;
+   return ahead>.001&&Math.abs(dx*uz-dz*ux)<.5&&ahead-Math.hypot(next.x-current.x,next.z-current.z)<space;
+  };
+  for(const [other,p] of seen)if(blocks(other,p))return true;
+  for(const [other,p] of prior)if(!seen.has(other)&&blocks(other,p))return true;
+  return false;
+ }
+ const waiting=new WeakMap(),crossings=new Map(),active=new WeakMap();
+ let frame=0;
+ function gate(key){
+  if(!crossings.has(key))crossings.set(key,{queue:new Map(),ped:null,car:null,preferCar:false});
+  return crossings.get(key);
+ }
+ function approaching(key){
+  let best=null,dist=Infinity;
+  for(const c of cars){
+   if(!close(c.pose,{x:Number(key.split(':')[0])*STEP_X,z:-Number(key.split(':')[1])*STEP_Z},48))continue;
+   for(let d=0;d<=30&&d<dist;d+=1){
+    if(junction(pose(c,d))===key){best=c;dist=d;break;}
+   }
+  }
+  return best;
+ }
+ function occupied(key){return cars.some(c=>junction(c.pose)===key);}
+ function schedule(key,g){
+  if(g.ped||g.car)return;
+  if(g.preferCar){
+   g.car=approaching(key);g.preferCar=false;
+   if(g.car){g.carEntered=junction(g.car.pose)===key;return;}
+  }
+  if(g.queue.size&&!occupied(key)){
+   g.ped=g.queue.keys().next().value;g.queue.delete(g.ped);active.set(g.ped,key);g.lastPedFrame=frame;
+  }
+ }
+
  function begin(){
-  people=[];
+  people=[];prior=seen;seen=new Map();frame++;
   for(const c of cars)c.pose=pose(c);
+  for(const [key,g] of crossings){
+   for(const [a,last] of g.queue)if(last<frame-2)g.queue.delete(a);
+   if(g.ped){
+    if(g.lastPedFrame<frame-2){active.delete(g.ped);g.ped=null;g.preferCar=true;}
+   }
+   if(g.car){
+    const inside=junction(g.car.pose)===key;
+    if(inside)g.carEntered=true;
+    if(g.carEntered&&!inside){g.car=null;g.carEntered=false;}
+   }
+   schedule(key,g);
+  }
  }
  function allow(agent,current,next){
-  const moving=Math.hypot(current.x-next.x,current.z-next.z)>1e-6;
+  const dx=next.x-current.x,dz=next.z-current.z,dist=Math.hypot(dx,dz);
+  const moving=dist>1e-6,ux=moving?dx/dist:0,uz=moving?dz/dist:0;
   let stop=false;
   if(moving){
    const onRoad=inRoad(current),enter=!onRoad&&inRoad(next);
+   const key=active.get(agent)??(enter?crossingKey(current,next):null);
+   if(!onRoad&&!active.has(agent)&&follows(agent,current,next,ux,uz))stop=true;
+   let managed=false;
+   if(!stop&&key!==null&&key!==undefined){
+    const g=gate(key);managed=true;
+    if(g.ped===agent){g.lastPedFrame=frame;}
+    else{
+     g.queue.set(agent,frame);
+     // Let cars already on the crosswalk clear, then grant the oldest pedestrian.
+     schedule(key,g);
+     if(g.ped===agent)g.lastPedFrame=frame;
+     else stop=true;
+    }
+   }
    // When already crossing, yield only to actual occupied space; cars yield to the walker.
-   stop=cars.some(c=>carHitsPerson(c.pose,next,0));
-   if(enter){
+   stop=stop||cars.some(c=>carHitsPerson(c.pose,next,0));
+   if(enter&&!managed){
     const dx=next.x-current.x,dz=next.z-current.z,mag=Math.hypot(dx,dz);
     // Check the crosswalk ahead, including both travel lanes.
     for(let d=0;!stop&&d<=20;d+=2){
@@ -63,11 +148,19 @@ export function createCrossingController(cars){
    // Brief clear interval prevents start/stop flicker near a curb.
    const t=waiting.get(agent)||0;
    if(stop)waiting.set(agent,.35);
-   else if(enter&&t>0){waiting.set(agent,Math.max(0,t-.05));stop=true;}
+   else if(enter&&!managed&&t>0){waiting.set(agent,Math.max(0,t-.05));stop=true;}
    else waiting.delete(agent);
   }
+  const held=active.get(agent);
+  if(held!==undefined){
+   const g=gate(held);g.lastPedFrame=frame;
+   if(!stop&&!inRoad(next)){
+    active.delete(agent);g.ped=null;g.preferCar=true;schedule(held,g);
+   }
+  }
   agent.crossingState=stop?'waiting':inRoad(next)?'crossing':'walking';
-  people.push(stop?current:next);
+  const actual=stop?current:next;
+  people.push(actual);seen.set(agent,{x:actual.x,z:actual.z,ux,uz});
   return !stop;
  }
  function clock(agent,dt,sample){
@@ -105,7 +198,10 @@ export function createCrossingController(cars){
    // Check both the next pose and short lead distance for following clearance.
    const blocked=d=>{
     const p=pose(c,d),j=junction(p);
-    return (j!==null&&locks.has(j)&&locks.get(j)!==c)||
+    const g=j===null?null:crossings.get(j);
+    const entering=j!==null&&junction(c.pose)!==j;
+    const hold=entering&&g&&(g.ped||(g.car&&g.car!==c)||(!g.car&&g.queue.size));
+    return hold||(j!==null&&locks.has(j)&&locks.get(j)!==c)||
      cars.some(o=>o!==c&&carsOverlap(p,o.pose,.12))||
      people.some(person=>carHitsPerson(p,person,.26));
    };
