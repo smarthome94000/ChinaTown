@@ -90,7 +90,8 @@ box(CITY_WIDTH/2,-.35,-CITY_DEPTH/2,CITY_WIDTH+50,.6,CITY_DEPTH+60,'#53595a');
 const sidewalk='#a7a39b',white='#f5f2e5',yellow='#d8ba56';
 function arrow(x,z,direction){const yaw={north:0,east:-Math.PI/2,south:Math.PI,west:Math.PI/2}[direction];const at=(u,v)=>[x+u*Math.cos(yaw)+v*Math.sin(yaw),z-u*Math.sin(yaw)+v*Math.cos(yaw)];const [sx,sz]=at(0,.35);box(sx,.045,sz,.22,.025,2.7,white,yaw);for(const s of [-1,1]){const [ax,az]=at(s*.45,-.9);box(ax,.046,az,.22,.025,1.25,white,yaw+s*.78);}}
 function markRoad(rule,axis,center,start,end){const line=(v,o,len,paint)=>axis==='z'?box(center+o,.025,v,.12,.022,len,paint):box(v,.025,center+o,len,.022,.12,paint);const lanes=laneCenters(rule);for(let i=1;i<lanes.length;i++){const o=(lanes[i-1]+lanes[i])/2;if(rule.directions.length===2&&i===lanes.length/2){for(const d of [-.13,.13])line((start+end)/2,o+d,end-start,yellow);}else for(let v=start+3;v<end-2;v+=8)line(v,o,3.5,white);}if(rule.directions.length===1)for(const v of [start+(end-start)*.32,start+(end-start)*.68])for(const o of lanes)arrow(axis==='z'?center+o:v,axis==='z'?v:center+o,rule.directions[0]);}
-function oneWaySign(x,z,direction,rotation=0){box(x,1.5,z,.09,3,.09,'#58645b');label('ONE WAY',direction.toUpperCase(),x,2.9,z,1.4,.45,rotation,'#222222');}
+// Task 40: directional sign panels temporarily removed; poles remain for street names.
+function streetNamePole(x,z){box(x,1.5,z,.09,3,.09,'#58645b');}
 // Concrete strips and subtle slab joints, with no paving in travel lanes or alley mouths.
 function concreteJoints(axis,start,end,center,width){
  for(let p=start+2.5;p<end-.3;p+=2.5){
@@ -101,11 +102,10 @@ function concreteJoints(axis,start,end,center,width){
 for(let c=0;c<=COLS;c++)for(let r=0;r<ROWS;r++){
  const rule=nsRules[c],x=c*STEP_X;
  markRoad(rule,'z',x,-(r+1)*STEP_Z+ewRules[r+1].half+4,-r*STEP_Z-ewRules[r].half-4);
- if(c===4)oneWaySign(x+9,-r*STEP_Z-12,'north');
  if(c===GATE_COL){for(const s of [-1,1])for(const [lo,hi] of grantSidewalkSegments(r,s)){
   box(x+s*6,.07,(lo+hi)/2,4,.20,hi-lo,sidewalk);
   concreteJoints('z',lo,hi,x+s*6,4);
- }if(r!==GATE_ROW)oneWaySign(x+8.2,-r*STEP_Z-12,'north');}
+ }}
 }
 for(let r=0;r<=ROWS;r++)for(let c=0;c<COLS;c++){
  const rule=ewRules[r],z=-r*STEP_Z,x=c*STEP_X+45;
@@ -118,13 +118,12 @@ for(let r=0;r<=ROWS;r++)for(let c=0;c<COLS;c++){
    if(s<0?r<ROWS:r>0)concreteJoints('x',l,h,z+s*(rule.half+EW_SIDEWALK_WIDTH/2),EW_SIDEWALK_WIDTH);
   }
  }
- if(rule.directions.length===1)oneWaySign(c*STEP_X+15,z+rule.half+1.2,rule.directions[0],Math.PI/2);
 }
 const commercialZ=-commercial.row*STEP_Z;
 for(const c of [commercial.westCol,commercial.eastCol]){const s=c===commercial.westCol?1:-1;for(let u=-3.15;u<4;u+=1.7)box(c*STEP_X+s*(nsRules[c].half+1.6),.03,commercialZ+u,3.2,.035,.85,'#e0ddd3');}
 markRoad(commercial,'x',commercialZ,commercial.westCol*STEP_X+8,commercial.eastCol*STEP_X-12);
 for(const s of [-1,1])concreteJoints('x',commercial.westCol*STEP_X+8,commercial.eastCol*STEP_X-8,commercialZ+s*(commercial.half+COMMERCIAL_SIDEWALK_WIDTH/2),COMMERCIAL_SIDEWALK_WIDTH);
-oneWaySign(commercial.eastCol*STEP_X-12,commercialZ+6,'west',Math.PI/2);label('Commercial St','WEST ONLY',commercial.eastCol*STEP_X-12,3.45,commercialZ+6,2.4,.55,Math.PI/2);
+streetNamePole(commercial.eastCol*STEP_X-12,commercialZ+6);label('Commercial St','',commercial.eastCol*STEP_X-12,3.45,commercialZ+6,2.4,.55,Math.PI/2);
 for(let c=0;c<=COLS;c++)for(let r=0;r<=ROWS;r++){const x=c*STEP_X,z=-r*STEP_Z,n=nsRules[c].half,e=ewRules[r].half;for(let u=-n+.85;u<n;u+=1.7)for(const s of [-1,1])box(x+u,.03,z+s*(e+1.6),.85,.035,3.2,'#e0ddd3');for(let u=-e+.85;u<e;u+=1.7)for(const s of [-1,1])box(x+s*(n+1.6),.03,z+u,3.2,.035,.85,'#e0ddd3');}
 // New southbound alley carriageways, crossings and independent signs.
 for(const a of northSouthAlleys){
@@ -134,8 +133,8 @@ for(const a of northSouthAlleys){
    for(const s of [-1,1])concreteJoints('z',north,south,a.x+s*(a.half+ALLEY_SIDEWALK_WIDTH/2),ALLEY_SIDEWALK_WIDTH);
   for(const z of [north+1.65,south-1.65])for(let u=-a.half+.85;u<a.half;u+=1.7)box(a.x+u,.035,z,.85,.035,3.1,'#e0ddd3');
   const x=a.x-a.half-1.5,z=north+5.2;
-  oneWaySign(x,z,'south',Math.PI);label(a.name,'SOUTH ONLY',x,3.65,z,3.8,.7,Math.PI);
-  label(a.name,'ONE WAY SOUTH',x,3.65,z-.10,3.8,.7,0);
+  streetNamePole(x,z);label(a.name,'',x,3.65,z,3.8,.7,Math.PI);
+  label(a.name,'',x,3.65,z-.10,3.8,.7,0);
  }
 }
 renderStreetSigns(T,scene);
