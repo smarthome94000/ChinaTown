@@ -4,6 +4,7 @@
 export const HEADLIGHT_RANGE=80*.3048;
 export const HEADLIGHT_PITCH=20*Math.PI/180;
 export const HALF_ANGLE=.22*1.2;
+export const OUTWARD_YAW=.22*.2; // each lamp toes outward by 2.52 degrees
 export const GROUND_AZIMUTH=Math.asin(Math.sin(HALF_ANGLE)/Math.cos(HEADLIGHT_PITCH));
 const ROAD_Y=.059;
 const COS_PITCH=Math.cos(HEADLIGHT_PITCH),SIN_PITCH=Math.sin(HEADLIGHT_PITCH);
@@ -24,7 +25,7 @@ export const HEADLIGHT_HEIGHT=.68;
 const FRONT=2.30, SIDE=.74, PAD=.24, STRIPS=32, CELL=12;
 export function headlightPose(p,side){
  const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
- return {x:p.x+side*SIDE*c-FRONT*s,y:HEADLIGHT_HEIGHT,z:p.z-side*SIDE*s-FRONT*c,yaw:p.yaw};
+ return {x:p.x+side*SIDE*c-FRONT*s,y:HEADLIGHT_HEIGHT,z:p.z-side*SIDE*s-FRONT*c,yaw:p.yaw-side*OUTWARD_YAW};
 }
 export function beamStrength(distance,angle){
  const t=distance/HEADLIGHT_RANGE;
