@@ -4,7 +4,7 @@ import * as T from 'three';
 import {teaGarden,gardenLift,half,eave,peak,pillarHeight} from '../public/tea-garden.js';
 import {park} from '../public/clay-park.js';
 import {blocked} from '../public/layout.js';
-test('C01 centered teahouse, 30 ft floor, 40 ft eaves and 30 ft pillars, walkable both ways',()=>{
+test('C01 centered teahouse, 30 ft floor, 40 ft eaves and 30 ft pillars, walkable both ways around central chess table',()=>{
  const s=new T.Scene(),walls=[],update=teaGarden(T,s,(x,z,w,d)=>walls.push({x,z,w,d}));
  update(1);const root=s.children[0];assert.equal(root.position.x,park.x);assert.equal(root.position.z,park.z);
  assert.equal(half*2,30*.3048);assert.equal(eave*2,40*.3048);
@@ -14,10 +14,15 @@ test('C01 centered teahouse, 30 ft floor, 40 ft eaves and 30 ft pillars, walkabl
  for(const dir of [-1,1])for(const dz of [-.5,0,.5]){
   let last=0;
   for(let i=0;i<=660;i++){
-   const x=park.x+dir*(i*.05-16.5),z=park.z+dz;
+   const x=park.x+dir*(i*.05-16.5);
+   // The centered table is now a solid obstacle; detour on the open pavilion deck.
+   const detour=Math.max(0,Math.min(1,(2-Math.abs(x-park.x))/.9));
+   const z=park.z+dz+(dz<0?-1:1)*(1.15-Math.abs(dz))*detour;
    assert.ok(!blocked(x,z,walls));const y=gardenLift(x,z);assert.ok(Math.abs(y-last)<.09);last=y;
   }
  }
+ assert.ok(blocked(park.x,park.z,walls),'chess table blocks walking through its footprint');
+ assert.ok(!blocked(park.x,park.z+1.15,walls),'open passage beside table');
  assert.ok(blocked(park.x+9.024,park.z+3,walls));
 });
 
