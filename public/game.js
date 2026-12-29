@@ -873,7 +873,7 @@ for(const name of Object.keys(keys))if(keys[name]==='KeyF')keys[name]=defaults[n
 const pressed=new Set(), touch=new Set();
 function keyName(code){return code.replace('Key','').replace('ShiftLeft','Shift').replace('Arrow','');}
 function start(next='first'){vrFailure='';started=true;mode=next;$('intro').hidden=true;setView();if(mode!=='orbit'&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();}
-function setView(){$('view').textContent=(mode==='third'?'Third person':'First person')+' · '+keyName(keys.view);$('orbit').textContent=mode==='orbit'?'Return to street':'City view';$('reticle').hidden=mode==='orbit';player.visible=mode==='third';scene.fog.near=mode==='orbit'?4000:180;scene.fog.far=mode==='orbit'?6000:950;}
+function setView(){$('view').textContent=(mode==='third'?'Third person':'First person')+' · '+keyName(keys.view);$('orbit').textContent=mode==='orbit'?'Return to street':'City view';player.visible=mode==='third';scene.fog.near=mode==='orbit'?4000:180;scene.fog.far=mode==='orbit'?6000:950;}
 function toggleView(){if(riding)return;if(mode==='orbit'){start('first');return;}mode=mode==='first'?'third':'first';setView();}
 function orbit(){if(riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
