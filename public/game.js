@@ -4,6 +4,7 @@ import {teaGarden,gardenLift} from './tea-garden.js';
 import {park,parkLot,addPark} from './clay-park.js';
 import {addMarketWallArt} from './market-wall-art.js';
 import {createMarketTV} from './market-tv.js';
+import {isClayTVLot,clayTVMount,intersectsClayTV,createClayTV} from './clay-tv.js';
 import {createWaymoTV} from './waymo-tv.js?v=screen-housing-fit13e';
 import {createMarketChess,marketChessPlacement} from './market-chess-table.js';
 import {createNewCharacters} from './task21-new-characters.js';
@@ -219,7 +220,8 @@ function chessMenuAvailable(){
 }
 function chessOpen(){return !$('panel').hidden&&marketChess?.panel.isConnected}
 
-function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h){
+let clayMount=null;
+function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h,tv=null){
   // Use consistent rectangular procedural buildings; imported curved shells are excluded.
   const face=z+d/2*front, back=z-d/2*front, upper=h-3.8;
   const clearMarket=shop?.name==='Golden Harvest Market'&&shop.row===GATE_ROW&&front===1&&side===1;
@@ -259,8 +261,8 @@ function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h){
   if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts){if(shop&&(p[6]===CANOPY_RED||p[6]===CANOPY_WHITE))continue;if(clearStreet&&p[1]+p[4]/2<3){if(clearMarket)storefrontPhotos.capture(...p);continue;}box(...p);}}
   addBusinessSigns(businessFor(x,z,shop),x,z,w,d,front,clearCorner?0:side);
    const floorRolls=Array.from({length:Math.floor((legacyHeight-4)/3)},()=>rand());
-  for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
-    if(!clearCorner&&floorRolls[floor]>.55&&allowBusinessBalcony(x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
+  for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;if(intersectsClayTV(tv,px,y,2.7,2.2))continue;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
+    if(!intersectsClayTV(tv,x,y-.45,w*.68,1.2)&&!clearCorner&&floorRolls[floor]>.55&&allowBusinessBalcony(x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
   }
   for(let k=0;k<Math.floor(w/4);k++)box(x-w/2+2+k*4,h-.23,face+(clearCorner?front*.09:.09),2.8,.22,.23,'#d5c4a0');
   box(x+5,h+1.05,z-3,3.2,1.2,3,'#6a6c66');
@@ -536,7 +538,8 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
     closeRearGap(x,z,w,buildingDepth,23,'#e4e0d5',front);
     continue;
    }
-   building(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k));if(!isCommercial)closeRearGap(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
+   const tv=isClayTVLot(row,col,f,k)?clayTVMount(x,z,w,buildingDepth,h):null;if(tv)clayMount=tv;
+   building(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k),h,tv);if(!isCommercial)closeRearGap(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
  storefrontPhotos.end();
  // Every east-west street's black lamps sit six inches (.1524m) beyond the curb,
  // measured from the road-facing base extent (.1902m). Grant's lamps are separate.
@@ -564,6 +567,7 @@ function roof(cx,y,cz,w,d,rise=1.65,edgeCurl=.5){const v=[], idx=[];const n=12;f
  box(cx,y+rise-.21,cz,w,.15,.20,'#c29a53');}
 const gx=GATE_X,gz=GATE_Z;
 const marketTV=marketChess?createMarketTV(T,scene,renderer,marketChess.panel,gx,gz):null;
+const clayTV=clayMount?createClayTV(T,scene,renderer,clayMount):null;
 for(const c of gateColliders())if(c.z!==gz-4)rect(c.x,c.z,c.w,c.d); // rear lamp colliders follow the street-wide curbside placement
 for(const dx of GATE_POSTS){
  const inner=Math.abs(dx)<5,h=inner?5.2:3.1;
@@ -902,6 +906,7 @@ function drawMap(cv,big=false){const c=cv.getContext('2d'),w=cv.width,h=cv.heigh
  c.beginPath();c.moveTo(xx(commercial.westCol*STEP_X),zz(-commercial.row*STEP_Z));c.lineTo(xx(commercial.eastCol*STEP_X),zz(-commercial.row*STEP_Z));c.stroke();for(const a of northSouthAlleys){c.beginPath();c.moveTo(xx(a.x),zz(-a.northRow*STEP_Z));c.lineTo(xx(a.x),zz(-a.southRow*STEP_Z));c.stroke();if(big){c.save();c.translate(xx(a.x)+4,zz(-(a.northRow+a.southRow)*STEP_Z/2));c.rotate(-Math.PI/2);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#e9e3d5';c.fillText(a.name,0,0);c.restore();}}if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}if(big)for(const p of realLocations){c.fillStyle='#67d9f0';c.beginPath();c.arc(xx(p.mapX),zz(p.mapZ),5,0,Math.PI*2);c.fill();}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
 function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Cyan: real-world address · Gold: walkable shops · Red: Dragon Gate · Cream: your position.'));for(const p of realLocations){const b=el('button',p.name+' · '+p.address.split(',')[0]);b.onclick=()=>showRealLocation(p);wrap.append(b);}showPanel(wrap);drawMap(cv,true);}
 $('map').onclick=map;
+$('clayTV').onclick=()=>{if(clayTV)showPanel(clayTV.controls);};
 $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard controls'),el('h3','Car seats'),
  el('p','While riding, press 1–4 without Ctrl. The number pad works with Num Lock on.'));
  const seats=el('div');
@@ -1338,6 +1343,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  cornerCleaners?.update(streetTime,viewCamera);
  updateStreetLife(dt);updateGarden(streetTime);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
+ clayTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  waymoTV.update(camera,!!riding&&!renderer.xr.isPresenting);
  waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
