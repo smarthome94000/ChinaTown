@@ -505,6 +505,7 @@ function model465Grant(x,z,w,d){
 
 // Task 39. Lot numbers restart at Stockton for each block, north to south.
 const task39Walks=[
+ {name:'Hang Ah Street',x:207,half:2.5,southRow:4,northRow:5},
  {name:'Ross Alley',x:228.5,half:3,southRow:6,northRow:7},
  {name:'Spofford Street',x:210,half:2.5,southRow:5,northRow:6}
 ];
@@ -526,6 +527,22 @@ function task39Lots(row){
   strip(8,231.5,240,'W');
   add(11,240,252,0,1,'NS',19);
   strip(12,252,262,'E');
+ }else if(row===4){
+  add(1,195,204.5,0,.23,'NWE',16);
+  add(2,195,204.5,.23,.77,'WE',19);
+  add(3,195,204.5,.77,1,'SWE',13);
+  add(4,209.5,215,0,.24,'NWS',13);
+  add(5,215,220.5,0,.5,'NSW',19);
+  add(6,220.5,226,0,.24,'NE',16);
+  add(7,220.5,226,.24,.5,'E',13);
+  add(8,220.5,226,.5,.74,'WE',16);
+  add(9,220.5,226,.74,1,'WES',13);
+  add(10,242,262,0,.24,'NWE',19);
+  add(11,242,262,.24,.5,'WE',16);
+  add(12,242,252,.5,.74,'W',13);
+  add(13,252,262,.5,.74,'E',19);
+  add(14,242,252,.74,1,'WS',16);
+  add(15,252,262,.74,1,'ES',13);
  }else{
   add(1,195,201.5,0,1,'NSW',16);
   add(2,201.5,207.5,0,1,'NSE',13);
@@ -548,9 +565,21 @@ function buildTask39Block(row){
   box(walk.x+s*(walk.half-.32),.27,mid,.55,.04,STEP_Z-10,'#bcb3a0');
   label(walk.name,'',walk.x,4.2,mid+s*29,4,.65,s>0?0:Math.PI);
  }
+ if(row===4){
+  // L-shaped lawn with entrances from Hang Ah and Sacramento.
+  box(212.25,.25,mid-7.54,5.5,.06,15.08,'#709651');
+  box(215,.25,mid+14.5,11,.06,29,'#709651');
+  box(212.25,.29,mid+11,1.6,.04,36,'#d1bd95');
+  box(210.5,.29,mid-7,2,.04,1.6,'#d1bd95');
+  for(const dz of [4,13,22]){
+   box(217,.39,mid+dz,3,.26,.7,'#605546');
+   box(217,.61,mid+dz,3.1,.18,.85,'#996840');
+   rect(217,mid+dz,3.1,.85);
+  }
+ }
  for(const {id,x,z,w,d,sides,h} of task39Lots(row)){
   const color=palette[(id+row)%palette.length];
-  const merchant=id===(row===5?10:14);
+  const merchant=id===(row===4?15:row===5?10:14);
   if(merchant){
    const shop=shops.find(s=>!s.corner&&s.row===row);
    shop.x=x;shop.z=z+d/2-5;
@@ -593,7 +622,7 @@ function buildTask39Block(row){
 }
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const [slot,lot] of alleyLots(alley).entries())if(!parkLot(row,col,slot))box(lot.x,.19,cz,lot.width,.08,50,'#a49887');}else if(isCommercial){for(const s of [-1,1]){box(cx,.07,cz+s*18,74,.20,28,sidewalk);const f=frontage(row,s<0?1:0,true);box(cx-3.5,.19,f.center,67,.08,f.depth,'#a49887');}}else{box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');}
- const revised=col===2&&(row===5||row===6);
+ const revised=col===2&&row>=4&&row<=6;
  if(revised)buildTask39Block(row);
  else {
  // Between Grant and Kearny: close building gaps from Sutter to Sacramento and Pacific to Vallejo only.
