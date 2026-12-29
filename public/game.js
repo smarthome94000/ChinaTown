@@ -1,3 +1,4 @@
+import {teaGarden,gardenLift} from './tea-garden.js';
 import {park,parkLot,addPark} from './clay-park.js';
 import {addMarketWallArt} from './market-wall-art.js';
 import {createMarketTV} from './market-tv.js';
@@ -540,6 +541,8 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-ewRules[row].half-2.5);placeAsset(imported,'bin',scene,cx+2,-row*80-ewRules[row].half-2.5);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-ewRules[row].half-1);}
 }
 addPark(T,scene);
+const updateGarden=teaGarden(T,scene,rect);
+let gardenXRBase=0;
 // Outer north–south sidewalks match the 7-unit interior sidewalks.
 for(let row=0;row<ROWS;row++){const z=-row*80-40;for(const x of [-11.5,COLS*STEP_X+11.5])box(x,.07,z,7,.20,64,sidewalk);}
 // Match east–west perimeter sidewalks to the seven-unit interior width.
@@ -824,8 +827,8 @@ vrBtn.onclick=async()=>{
   stage='reference space';
   let floor;
   try{floor=await session.requestReferenceSpace('local-floor');}catch{}
-  if(floor){renderer.xr.setReferenceSpace(floor);xrRig.position.y=0;}
-  else{xrRig.position.y=1.67;}
+  if(floor){renderer.xr.setReferenceSpace(floor);xrRig.position.y=gardenXRBase=0;}
+  else{xrRig.position.y=gardenXRBase=1.67;}
   if(renderer.xr.getSession()!==session)throw new Error('Headset session ended during initialization');
   vrEntered=true;vrState='ready';$('status').textContent='VR · Left stick walk · Right stick turn';
  }catch(e){
@@ -845,7 +848,7 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVR();
 setInterval(()=>{if(!document.hidden&&!xrBusy&&!renderer.xr.isPresenting&&vrState!=='ready')checkVR();},3000);
 updateVRButton();checkVR();
 function updateXR(dt,frame){const session=renderer.xr.getSession(),ref=renderer.xr.getReferenceSpace();if(!session||!ref||!frame)return;const pose=frame.getViewerPose(ref);if(!pose)return;const sources=Array.from(session.inputSources).filter(s=>s.gamepad);const left=sources.find(s=>s.handedness==='left')||sources[0],right=sources.find(s=>s.handedness==='right'&&s!==left);const move=stickAxes(left?.gamepad?.axes||[]),turn=stickAxes(right?.gamepad?.axes||[]);const dir=snapDirection(turn.x,xrTurning);xrTurning=dir!==0||Math.abs(turn.x)>.35&&xrTurning;const head=pose.transform.position;const before=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);if(dir){xrRig.rotation.y-=dir*Math.PI/6;const after=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);xrRig.position.add(before.sub(after));}
-const orient=pose.transform.orientation,forward=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion(orient.x,orient.y,orient.z,orient.w));const heading=Math.atan2(-forward.x,-forward.z)+xrRig.rotation.y,delta=moveDelta(move.x,move.y,heading,dt);const offset=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);const wx=xrRig.position.x+offset.x,wz=xrRig.position.z+offset.z;const nx=clamp(wx+delta.x,bounds.minX,bounds.maxX),nz=clamp(wz+delta.z,bounds.minZ,bounds.maxZ);if(!blocked(nx,wz,rects))xrRig.position.x+=nx-wx;if(!blocked(xrRig.position.x+offset.x,nz,rects))xrRig.position.z+=nz-wz;pos.x=xrRig.position.x;pos.z=xrRig.position.z;
+const orient=pose.transform.orientation,forward=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion(orient.x,orient.y,orient.z,orient.w));const heading=Math.atan2(-forward.x,-forward.z)+xrRig.rotation.y,delta=moveDelta(move.x,move.y,heading,dt);const offset=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);const wx=xrRig.position.x+offset.x,wz=xrRig.position.z+offset.z;const nx=clamp(wx+delta.x,bounds.minX,bounds.maxX),nz=clamp(wz+delta.z,bounds.minZ,bounds.maxZ);if(!blocked(nx,wz,rects))xrRig.position.x+=nx-wx;if(!blocked(xrRig.position.x+offset.x,nz,rects))xrRig.position.z+=nz-wz;pos.x=xrRig.position.x;pos.z=xrRig.position.z;xrRig.position.y=gardenXRBase+gardenLift(pos.x,pos.z);
 }
 const defaults={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',view:'KeyV',map:'KeyM',interact:'KeyE',run:'ShiftLeft'};
 let keys={...defaults};try{keys={...defaults,...JSON.parse(localStorage.getItem('ct-controls')||'{}')}}catch{}
@@ -1296,13 +1299,14 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else if(xrBusy&&camera.parent===xrRig){}
  else if(riding){}
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
- else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.rotation.y=yaw;}
+ else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67+gardenLift(pos.x,pos.z),pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.position.y+=gardenLift(pos.x,pos.z);player.rotation.y=yaw;}
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
  cornerCleaners?.update(streetTime,viewCamera);
- updateStreetLife(dt);
+ updateStreetLife(dt);updateGarden(streetTime);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
+
 
 
 
