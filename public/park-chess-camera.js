@@ -1,5 +1,5 @@
 // Task 41: upper-hemisphere inspection camera, measured in world metres.
-export const DOME_MIN=.0254,DOME_MAX=45,DOME_LOW=.045,DOME_HIGH=Math.PI/2-.001;
+export const DOME_MIN=.0762,DOME_MAX=45,DOME_LOW=.045,DOME_HIGH=Math.PI/2-.001;
 const clamp=(n,lo,hi)=>Math.min(hi,Math.max(lo,n));
 export function domeFromOffset(x,y,z){
  const radius=clamp(Math.hypot(x,y,z)||1,DOME_MIN,DOME_MAX);
@@ -21,5 +21,5 @@ export function domePan(dome,forward,right,dt){
  return [(-Math.sin(a)*forward+Math.cos(a)*right)*speed,(-Math.cos(a)*forward-Math.sin(a)*right)*speed];
 }
 export function domeWheelFactor(delta,mode=0){
- return Math.exp(clamp(delta*(mode===1?16:mode===2?250:1)*.0015,-.28,.28));
+ return Math.exp(clamp(delta*(mode===1?16:mode===2?250:1)*.002,-.28,.28));
 }

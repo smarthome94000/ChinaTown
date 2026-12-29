@@ -1,4 +1,5 @@
 import {readDesktopPad} from './gamepad-input.js';
+import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer} from './player-stance.js';
 import {domeFromOffset,domeZoom,domeTurn,domeOffset,domeFromBoardView,domePan,domeWheelFactor} from './park-chess-camera.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
 import {isEmpressLot,modelEmpressOfChina} from './empress-of-china.js';
@@ -948,7 +949,19 @@ const crossingController=createCrossingController(cars);
   $('prompt').hidden=false;$('prompt').textContent=exitRequested?'Waiting for a clear sidewalk · '+keyName(keys.interact)+' to cancel':'Seat '+(rideSeat+1)+' · '+seatLabel+' · Click dashboard TV / Mirror · 1–4 Switch seats · '+keyName(keys.interact)+' Exit '+c.name;
  }
 
-const player=person('#4f7b77');scene.add(player);const pos=new T.Vector3(SPAWN_X,0,SPAWN_Z);const cityCenter=new T.Vector3(CITY_WIDTH/2,0,-CITY_DEPTH/2);function fitOrbit(){const v=T.MathUtils.degToRad(camera.fov/2),h=Math.atan(Math.tan(v)*camera.aspect),radius=Math.hypot(CITY_WIDTH/2+30,CITY_DEPTH/2+35,32);return radius/(Math.sin(Math.min(v,h))*Math.hypot(1,.76))*1.04;}let yaw=0,pitch=0,mode='orbit',night=false,started=false,orbitAngle=.34,orbitZoom=fitOrbit(),orbitCenter=cityCenter.clone(),near=null;
+const player=person('#4f7b77');scene.add(player);
+let playerStance='stand',jumpTime=JUMP_DURATION;
+function setPlayerStance(stance){playerStance=stance;applyPlayerPose(player,stance);}
+function playerFloor(){return floorForPlayer(pos.x,pos.z,batches.get(sidewalk)||[],park,gardenLift(pos.x,pos.z),CARPET_OFFSET,CARPET_SPAN);}
+function playerStanceKey(code){
+ if(!started||mode==='orbit'||riding||xrBusy||renderer.xr.isPresenting)return false;
+ if(!RESERVED_PLAYER_KEYS.includes(code))return false;
+ if(jumpTime<JUMP_DURATION)return true;
+ if(parkChessActive){clearChessDome();parkChessOverhead=false;}
+ if(code==='Space'){setPlayerStance('stand');jumpTime=0;}else setPlayerStance(STANCE_KEYS[code]);
+ return true;
+}
+const pos=new T.Vector3(SPAWN_X,0,SPAWN_Z);const cityCenter=new T.Vector3(CITY_WIDTH/2,0,-CITY_DEPTH/2);function fitOrbit(){const v=T.MathUtils.degToRad(camera.fov/2),h=Math.atan(Math.tan(v)*camera.aspect),radius=Math.hypot(CITY_WIDTH/2+30,CITY_DEPTH/2+35,32);return radius/(Math.sin(Math.min(v,h))*Math.hypot(1,.76))*1.04;}let yaw=0,pitch=0,mode='orbit',night=false,started=false,orbitAngle=.34,orbitZoom=fitOrbit(),orbitCenter=cityCenter.clone(),near=null;
 const xrRig=new T.Group();scene.add(xrRig);const xrControllers=[];let xrTurning=false,xrBusy=false;
 for(let i=0;i<2;i++){const controller=renderer.xr.getController(i),grip=renderer.xr.getControllerGrip(i);const handle=new T.Mesh(new T.CapsuleGeometry(.032,.11,4,8),new T.MeshStandardMaterial({color:'#43565a'}));handle.rotation.x=Math.PI/2;grip.add(handle);xrRig.add(controller,grip);xrControllers.push(controller);}
 const vrBtn=$('vr');
@@ -1018,7 +1031,7 @@ const orient=pose.transform.orientation,forward=new T.Vector3(0,0,-1).applyQuate
 }
 const defaults={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',view:'KeyV',map:'KeyM',interact:'KeyE',run:'ShiftLeft'};
 let keys={...defaults};try{keys={...defaults,...JSON.parse(localStorage.getItem('ct-controls')||'{}')}}catch{}
-for(const name of Object.keys(keys))if(keys[name]==='KeyF')keys[name]=defaults[name];
+for(const name of Object.keys(keys))if(keys[name]==='KeyF'||RESERVED_PLAYER_KEYS.includes(keys[name]))keys[name]=defaults[name];
 const pressed=new Set(), touch=new Set();
 function keyName(code){return code.replace('Key','').replace('ShiftLeft','Shift').replace('Arrow','');}
 function start(next='first'){vrFailure='';started=true;mode=next;$('intro').hidden=true;setView();if(mode!=='orbit'&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();}
@@ -1043,14 +1056,14 @@ $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard co
  rideSeats.forEach(([name],i)=>seats.append(el('kbd',String(i+1)),el('span',name)));
  seats.append(el('kbd',keyName(keys.interact)),el('span','Enter or exit a Waymo'));
  wrap.append(seats,el('h3','Custom controls'));
- for(const [name,code] of Object.entries(keys)){const l=el('label',name[0].toUpperCase()+name.slice(1));const input=el('input');input.value=keyName(code);input.readOnly=true;input.setAttribute('aria-label','Rebind '+name);input.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab','KeyF'].includes(e.code))return;if(Object.entries(keys).some(([k,v])=>k!==name&&v===e.code)){input.value='In use';return;}keys[name]=e.code;input.value=keyName(e.code);localStorage.setItem('ct-controls',JSON.stringify(keys));setView();};l.append(input);wrap.append(l);}const reset=el('button','Reset defaults');reset.onclick=()=>{keys={...defaults};localStorage.removeItem('ct-controls');$('settings').click();setView();};wrap.append(reset,el('p','Click a custom control and press a new key. Drag to look around on touchscreens.'));showPanel(wrap)};
+ for(const [name,code] of Object.entries(keys)){const l=el('label',name[0].toUpperCase()+name.slice(1));const input=el('input');input.value=keyName(code);input.readOnly=true;input.setAttribute('aria-label','Rebind '+name);input.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab','KeyF',...RESERVED_PLAYER_KEYS].includes(e.code))return;if(Object.entries(keys).some(([k,v])=>k!==name&&v===e.code)){input.value='In use';return;}keys[name]=e.code;input.value=keyName(e.code);localStorage.setItem('ct-controls',JSON.stringify(keys));setView();};l.append(input);wrap.append(l);}const reset=el('button','Reset defaults');reset.onclick=()=>{keys={...defaults};localStorage.removeItem('ct-controls');$('settings').click();setView();};wrap.append(reset,el('p','Click a custom control and press a new key. Z stand · X sit · C lie down · Space jump (fixed). Drag to look around on touchscreens.'));showPanel(wrap)};
 function showRealLocation(p){const wrap=el('div');wrap.append(el('h2',p.name),el('p',p.address),el('p',p.category),el('p',p.description));if(p.phone)wrap.append(el('p',p.phone));for(const [name,url] of [['Official website',p.website],['Yelp business listing',p.yelp]]){if(url){const a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;margin:12px 0;color:#8de4ec;text-decoration:underline';wrap.append(a);}}showPanel(wrap);}
 function clearChessDome(){if(!parkChessDome)return;camera.near=parkChessDome.near;camera.far=parkChessDome.far;camera.updateProjectionMatrix();parkChessDome=null;}
 function setChessDome(e){
  if(!parkChessActive||renderer.xr.isPresenting)return;
  if(parkChessDome)return;
  let target=parkVRChess.inspectSelected(parkChessCarpet)||new T.Vector3(park.x,park.ground+(parkChessCarpet?.066:1.2344),park.z+(parkChessCarpet?CARPET_OFFSET:0));
- if(e&&parkChessRay(e))target=parkVRChess.inspectPoint(chessRay,parkChessCarpet)||target;
+ if(e&&parkChessRay(e,null,true))target=parkVRChess.inspectPoint(chessRay,parkChessCarpet)||target;
  const delta=camera.position.clone().sub(target);
  parkChessDome={target,near:camera.near,far:camera.far,sphere:parkChessOverhead?domeFromBoardView(Math.abs(delta.y),parkVRChess.seat):domeFromOffset(delta.x,delta.y,delta.z)};
  camera.near=.002;camera.far=160;camera.updateProjectionMatrix();document.exitPointerLock?.();closePanel();
@@ -1089,7 +1102,7 @@ parkVRChess?.setViewAction((action)=>{
 $('parkChess').onclick=openParkChess;
 function interact(){if(riding||!near){rideAction();return;}if(near===parkVRChess){if(parkChessActive){if(!document.body.classList.contains('menu-hidden'))showPanel(parkVRChess.panel);}else openParkChess();return;}if(near===marketChess){chessEntered=true;showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
 $('interactTouch').onclick=interact;$('prompt').style.cursor='pointer';$('prompt').setAttribute('role','button');$('prompt').onclick=interact;
-window.addEventListener('keydown',e=>{if(chessOpen()&&e.code===keys.interact){e.preventDefault();if(!e.repeat)closePanel();return;}if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Escape'){if($('panel').hidden&&parkChessDome)clearChessDome();else if($('panel').hidden&&parkChessActive)leaveParkChess();else closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact)interact();else pressed.add(e.code);});
+window.addEventListener('keydown',e=>{if(chessOpen()&&e.code===keys.interact){e.preventDefault();if(!e.repeat)closePanel();return;}if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code)||($('panel').hidden&&RESERVED_PLAYER_KEYS.includes(e.code)))e.preventDefault();if(e.repeat)return;if(e.code==='Escape'){if($('panel').hidden&&parkChessDome)clearChessDome();else if($('panel').hidden&&parkChessActive)leaveParkChess();else closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(playerStanceKey(e.code))return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact)interact();else pressed.add(e.code);});
 window.addEventListener('keyup',e=>pressed.delete(e.code));window.addEventListener('blur',()=>pressed.clear());
 renderer.domElement.addEventListener('click',e=>{if(riding&&$('panel').hidden&&waymoTV.click(e,camera,showPanel))return;if(!parkChessActive&&started&&mode!=='orbit'&&$('panel').hidden&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();});
 document.addEventListener('pointerlockchange',()=>document.body.classList.toggle('park-chess-aiming',parkChessActive&&document.pointerLockElement===renderer.domElement));
@@ -1121,8 +1134,8 @@ function chessUp(e,controller){
  const pt=chessTarget(e,controller);
  if(pt&&(p.x!==pt[0]||p.y!==pt[1]))marketChess.game.drop(p,pt);
 }
-function parkChessRay(e,controller){
- if(!started||riding||mode==='orbit'||!nearParkChess()||!$('panel').hidden)return false;
+function parkChessRay(e,controller,inspection=false){
+ if(!started||riding||mode==='orbit'||(!nearParkChess()&&!(inspection&&parkChessActive))||!$('panel').hidden)return false;
  if(controller){chessRay.ray.origin.setFromMatrixPosition(controller.matrixWorld);chessRay.ray.direction.set(0,0,-1).transformDirection(controller.matrixWorld);}
  else{const b=renderer.domElement.getBoundingClientRect();chessRay.setFromCamera(document.pointerLockElement?{x:0,y:0}:{x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},camera);}
  return true;
@@ -1174,7 +1187,8 @@ for(const controller of xrControllers){
  controller.addEventListener('selectstart',e=>{parkChessPick(e,controller);chessDown(e,controller);});
  controller.addEventListener('selectend',e=>{parkChessDrop(e,controller);chessUp(e,controller);});
 }
-let drag=null;renderer.domElement.addEventListener('pointerdown',e=>{if(mode==='orbit'||(e.pointerType==='touch'&&!parkChessActive)){drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};if(mode==='orbit'){orbitAngle-=dx*.006;orbitZoom=clamp(orbitZoom+dy*1.4,80,Math.max(1600,fitOrbit()*1.5));}else if(riding){rideYaw-=dx*.006;ridePitch=clamp(ridePitch-dy*.006,-1.45,1.45);}else{yaw-=dx*.006;pitch=clamp(pitch-dy*.006,-1.2,1.2);}});renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);renderer.domElement.addEventListener('wheel',e=>{if(parkChessActive&&$('panel').hidden){e.preventDefault();zoomChessDome(domeWheelFactor(e.deltaY,e.deltaMode),e);}else if(mode==='orbit'){e.preventDefault();orbitZoom=clamp(orbitZoom+e.deltaY*.6,80,Math.max(1600,fitOrbit()*1.5));}},{passive:false});
+let drag=null;renderer.domElement.addEventListener('pointerdown',e=>{if(mode==='orbit'||(e.pointerType==='touch'&&!parkChessActive)){drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};if(mode==='orbit'){orbitAngle-=dx*.006;orbitZoom=clamp(orbitZoom+dy*1.4,80,Math.max(1600,fitOrbit()*1.5));}else if(riding){rideYaw-=dx*.006;ridePitch=clamp(ridePitch-dy*.006,-1.45,1.45);}else{yaw-=dx*.006;pitch=clamp(pitch-dy*.006,-1.2,1.2);}});renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);window.addEventListener('wheel',e=>{if(!parkChessActive||renderer.xr.isPresenting||!$('panel').hidden||!e.deltaY)return;e.preventDefault();zoomChessDome(domeWheelFactor(e.deltaY,e.deltaMode),e);},{passive:false,capture:true});
+renderer.domElement.addEventListener('wheel',e=>{if(!parkChessActive&&mode==='orbit'){e.preventDefault();orbitZoom=clamp(orbitZoom+e.deltaY*.6,80,Math.max(1600,fitOrbit()*1.5));}},{passive:false});
 document.querySelectorAll('[data-move]').forEach(b=>{const a=b.dataset.move;const stop=()=>touch.delete(a);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch.add(a);};b.onpointerup=stop;b.onpointercancel=stop;});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(mode==='orbit')orbitZoom=fitOrbit();renderer.setSize(innerWidth,innerHeight);});
 const active=a=>pressed.has(keys[a])||touch.has(a), clock=new T.Clock();
@@ -1559,8 +1573,10 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  near=nearParkChess()?parkVRChess:chessMenuAvailable()?marketChess:realLocations.find(p=>Math.hypot(pos.x-p.entry.x,pos.z-p.entry.z)<4.5||Math.hypot(pos.x-p.x,pos.z-(p.z-15))<6)||shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near||parkChessActive;if(near)$('prompt').textContent=keyName(keys.interact)+' · '+near.name+(near===parkVRChess?(parkChessActive?' — Chess settings':' — Play four-player chess'):near===marketChess?(chessOpen()?' — Hide menu':marketChess.playing?' — Show menu · '+marketChess.game.message:' — Set up game'):near.id?' — View building information':near.hasClerk?' — View menu / greet clerk':' — View menu');const availableCar=nearestRideCar();if(availableCar&&!near){$('prompt').hidden=false;$('prompt').textContent=keyName(keys.interact)+' · Ride '+availableCar.name;}
  }
  else{$('prompt').hidden=true;near=null;}
- if(parkChessActive&&(!nearParkChess()||riding||mode!=='first'||renderer.xr.isPresenting))leaveParkChess();
+ if(parkChessActive&&(riding||mode!=='first'||renderer.xr.isPresenting))leaveParkChess();
  updateChessCameraKeys(dt);
+ if(jumpTime<JUMP_DURATION)jumpTime=Math.min(JUMP_DURATION,jumpTime+dt);
+ if(!parkChessDome){const clip=!renderer.xr.isPresenting&&!riding&&mode!=='orbit'&&playerStance==='prone'?.005:.1;if(camera.near!==clip){camera.near=clip;camera.updateProjectionMatrix();}}
  if(renderer.xr.isPresenting){player.visible=false;}
  else if(xrBusy&&camera.parent===xrRig){}
  else if(riding){}
@@ -1569,8 +1585,8 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  const [dx,dz]=[[0,-1],[1,0],[0,1],[-1,0]][parkVRChess.seat];
  camera.position.set(park.x+dx*.001,park.ground+h,park.z+offset+dz*.001);camera.lookAt(park.x,park.ground+(parkChessCarpet?.066:1.2344),park.z+offset);}
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
- else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67+gardenLift(pos.x,pos.z),pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.position.y+=gardenLift(pos.x,pos.z);player.rotation.y=yaw;}
- if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':parkChessActive?'Chess · WASD move · Scroll zoom · Right-drag look · Left-drag pieces':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
+ else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const floor=playerFloor(),lift=jumpOffset(jumpTime),base=new T.Vector3(pos.x,floor+EYE_HEIGHT[playerStance]+lift,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,playerStance==='prone'?.3:playerStance==='sit'?1.3:2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.position.y=floor+lift;player.rotation.y=yaw;}
+ if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':parkChessActive?'Chess · WASD move · Scroll zoom · Right-drag look · Left-drag pieces · Z/X/C stance · Space jump':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look')+' · Z/X/C stance · Space jump';}
  cornerCleaners?.update(streetTime,viewCamera);
  updateStreetLife(dt);updateGarden(streetTime);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
