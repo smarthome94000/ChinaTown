@@ -69,9 +69,10 @@ test('zoom preserves North view, gentle wheel increments, and keyboard moves cam
 });
 test('desktop chess zoom uses mouse wheel only, with touchscreen pinch preserved',()=>{
  const game=readFileSync('public/game.js','utf8'),table=readFileSync('public/park-vr-chess-table.js','utf8');
- assert.doesNotMatch(table,/Zoom \+|Zoom −|zoomIn|zoomOut|\['Dome view','dome'\]|\['Aim','aim'\]/);
+ assert.doesNotMatch(table,/Zoom \+|Zoom −|zoomIn|zoomOut|\['Dome view','dome'\]|\['Aim','aim'\]|\['Board view','overhead'\]/);
  assert.doesNotMatch(game,/action==='zoomIn'|NumpadAdd|NumpadSubtract/);
  assert.match(game,/zoomChessDome\(domeWheelFactor\(e.deltaY,e.deltaMode\),e\)/);
  assert.match(game,/zoomChessDome\(before.d\/after.d\)/);
+ assert.match(table,/\['North lawn','carpet'\]/);assert.match(game,/action==='table'\|\|action==='carpet'\)parkChessOverhead=false/);
  assert.doesNotMatch(game,/pressed.has\('Arrow(?:Up|Down|Left|Right)'\)/);
 });

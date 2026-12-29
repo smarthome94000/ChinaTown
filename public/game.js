@@ -1081,10 +1081,10 @@ parkVRChess?.setViewAction((action)=>{
  if(action==='exit'){leaveParkChess();return;}
  if(action==='settings'){if(document.body.classList.contains('menu-hidden'))return;if(!$('panel').hidden&&$('panelContent').contains(parkVRChess.panel))closePanel();else showPanel(parkVRChess.panel);return;}
  if(action==='close'){closePanel();return;}
- if(action==='overhead'){clearChessDome();document.exitPointerLock?.();parkChessOverhead=!parkChessOverhead;closePanel();return;}
  clearChessDome();document.exitPointerLock?.();if(action==='table'||action==='carpet')parkChessCarpet=action==='carpet';
  if(action==='reset')parkChessCarpet=true;
- parkChessOverhead=parkChessCarpet;if(action!=='seat')closePanel();focusParkChess();
+ if(action==='table'||action==='carpet')parkChessOverhead=false;else if(action==='reset')parkChessOverhead=parkChessCarpet;
+ if(action!=='seat')closePanel();focusParkChess();
 });
 $('parkChess').onclick=openParkChess;
 function interact(){if(riding||!near){rideAction();return;}if(near===parkVRChess){if(parkChessActive){if(!document.body.classList.contains('menu-hidden'))showPanel(parkVRChess.panel);}else openParkChess();return;}if(near===marketChess){chessEntered=true;showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
@@ -1155,11 +1155,11 @@ renderer.domElement.addEventListener('pointerdown',e=>{
   domeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(domeTouches.size>=2){domePinch=true;parkChessHold=null;parkVRChess.cancelHeld();setChessDome(e);return;}
  }
- if(parkChessActive&&e.button===2){e.preventDefault();parkChessHold=null;parkVRChess.cancelHeld();setChessDome(e);domePointer={id:e.pointerId,x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture?.(e.pointerId);return;}
+ if(parkChessActive&&e.button===2){e.preventDefault();parkChessHold=null;parkVRChess.cancelHeld();const walking=!parkChessDome&&!parkChessOverhead;if(!walking)setChessDome(e);domePointer={id:e.pointerId,x:e.clientX,y:e.clientY,walking};renderer.domElement.setPointerCapture?.(e.pointerId);return;}
  if(e.button===0)parkChessPick(e);chessDown(e);
 });
 window.addEventListener('pointermove',e=>{
- if(domePointer?.id===e.pointerId){turnChessDome(e.clientX-domePointer.x,e.clientY-domePointer.y);domePointer.x=e.clientX;domePointer.y=e.clientY;}
+ if(domePointer?.id===e.pointerId){const dx=e.clientX-domePointer.x,dy=e.clientY-domePointer.y;if(domePointer.walking&&!parkChessDome){yaw-=dx*.006;pitch=clamp(pitch-dy*.006,-1.27,1.27);}else turnChessDome(dx,dy);domePointer.x=e.clientX;domePointer.y=e.clientY;}
  if(parkChessActive&&domeTouches.has(e.pointerId)){
   const before=domeTouches.size===2?pinchInfo():null;domeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(before&&domePinch){const after=pinchInfo();turnChessDome(after.x-before.x,after.y-before.y);zoomChessDome(before.d/after.d);}
