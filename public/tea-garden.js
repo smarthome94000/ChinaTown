@@ -162,7 +162,7 @@ export function teaGarden(T,scene,rect){
   for(const s of [-1,1])oval(0xaaa598,x,.035,s*.38,.85,.11,.71);
  }
  // Layered pine crowns, low flowering shrubs and mossy stones.
- for(const [x,z] of [[-9,7],[-10,-8],[5,10],[11,-9],[-4,17],[8,-17]]){
+ for(const [x,z] of [[-9,7],[-11,-7],[5,10],[11,-9],[-4,17],[11,8]]){
   group.userData.shade?.(x-.5,z+.5,6,5);wall(x,z,.55,.55);
   rod(0x65432d,[x,0,z],[x+.38,2,z],.34);
   rod(0x65432d,[x+.38,2,z],[x-.25,3.22,z],.24);
