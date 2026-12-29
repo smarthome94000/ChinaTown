@@ -55,7 +55,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  button('Undo',undoMove);
  button('Reset view',()=>{seat=0;seatSelect.value='0';viewAction('reset')});
  const history=node('ol');const detail=node('details');detail.append(node('summary','Move history'),history);
- panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. New game applies the settings. Dome: scroll to zoom; WASD to pan; arrow keys or right-drag to orbit. Pinch to zoom on touchscreens. Local play; rules are provisional.',{class:'hint'}),detail);
+ panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. New game applies the settings. Dome: scroll to zoom; WASD to move; right-drag to look up, down and around. Pinch to zoom on touchscreens. Local play; rules are provisional.',{class:'hint'}),detail);
  function drawPanel(){
   aiToggle.hidden=humans!==0||state.winner!==null||state.draw;aiToggle.textContent=aiPaused?'Resume AI':'Pause AI';
   status.textContent=state.winner!==null?SEATS[state.winner]+' wins':state.draw?'Draw':SEATS[state.turn]+' · '+(isHuman(state.turn)?'Your turn':aiPaused?'AI paused':'AI thinking')+(inCheck(state.board,state.turn)?' · Check':'');hudStatus.textContent=status.textContent+(selected?' · Piece lifted':'');history.replaceChildren(...state.history.slice(-20).map(h=>node('li',SEATS[h.seat]+' '+GLYPHS[h.type]+' '+h.from+' → '+h.to)));

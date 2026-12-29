@@ -73,4 +73,5 @@ test('desktop chess zoom uses mouse wheel only, with touchscreen pinch preserved
  assert.doesNotMatch(game,/action==='zoomIn'|NumpadAdd|NumpadSubtract/);
  assert.match(game,/zoomChessDome\(domeWheelFactor\(e.deltaY,e.deltaMode\),e\)/);
  assert.match(game,/zoomChessDome\(before.d\/after.d\)/);
+ assert.doesNotMatch(game,/pressed.has\('Arrow(?:Up|Down|Left|Right)'\)/);
 });
