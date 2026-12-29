@@ -1,4 +1,4 @@
-import {SEATS,COLORS,GLYPHS,POINTS,idAt,point,rotate,newGame,play,undo,targets,botMove,inCheck} from './park-vr-chess-core.js';
+import {SEATS,COLORS,GLYPHS,POINTS,idAt,point,rotate,newGame,play,undoFour,targets,botMove,inCheck} from './park-vr-chess-core.js';
 const THEMES={'Carved Wood':['#d9ad72','#5a3721'],'Light Green':['#c1ddb3','#34563e'],'White':['#f6f0e0','#49453d'],'Warm Maple':['#e2bd89','#80572e'],'Slate Blue':['#829cab','#253b4a']};
 const SIZE=900, PAD=32, STEP=(SIZE-2*PAD)/26;
 const pixel=(r,c)=>[PAD+c*STEP,PAD+r*STEP];
@@ -51,11 +51,11 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  select('Board color',Object.keys(THEMES).map(s=>[s,s]),theme,v=>{theme=v;refresh()});
  const button=(label,fn)=>{const b=node('button',label,{type:'button'});b.onclick=fn;controls.append(b);return b};
  button('New game',()=>{clearTimeout(timer);state=newGame(first,direction);humans=chosenHumans;chosenSeat=seat;started=true;aiPaused=false;selected=null;legalIds=[];refresh();schedule();viewAction('close')});
- function undoMove(){clearTimeout(timer);if(undo(state)){while(humans>0&&humans<4&&!isHuman(state.turn)&&state.history.length)undo(state);selected=null;legalIds=[];refresh()}schedule()}
+ function undoMove(){clearTimeout(timer);if(undoFour(state)){if(humans===0)aiPaused=true;selected=null;legalIds=[];refresh()}schedule()}
  button('Undo',undoMove);
  button('Reset view',()=>{seat=0;seatSelect.value='0';viewAction('reset')});
  const history=node('ol');const detail=node('details');detail.append(node('summary','Move history'),history);
- panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. New game applies the settings. Dome: scroll to zoom; WASD to move; right-drag to look up, down and around. Pinch to zoom on touchscreens. Local play; rules are provisional.',{class:'hint'}),detail);
+ panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. Undo reverses up to four completed moves; AI Mode pauses after undo. New game applies the settings. Dome: scroll to zoom; WASD to move; right-drag to look up, down and around. Pinch to zoom on touchscreens. Local play; rules are provisional.',{class:'hint'}),detail);
  function drawPanel(){
   aiToggle.hidden=humans!==0||state.winner!==null||state.draw;aiToggle.textContent=aiPaused?'Resume AI':'Pause AI';
   status.textContent=state.winner!==null?SEATS[state.winner]+' wins':state.draw?'Draw':SEATS[state.turn]+' · '+(isHuman(state.turn)?'Your turn':aiPaused?'AI paused':'AI thinking')+(inCheck(state.board,state.turn)?' · Check':'');hudStatus.textContent=status.textContent+(selected?' · Piece lifted':'');history.replaceChildren(...state.history.slice(-20).map(h=>node('li',SEATS[h.seat]+' '+GLYPHS[h.type]+' '+h.from+' → '+h.to)));

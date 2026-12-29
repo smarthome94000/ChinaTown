@@ -76,3 +76,20 @@ test('desktop chess zoom uses mouse wheel only, with touchscreen pinch preserved
  assert.match(table,/\['North lawn','carpet'\]/);assert.match(game,/action==='table'\|\|action==='carpet'\)parkChessOverhead=false/);
  assert.doesNotMatch(game,/pressed.has\('Arrow(?:Up|Down|Left|Right)'\)/);
 });
+import {undoFour} from '../public/park-vr-chess-core.js';
+test('four-move undo rolls back exactly four records, restores board, and handles partial rounds',()=>{
+ for(const direction of [1,-1]){
+  const s=newGame(0,direction),initial=JSON.stringify(s.board);
+  const advance=()=>{const m=botMove(s,()=>.5);assert.ok(m);assert.ok(play(s,m.from,m.to));};
+  for(let n=0;n<4;n++)advance();
+  const afterFour=JSON.stringify(s.board),turn=s.turn;
+  for(let n=0;n<4;n++)advance();
+  assert.equal(undoFour(s),4);assert.equal(s.history.length,4);assert.equal(JSON.stringify(s.board),afterFour);assert.equal(s.turn,turn);
+  assert.equal(undoFour(s),4);assert.equal(JSON.stringify(s.board),initial);assert.equal(s.turn,0);
+  for(let n=0;n<3;n++)advance();
+  assert.equal(undoFour(s),3);assert.equal(s.history.length,0);assert.equal(JSON.stringify(s.board),initial);assert.equal(undoFour(s),0);
+ }
+ const table=readFileSync('public/park-vr-chess-table.js','utf8');
+ assert.match(table,/if\(undoFour\(state\)\)\{if\(humans===0\)aiPaused=true/);
+ assert.doesNotMatch(table,/while\(humans>0&&humans<4/);
+});

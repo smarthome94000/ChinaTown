@@ -1,0 +1,2 @@
+# Task 41 — four-move Undo
+User confirmed all modes should undo four completed moves. Both HUD and settings Undo use a shared four-record rollback; if fewer records exist, revert only those made. Four-bot AI pauses after undo so the user can inspect the restored position and resume deliberately. All 16 targeted tests passed, including four-step and partial rollback in both turn orders. Camera controls, board layout and legal rules unchanged.

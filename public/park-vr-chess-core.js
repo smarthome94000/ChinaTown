@@ -50,6 +50,7 @@ export function play(s,from,to){
  }return true
 }
 export function undo(s){const h=s.history.pop();if(!h)return false;s.board=h.board;s.turn=h.turn;s.active=h.active;s.winner=h.winner;s.draw=h.draw;return true}
+export function undoFour(s){let count=0;while(count<4&&undo(s))count++;return count}
 const VALUES={king:5000,car:95,cannon:52,horse:45,elephant:22,guard:18,soldier:12};
 export function botMove(s,random=Math.random){
  const list=moves(s.board,s.turn);let best=null,score=-Infinity;
