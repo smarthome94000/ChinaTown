@@ -13,3 +13,6 @@ Live target https://chinatown-c01.onrender.com/; repository smarthome94000/China
 
 ## Verification and resume
 JavaScript syntax and two targeted geometry tests passed locally (park coordinates stubbed to isolate geometry); full Render build and in-game visual check pending at note creation. Test path test/pagoda-table.test.js. Latest prior live deployment dep-dcput23tqb8s73c065dg at main 9b4bb09138af237c319036cb94febe69ef5842a1, automatic deployment off. Code commit 43f04da67ca22b27245146e0811d761e619046ed; tests 12d9ebdc85bff345f2295f88a83c2cd2c61a9f4a. Deploy only the confirmed Chinatown service after verifying main; verify exact live commit and inspect table in the pavilion. If visual details need changes, make them only to the table. Preserve all other work.
+
+## Deployment follow-up
+Initial deployment dep-dcpv9q7b9u1s738opkn0 failed only because the old pavilion regression expected an unobstructed center path. The new collision is intentional. Updated test/tea-garden.test.js to validate a detour on the deck, both directions, and blocked table footprint, preserving original pavilion geometry assertions (commit 1146dd37ce45d519dd3d5a188737c226118ae14d). Retry Render and verify the live commit before claiming publication.
