@@ -58,7 +58,7 @@ test('dome is chess-only and restores normal camera clipping',()=>{
  assert.match(game,/if\(!parkChessActive\|\|renderer\.xr\.isPresenting\)return/);
  assert.match(game,/camera\.near=parkChessDome\.near;camera\.far=parkChessDome\.far/);
  assert.match(game,/else if\(parkChessActive&&parkChessDome\)/);
- assert.match(table,/Dome view/);assert.match(game,/endDomeGesture/);
+ assert.doesNotMatch(table,/\['Dome view','dome'\]/);assert.match(game,/endDomeGesture/);
 });
 import {domeFromBoardView,domePan,domeWheelFactor} from '../public/park-chess-camera.js';
 test('zoom preserves North view, gentle wheel increments, and keyboard moves camera relative to view',()=>{
@@ -66,4 +66,11 @@ test('zoom preserves North view, gentle wheel increments, and keyboard moves cam
  assert.ok(domeWheelFactor(-100000)>.7);assert.ok(domeWheelFactor(100000)<1.4);
  const forward=domePan(north,1,0,1),right=domePan(north,0,1,1);assert.ok(forward[1]>0);assert.ok(right[0]<0);
  const source=readFileSync('public/game.js','utf8');assert.match(source,/updateChessCameraKeys\(dt\)/);assert.match(source,/parkChessOverhead\?domeFromBoardView/);assert.doesNotMatch(source,/lastDomeWheel/);
+});
+test('desktop chess zoom uses mouse wheel only, with touchscreen pinch preserved',()=>{
+ const game=readFileSync('public/game.js','utf8'),table=readFileSync('public/park-vr-chess-table.js','utf8');
+ assert.doesNotMatch(table,/Zoom \+|Zoom −|zoomIn|zoomOut|\['Dome view','dome'\]|\['Aim','aim'\]/);
+ assert.doesNotMatch(game,/action==='zoomIn'|NumpadAdd|NumpadSubtract/);
+ assert.match(game,/zoomChessDome\(domeWheelFactor\(e.deltaY,e.deltaMode\),e\)/);
+ assert.match(game,/zoomChessDome\(before.d\/after.d\)/);
 });
