@@ -33,3 +33,9 @@ test('four pavilion support columns each measure 30 feet from the finished deck'
  }
  assert.equal(heights.length,4);for(const height of heights)assert.ok(Math.abs(height-30)<.001);
 });
+
+test('live game retains park, pavilion and three-screen Waymo TV integration',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const source=await readFile(new URL('../public/game.js',import.meta.url),'utf8');
+ for(const marker of ['addPark(T,scene)','teaGarden(T,scene,rect)','if(parkLot(row,col,k))','updateGarden(streetTime)','gardenLift(pos.x,pos.z)','createWaymoTV(T,rideCabin,renderer)','waymoTV.update(camera'])assert.ok(source.includes(marker),'Missing '+marker);
+});
