@@ -42,7 +42,14 @@ User-directed naming convention (2026-12-29). Keep the existing first three char
 | Character 36 | General Supplies clerk | Shop clerk | 1 |
 | Character 37 | Noodle House clerk | Shop clerk | 1 |
 | Character 38 | Bookstore clerk | Shop clerk | 1 |
+| Character 39 | Future Man | New character, awaiting implementation details | TBD |
 
 The six street-walker designs together have 297 configured walkers (114 base walkers plus 183 randomly assigned copies). The renderer normally loads 425 moving/cleaning characters plus 10 shop clerks, or 435 NPCs total, assuming all assets load. Golden Harvest Market has no clerk. This is a character reference roster, not a runtime rename of asset IDs or an independently verified live headcount.
 
 For a single instance, use `Character N / location or route / instance identifier`. New character designs receive the next unused character number; never renumber earlier entries.
+
+## Character 39 — Future Man (pending implementation)
+
+User supplied two visual references on December 29, 2026: a three-pose character sheet (black hair, dark sunglasses, blue-lit headset, black tactical streetwear, blue illuminated shoe soles, smartphone) and a five-pose side-view walking sheet. Preserve the approved visual design and keep Characters 1–38 unchanged. Count, height, route and further behavior are awaiting the user's instructions. No new in-game NPCs are included in the configured population above yet.
+
+Reference uploads: `9bd59174-6938-4e58-a57f-33b00181dd23.webp` and `ef5a541f-dafd-4be6-8ce3-294d560efee7.webp`.
