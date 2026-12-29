@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import {teaGarden,gardenLift,half,eave,peak,pillarHeight} from '../public/tea-garden.js';
+import {park} from '../public/clay-park.js';
+import {blocked} from '../public/layout.js';
+test('C01 centered teahouse, 30 ft floor, 40 ft eaves and 30 ft pillars, walkable both ways',()=>{
+ const s=new T.Scene(),walls=[],update=teaGarden(T,s,(x,z,w,d)=>walls.push({x,z,w,d}));
+ update(1);const root=s.children[0];assert.equal(root.position.x,park.x);assert.equal(root.position.z,park.z);
+ assert.equal(half*2,30*.3048);assert.equal(eave*2,40*.3048);
+ assert.equal(pillarHeight,30*.3048);assert.ok(Math.abs(peak-(20*.3048+pillarHeight-(3.18-.32)))<1e-9);const bounds=new T.Box3().setFromObject(root);
+ assert.ok(Math.abs(bounds.max.y-park.ground-peak)<.001);
+ assert.ok(bounds.min.x>312&&bounds.max.x<345&&bounds.min.z>-465&&bounds.max.z<-415);
+ for(const dir of [-1,1])for(const dz of [-.5,0,.5]){
+  let last=0;
+  for(let i=0;i<=660;i++){
+   const x=park.x+dir*(i*.05-16.5),z=park.z+dz;
+   assert.ok(!blocked(x,z,walls));const y=gardenLift(x,z);assert.ok(Math.abs(y-last)<.09);last=y;
+  }
+ }
+ assert.ok(blocked(park.x+9.024,park.z+3,walls));
+});
