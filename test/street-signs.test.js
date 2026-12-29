@@ -1,20 +1,26 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {ewRules} from '../public/road-rules.js';
+import {ewRules,nsRules,grantSidewalkSegments} from '../public/road-rules.js';
 import {COLS,ROWS,STEP_X,STEP_Z,northSouth,eastWest,GATE_COL,GATE_ROW} from '../public/layout.js';
 import {SIGN_HEIGHT,BLADE_WIDTH,BLADE_HEIGHT,BLADE_DEPTH,intersectionSigns,allIntersectionSigns,renderStreetSigns} from '../public/street-signs.js';
-test('all 77 street name poles shift one foot west and extend one foot from ground',()=>{
+test('all 77 street name poles stand one foot inside their sidewalk and one foot taller',()=>{
  const plans=allIntersectionSigns();assert.equal(plans.length,77);assert.equal(plans.length,(COLS+1)*(ROWS+1));assert.ok(Math.abs(SIGN_HEIGHT-7.5048)<1e-10);
  for(const p of plans){
   assert.ok(!('signal' in p)&&!('lights' in p));
-  const dx=p.pole.x-p.col*STEP_X,dz=p.pole.z+p.row*STEP_Z;
-  if(p.col===GATE_COL){
-   assert.ok(Math.abs(dx-8.6952)<1e-10);
-   assert.equal(dz,ewRules[p.row].half===4?8:9);
-   // The former signal offset keeps blades on the cross-street sidewalk.
-   assert.ok(dz+BLADE_WIDTH+.12<15);
-  }else{assert.ok(Math.abs(dx-7.6952)<1e-10);assert.equal(dz,ewRules[p.row].half===4?8:13);}
+  const dx=p.pole.x-p.col*STEP_X,dz=p.pole.z+p.row*STEP_Z,r=.12;
+  const curb=p.col===GATE_COL&&p.row===0?8:nsRules[p.col].half;
+  assert.ok(Math.abs(dx-curb-.3048)<1e-10);assert.ok(dx-r>=nsRules[p.col].half);
+  if(p.col===COLS){
+   const block=p.row===0?0:p.row-1;const center=-block*STEP_Z-40;
+   assert.ok(Math.abs(p.pole.z-center)+r<=32);
+   assert.ok(dx+r<=15);
+  }else if(p.col===GATE_COL&&p.row>0){
+   assert.ok(dx+r<=8);assert.ok(grantSidewalkSegments(p.row-1,1).some(([lo,hi])=>p.pole.z-r>=lo&&p.pole.z+r<=hi));
+  }else{
+   assert.ok(dx-r>=8&&dx+r<=15);assert.ok(dz-r>=ewRules[p.row].half);
+   assert.ok(dz+r<=15);
+  }
  }
 });
 test('four blades point correctly and show the correct street on each side',()=>{

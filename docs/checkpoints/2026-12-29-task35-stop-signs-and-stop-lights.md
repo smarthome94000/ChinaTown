@@ -14,7 +14,7 @@ Three circular lights in a vertical column, exactly in this order: green at the 
 
 ## Four-way street-name pole adjustment
 
-- Every existing four-way street-name assembly on the east/right side of north–south streets (77 posts): move exactly one foot (0.3048 m) west, retaining north/south coordinates.
+- User clarified: all 77 four-way street-name pole centers must be one foot (0.3048 m) inside their existing sidewalks, measured from the north–south curb edge. This supersedes the fixed westward shift. Keep the east-side location.
 - Extend the poles one foot upward from their original bases; raise the four blades, labels and collars by the same amount. Preserve sign sizes, text, orientation and counts.
-- Some four-lane road posts originally centered on the curb line now sit one foot roadward of that line; check the visual curb placement before publication. No road or sidewalk changes.
+- At Grant/Sutter's south perimeter use the actual eight-meter sidewalk edge. At the unpaved outer southeast Sansome/Sutter corner use the adjacent northeast sidewalk; five other outer east-side poles at the edge of pavement receive an additional foot of north/south clearance. No road or sidewalk geometry changes. Automated geometry and rendering tests verify the corrected curb clearance; in-game visual verification remains pending.
 - Signal design remains deferred pending the user's reference pictures. Publication not requested for this change.

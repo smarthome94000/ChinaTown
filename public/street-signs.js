@@ -1,14 +1,20 @@
-import {ewRules} from './road-rules.js';
+import {ewRules,nsRules} from './road-rules.js';
 import {STEP_X,STEP_Z,COLS,ROWS,GATE_COL,northSouth,eastWest} from './layout.js';
 // Four independent fingerposts, labelled on both faces. Traffic signals are omitted.
-export const SIGN_SHIFT_WEST=.3048,SIGN_LIFT=.3048;
+export const SIGN_CURB_INSET=.3048,SIGN_LIFT=.3048;
 export const SIGN_HEIGHT=7.2+SIGN_LIFT, BLADE_WIDTH=2.6,BLADE_HEIGHT=.64,BLADE_DEPTH=.075;
 export function intersectionSigns(col,row){
  const ix=col*STEP_X,iz=-row*STEP_Z;
- // Task 35: shift each existing east-side assembly one foot west.
- // Preserve the original north/south coordinates and blade spacing; extend poles from ground.
+ // Task 35: keep the pole center one foot inside the existing east-side sidewalk edge.
+ // At the south perimeter Grant's east sidewalk begins eight meters from the centerline.
  const grant=col===GATE_COL;
- const pole={x:ix+(grant?9:8)-SIGN_SHIFT_WEST,z:iz+(ewRules[row].half===4?8:grant?9:13),height:SIGN_HEIGHT};
+ const sidewalkEdge=grant&&row===0?8:nsRules[col].half;
+ let dz=ewRules[row].half===4?8:grant?9:13;
+ // The outer southeast corner has no paved sidewalk; use the adjacent northeast corner.
+ if(col===COLS&&row===0)dz=-13;
+ // The outer north/south sidewalk starts eight meters beyond the cross-street center.
+ else if(col===COLS&&dz===8)dz+=SIGN_CURB_INSET;
+ const pole={x:ix+sidewalkEdge+SIGN_CURB_INSET,z:iz+dz,height:SIGN_HEIGHT};
  const blades=[
   ['east',eastWest[row],0,5.75],['west',eastWest[row],Math.PI,5.75],
   ['north',northSouth[col],Math.PI/2,6.55],['south',northSouth[col],-Math.PI/2,6.55]
