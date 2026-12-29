@@ -1,4 +1,5 @@
 import {isEmpressLot,modelEmpressOfChina} from './empress-of-china.js';
+import {task39Plan,buildTask39} from './task39-site.js';
 import {teaGarden,gardenLift} from './tea-garden.js';
 import {park,parkLot,addPark} from './clay-park.js';
 import {addMarketWallArt} from './market-wall-art.js';
@@ -26,7 +27,7 @@ import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
-import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH} from './road-rules.js';
+import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,facadeSetback,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH} from './road-rules.js';
 import {fleetPlan,trafficPose} from './traffic.js';
 import {createCrossingController} from './task26-crossings.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
@@ -512,14 +513,16 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
     for(let i=0;i<(f?1:3)+Math.floor((h-4)/3);i++)rand();
     continue;
    }
-   storefrontPhotos.begin(x,z,!(row===3&&f===0&&col===GATE_COL&&k===0),cornerShop?null:shop,Boolean(cornerShop));if(shop&&(row===3||alley)){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(isEmpressLot(row,col,f,k,alley?.name)){
+   storefrontPhotos.begin(x,z,!(row===3&&f===0&&col===GATE_COL&&k===0),cornerShop?null:shop,Boolean(cornerShop));if(shop&&(row===3||alley)){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(isEmpressLot(row,col,1,k,alley?.name)){
     // Reserve the ordinary lot's photos and random draws so all other buildings remain unchanged.
     const front=f?-1:1,face=z+front*buildingDepth/2;
     for(const bay of storefrontBays(w,Math.round(x+z)))storefrontPhotos.capture(x+bay.center,1.45,face,bay.width,2.7,.17,'#47605d');
     if(streetSide(k))for(const p of sideStorefront(x,z,w,buildingDepth,streetSide(k)).parts)storefrontPhotos.capture(...p);
     storefrontPhotos.end();
-    const height=modelEmpressOfChina(T,{box,rect,mesh,label},x,z,w,buildingDepth);
-    closeRearGap(x,z,w,buildingDepth,height,'#c5b28c',front);
+    if(f===1){
+     const north=z-buildingDepth/2,south=-row*STEP_Z-facadeSetback(ewRules[row]);
+     buildTask39(T,{box,rect,mesh,label,pagodaTier,modelEmpressOfChina},task39Plan(x,w,north,south));
+    }
     for(let i=0;i<(f?1:3)+Math.floor((h-4)/3);i++)rand();
     continue;
    }if(cornerShop){
@@ -598,6 +601,8 @@ for(const side of [-1,1]){
 }
 // Four traditional Chinatown lamps per Grant block: two on each sidewalk.
 const grantLampPositions=[];
+// Task 39: extra traditional lantern at the Grant/Washington corner, on the east sidewalk.
+{const x=GATE_X+4.72,z=-6*STEP_Z+12;grantLampPositions.push({x,z});rect(x,z,.65,.65);box(x,.47,z,.65,.6,.65,'#863b32');for(let i=0;i<6;i++){const a=i*Math.PI/3;box(x+.29*Math.cos(a),6.12,z+.29*Math.sin(a),.055,.95,.055,'#80362c');}}
 for(let row=0;row<ROWS;row++)for(const side of [-1,1])for(const offset of [24,60]){
  const x=GATE_X+side*4.72,z=-row*STEP_Z-offset;
  grantLampPositions.push({x,z});rect(x,z,.65,.65);
