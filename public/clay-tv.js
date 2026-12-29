@@ -2,11 +2,12 @@ import {youtubeId,screenTransform} from './market-tv.js';
 // South side of Clay, immediately west of Kearny: north-facing facade.
 export const isClayTVLot=(row,col,half,slot)=>row===4&&col===3&&half===1&&slot===2;
 export function clayTVMount(x,z,w,d,h){
- const gap=5*.3048,bezel=.08,rows=Math.floor((h-4)/3),firstRemoved=Math.max(0,rows-3);
- const width=w-2*(gap+bezel),top=h-gap-bezel;
+ const gap=5*.3048,roofGap=2.5*.3048,bezel=.08,rows=Math.floor((h-4)/3),firstRemoved=Math.max(0,rows-3);
+ // Lift the original cinema frame 2.5 feet without changing its dimensions.
+ const width=w-2*(gap+bezel),top=h-roofGap-bezel;
  const lowerLimit=firstRemoved?5.35+3*(firstRemoved-1)+1.1+.18:4.4;
- const height=Math.min(width/2.2,top-lowerLimit);
- return {x,y:top-height/2,z:z-d/2-.09,width,height,top,bottom:top-height,rotation:Math.PI,firstRemoved,rows,gap,bezel};
+ const height=Math.min(width/2.2,h-gap-bezel-lowerLimit);
+ return {x,y:top-height/2,z:z-d/2-.09,width,height,top,bottom:top-height,rotation:Math.PI,firstRemoved,rows,gap,roofGap,bezel};
 }
 export function hideClayTVWindow(m,floor){return !!m&&floor>=m.firstRemoved&&floor<m.rows;}
 export function intersectsClayTV(m,x,y,w,h){
