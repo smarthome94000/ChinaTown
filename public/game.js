@@ -1,5 +1,6 @@
 import {addMarketWallArt} from './market-wall-art.js';
 import {createMarketTV} from './market-tv.js';
+import {createWaymoTV} from './waymo-tv.js';
 import {createMarketChess,marketChessPlacement} from './market-chess-table.js';
 import {createNewCharacters} from './task21-new-characters.js';
 import {createCyberTrio} from './task21-cyber-trio.js';
@@ -658,6 +659,7 @@ const crossingController=createCrossingController(cars);
  let riding=null,exitRequested=false,rideYaw=0,ridePitch=0;
  // Task 13: shared open cabin for passenger mode only. Local -Z points forward.
  const rideCabin=new T.Group();scene.add(rideCabin);rideCabin.visible=false;
+ const waymoTV=createWaymoTV(T,rideCabin,renderer);
  {
   const finish=color=>new T.MeshStandardMaterial({color,roughness:.76});
   const shell=finish('#242c36'),cloth=finish('#969da4'),pad=finish('#616b77'),
@@ -690,16 +692,16 @@ const crossingController=createCrossingController(cars);
    const m=new T.Mesh(shapes.get(key),mat);
    m.name=name;m.position.set(x,y,z);m.rotation.x=tilt;rideCabin.add(m);return m;
   }
-  function display(x,y,z,w){
+  function display(i,x,y,z,w){
    part('Display bezel',rubber,w,.56*w,.032,x,y,z,.015);
-   part('Decorative glass',glass,w-.024,.56*w-.024,.005,x,y,z+.017);
+   waymoTV.register(i,x,y,z+.019,w-.024);
   }
   part('Footwell',rubber,1.86,.12,3.2,0,.39,.15);
   part('Dash',shell,1.84,.60,.64,0,.74,-1.13,.085);
   part('Dash inlay',trim,1.74,.065,.12,0,.97,-.829);
   part('Dash cap',pad,1.84,.10,.62,0,1.055,-1.11,.046);
   part('Display mount',shell,.13,.18,.07,0,1.04,-.765);
-  display(0,1.13,-.716,.375);
+  display(0,0,1.13,-.716,.375);
   part('Rear deck',shell,1.83,.62,.31,0,.74,1.54,.06);
   part('Bench base',shell,1.65,.19,.69,0,.535,1.075,.065);
   for(const s of [-1,1]){
@@ -715,7 +717,7 @@ const crossingController=createCrossingController(cars);
    part('Seat pad',cloth,.56,.51,.135,x,.96,.222,.065,-.14);
    part('Headrest',cloth,.302,.249,.155,x,1.303,.344,.071,-.09);
    part('Shoulder belt',belt,.042,.485,.023,x+s*.248,.96,.15,.009,-.14);
-   display(x,1.013,.382,.337);
+   display(s<0?1:2,x,1.013,.382,.337);
   }
   for(const s of [-1,0,1]){
    const x=s*.539;
@@ -758,7 +760,7 @@ const crossingController=createCrossingController(cars);
   const seat=new T.Vector3(sx,sy,sz).applyAxisAngle(new T.Vector3(0,1,0),c.g.rotation.y).add(c.g.position);
   const forward=new T.Vector3(-Math.sin(a)*Math.cos(ridePitch),Math.sin(ridePitch),-Math.cos(a)*Math.cos(ridePitch));
   camera.position.copy(seat);camera.lookAt(seat.clone().add(forward));player.visible=false;
-  $('prompt').hidden=false;$('prompt').textContent=exitRequested?'Waiting for a clear sidewalk · '+keyName(keys.interact)+' to cancel':'Seat '+(rideSeat+1)+' · '+seatLabel+' · 1–4 Switch seats · '+keyName(keys.interact)+' Exit '+c.name;
+  $('prompt').hidden=false;$('prompt').textContent=exitRequested?'Waiting for a clear sidewalk · '+keyName(keys.interact)+' to cancel':'Seat '+(rideSeat+1)+' · '+seatLabel+' · Click dashboard TV / Mirror · 1–4 Switch seats · '+keyName(keys.interact)+' Exit '+c.name;
  }
 
 const player=person('#4f7b77');scene.add(player);const pos=new T.Vector3(SPAWN_X,0,SPAWN_Z);const cityCenter=new T.Vector3(CITY_WIDTH/2,0,-CITY_DEPTH/2);function fitOrbit(){const v=T.MathUtils.degToRad(camera.fov/2),h=Math.atan(Math.tan(v)*camera.aspect),radius=Math.hypot(CITY_WIDTH/2+30,CITY_DEPTH/2+35,32);return radius/(Math.sin(Math.min(v,h))*Math.hypot(1,.76))*1.04;}let yaw=0,pitch=0,mode='orbit',night=false,started=false,orbitAngle=.34,orbitZoom=fitOrbit(),orbitCenter=cityCenter.clone(),near=null;
@@ -861,7 +863,7 @@ function interact(){if(riding||!near){rideAction();return;}if(near===marketChess
 $('interactTouch').onclick=interact;$('prompt').style.cursor='pointer';$('prompt').setAttribute('role','button');$('prompt').onclick=interact;
 window.addEventListener('keydown',e=>{if(chessOpen()&&e.code===keys.interact){e.preventDefault();if(!e.repeat)closePanel();return;}if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Escape'){closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact)interact();else pressed.add(e.code);});
 window.addEventListener('keyup',e=>pressed.delete(e.code));window.addEventListener('blur',()=>pressed.clear());
-renderer.domElement.addEventListener('click',()=>{if(started&&mode!=='orbit'&&$('panel').hidden&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();});
+renderer.domElement.addEventListener('click',e=>{if(riding&&$('panel').hidden&&waymoTV.click(e,camera,showPanel))return;if(started&&mode!=='orbit'&&$('panel').hidden&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();});
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){if(riding){rideYaw-=e.movementX*.0023;ridePitch=clamp(ridePitch-e.movementY*.0023,-1.45,1.45);}else{yaw-=e.movementX*.0023;pitch=clamp(pitch-e.movementY*.0023,-1.27,1.27);}}});
 const chessRay=new T.Raycaster();
 let chessHold=null;
@@ -1283,6 +1285,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  cornerCleaners?.update(streetTime,viewCamera);
  updateStreetLife(dt);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
+ waymoTV.update(camera,!!riding&&!renderer.xr.isPresenting);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
 
