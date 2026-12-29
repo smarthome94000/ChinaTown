@@ -1,6 +1,13 @@
 import {youtubeId,screenTransform} from './market-tv.js';
 export function mirrorState(){const enabled=[true,false,false];return {enabled:i=>enabled[i]===true,toggle(i){if(i!==1&&i!==2)return false;return enabled[i]=!enabled[i];},reset(){enabled[1]=enabled[2]=false;}};}
 export function syncCommand(master,mirror){return {seek:Math.abs(master.time-mirror.time)>1.25?master.time:null,play:master.state===1&&mirror.state!==1&&mirror.state!==3,pause:master.state!==1&&(mirror.state===1||mirror.state===3)};}
+// The housing dimensions are authoritative: the screen and mirror control are inset on its front face.
+export function waymoScreenFit(i,w,h=.56*w,depth=.032){
+ const rear=i===1||i===2,buttonHeight=rear ? .062*w : 0,gap=rear ? .022*w : 0;
+ const videoWidth=Math.min(w*(rear ? .68 : .80),(h-.07*w-buttonHeight-gap)*16/9),videoHeight=videoWidth*9/16;
+ const stackHeight=videoHeight+buttonHeight+gap;
+ return {videoWidth,videoHeight,videoY:rear?(buttonHeight+gap)/2:0,buttonWidth:w*.43,buttonHeight,buttonY:rear?-stackHeight/2+buttonHeight/2:0,faceZ:depth/2+.0015};
+}
 let apiPromise;
 function youtubeAPI(){
  if(window.YT?.Player)return Promise.resolve(window.YT);
@@ -23,18 +30,18 @@ export function createWaymoTV(T,cabin,renderer){
   for(let i=0;i<3;i++){const s=screens[i];const map=state.enabled(i)&&kind==='local'?texture:null;s.material.map=map;s.material.color.set(map?0xffffff:blank);s.material.needsUpdate=true;}
   for(let j=0;j<2;j++){const b=buttons[j],map=state.enabled(j+1)?b.userData.on:b.userData.off;b.material.map=map;b.material.needsUpdate=true;}
  }
- function register(i,x,y,z,w){
-  const h=w*9/16;
-  const s=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({color:blank,toneMapped:false}));s.name='Waymo TV Screen '+(i+1);s.position.set(x,y,z);cabin.add(s);screens[i]=s;
+ function register(i,x,y,z,w,h=.56*w,depth=.032){
+  const fit=waymoScreenFit(i,w,h,depth);
+  const s=new T.Mesh(new T.PlaneGeometry(fit.videoWidth,fit.videoHeight),new T.MeshBasicMaterial({color:blank,toneMapped:false}));s.name='Waymo TV Screen '+(i+1);s.position.set(x,y+fit.videoY,z+fit.faceZ);cabin.add(s);screens[i]=s;
   const host=document.createElement('div');host.style.cssText='position:absolute;left:0;top:0;width:480px;height:270px;transform-origin:0 0;visibility:hidden;pointer-events:none;overflow:hidden';renderer.domElement.parentElement.append(host);hosts[i]=host;
-  if(i){const b=new T.Mesh(new T.PlaneGeometry(w*.55,.035),new T.MeshBasicMaterial({toneMapped:false}));b.name='Screen '+(i+1)+' Mirror';b.position.set(x,y-h/2-.022,z+.028);b.userData.off=labelTexture('Mirror','#46576b');b.userData.on=labelTexture('Mirror','#16835f');b.material.map=b.userData.off;cabin.add(b);buttons[i-1]=b;}
+  if(i){const b=new T.Mesh(new T.PlaneGeometry(fit.buttonWidth,fit.buttonHeight),new T.MeshBasicMaterial({toneMapped:false}));b.name='Screen '+(i+1)+' Mirror';b.position.set(x,y+fit.buttonY,z+fit.faceZ);b.userData.off=labelTexture('Mirror','#46576b');b.userData.on=labelTexture('Mirror','#16835f');b.material.map=b.userData.off;cabin.add(b);buttons[i-1]=b;}
  }
  function destroy(i){slots[i]++;try{players[i]?.destroy();}catch{}players[i]=null;ready[i]=false;hosts[i]?.replaceChildren();if(hosts[i])hosts[i].style.visibility='hidden';}
  async function spawn(i){
   destroy(i);const token=slots[i],current=id;
   try{const YT=await youtubeAPI();if(token!==slots[i]||kind!=='youtube'||id!==current||!state.enabled(i))return;
    const div=document.createElement('div');hosts[i].append(div);
-   players[i]=new YT.Player(div,{width:480,height:270,videoId:current,playerVars:{autoplay:1,playsinline:1,controls:i?0:1,rel:0,origin:location.origin},events:{onReady:e=>{if(token!==slots[i])return;ready[i]=true;if(i){e.target.mute();}else{e.target.playVideo();status('YouTube ready. Click Play or pause/resume if needed.');}},onError:()=>{if(token===slots[i])status('YouTube video unavailable or embedding blocked.');}}});
+   players[i]=new YT.Player(div,{width:480,height:270,videoId:current,playerVars:{autoplay:1,playsinline:1,controls:i?0:1,rel:0,origin:location.origin},events:{onReady:e=>{if(token!==slots[i])return;ready[i]=true;const iframe=e.target.getIframe?.();if(iframe)iframe.style.cssText='display:block;width:100%;height:100%;border:0;margin:0;padding:0';if(i){e.target.mute();}else{e.target.playVideo();status('YouTube ready. Click Play or pause/resume if needed.');}},onError:()=>{if(token===slots[i])status('YouTube video unavailable or embedding blocked.');}}});
   }catch(e){status('YouTube player could not load.');}
  }
  function off(){kind='off';id='';video.pause();video.removeAttribute('src');video.load();urls.forEach(u=>URL.revokeObjectURL(u));urls=[];items=[];for(let i=0;i<3;i++)destroy(i);refresh();status('TV off');}
@@ -58,7 +65,7 @@ export function createWaymoTV(T,cabin,renderer){
    const target=s.getWorldPosition(new T.Vector3()),localEye=s.worldToLocal(eye.clone());if(localEye.z<=0)continue;
    const delta=target.clone().sub(eye);ray.set(eye,delta.clone().normalize());ray.far=Math.max(0,delta.length()-.008);if(ray.intersectObjects(cabin.children,true).some(hit=>hit.object!==s))continue;ray.far=Infinity;
    const {width:w,height:hh}=s.geometry.parameters;
-   const p=[[-w/2,hh/2],[w/2,hh/2],[w/2,-hh/2],[-w/2,-hh/2]].map(([x,y])=>s.localToWorld(new T.Vector3(x,y,.001)).project(camera));
+   const p=[[-w/2,hh/2],[w/2,hh/2],[w/2,-hh/2],[-w/2,-hh/2]].map(([x,y])=>s.localToWorld(new T.Vector3(x,y,0)).project(camera));
    if(p.some(v=>v.z< -1||v.z>1)||p.every(v=>v.x< -1)||p.every(v=>v.x>1)||p.every(v=>v.y< -1)||p.every(v=>v.y>1))continue;
    const matrix=screenTransform(p.map(v=>[(v.x+1)*bounds.width/2,(1-v.y)*bounds.height/2]));if(!matrix)continue;
    h.style.transform='matrix3d('+matrix.join(',')+')';h.style.visibility='visible';
