@@ -43,6 +43,13 @@ export function makeAutonomousCar(T,color,name){
  }
  // Undertray and axle detail make the bottom view complete.
  box(1.15,.10,2.65,trim,0,.21,0);for(const z of [-1.42,1.42])box(1.50,.08,.12,trim,0,.37,z);
- root.userData.setNightLights=on=>{lamp.emissiveIntensity=on?3.5:0;red.emissiveIntensity=on?2.2:0;};
+ // Night-only color-matched fill makes the body legible without lighting the environment
+ // or replacing the original white, turquoise and light-blue paint colors.
+ const nightFill=[[paint,.25],[trim,.09],[glass,.04],[alloy,.10],[blue,.12],[rubber,.035]];
+ for(const [mat] of nightFill){mat.emissive.copy(mat.color);mat.emissiveIntensity=0;}
+ root.userData.setNightLights=on=>{
+  lamp.emissiveIntensity=on?3.5:0;red.emissiveIntensity=on?2.2:0;
+  for(const [mat,strength] of nightFill)mat.emissiveIntensity=on?strength:0;
+ };
  root.userData.wheels=wheels;root.userData.roll=distance=>{for(const wheel of wheels)wheel.rotation.x-=distance/.39};return root;
 }
