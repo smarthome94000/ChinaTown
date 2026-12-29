@@ -1,3 +1,4 @@
+import {createPieceVisuals} from './park-chess-piece-visuals.js';
 import {SEATS,COLORS,GLYPHS,POINTS,idAt,point,rotate,newGame,play,undoFour,targets,botMove,inCheck} from './park-vr-chess-core.js';
 const THEMES={'Carved Wood':['#d9ad72','#5a3721'],'Light Green':['#c1ddb3','#34563e'],'White':['#f6f0e0','#49453d'],'Warm Maple':['#e2bd89','#80572e'],'Slate Blue':['#829cab','#253b4a']};
 const SIZE=900, PAD=32, STEP=(SIZE-2*PAD)/26;
@@ -39,10 +40,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  const rugSurface=new T.Mesh(new T.BoxGeometry(span,mat.thickness,span),[edgeMat,edgeMat,topMat,edgeMat,edgeMat,edgeMat]);rugSurface.position.y=-mat.thickness/2;rug.add(rugSurface);
  const underlay=new T.Mesh(new T.BoxGeometry(span-2*mat.inset,mat.riser,span-2*mat.inset),new T.MeshStandardMaterial({color:0x334e30,roughness:1}));underlay.position.y=-mat.thickness-mat.riser/2;rug.add(underlay);
  const spacing=span*STEP/SIZE, radius=spacing*.42;
- const geom=new T.CylinderGeometry(radius,radius,.007,24);const tile=new T.PlaneGeometry(radius*2,radius*2);const discs=new Map();
- const labels=new Map();
- function face(p){const key=p.seat+p.type;if(labels.has(key))return labels.get(key);const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');x.fillStyle=COLORS[p.seat];x.beginPath();x.arc(64,64,62,0,Math.PI*2);x.fill();x.strokeStyle='#ffffff55';x.lineWidth=3;x.beginPath();x.arc(64,64,50,0,Math.PI*2);x.stroke();x.fillStyle=p.seat===1?'#451529':'#fff1cf';x.font='bold 72px serif';x.textAlign='center';x.textBaseline='middle';x.fillText(GLYPHS[p.type],64,66);const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;const m=new T.MeshBasicMaterial({map:t,transparent:true,depthWrite:false});labels.set(key,m);return m}
- const materials=COLORS.map(color=>new T.MeshStandardMaterial({color,roughness:.4}));
+ const {geom,tile,bodyMaterial,face,faceY}=createPieceVisuals(T,radius);const discs=new Map();
  const markGeo=new T.RingGeometry(radius*.78,radius*1.12,24),markMat=new T.MeshBasicMaterial({color:0xf7dc71,side:T.DoubleSide});
  const marks=new T.Group(),rugMarks=new T.Group();root.add(marks);rug.add(rugMarks);const rugDiscs=new Map();
  let state=newGame(),seat=0,humans=1,chosenHumans=1,chosenSeat=0,first=0,direction=1,theme='Carved Wood',selected=null,legalIds=[],timer=null,started=false,viewActive=false,aiPaused=false,viewAction=()=>{};
@@ -77,9 +75,9 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
   rugCtx.fillStyle='#466743';rugCtx.fillRect(0,0,SIZE,SIZE);rugCtx.drawImage(cv,0,0);rugMap.needsUpdate=true;
   for(const o of discs.values())root.remove(o);discs.clear();for(const o of rugDiscs.values())rug.remove(o);rugDiscs.clear();marks.clear();rugMarks.clear();
   for(const {id,r,c} of POINTS){const p=state.board[id];if(!p)continue;const [x,y]=pixel(r,c);const g=new T.Group();g.position.set((x/SIZE-.5)*span,id===selected?.044:.006,(y/SIZE-.5)*span);
-   const disc=new T.Mesh(geom,materials[p.seat]);disc.userData.pointId=id;g.add(disc);const token=new T.Mesh(tile,face(p));token.rotation.x=-Math.PI/2;
+   const disc=new T.Mesh(geom,bodyMaterial);disc.userData.pointId=id;g.add(disc);const token=new T.Mesh(tile,face(p));token.rotation.x=-Math.PI/2;
    // Correct the North/black glyphs; the other three colors retain their existing orientation.
-   token.rotation.z=pieceFacing(p.seat);token.position.y=.004;g.add(token);root.add(g);discs.set(id,g);const copy=g.clone();rug.add(copy);rugDiscs.set(id,copy);
+   token.rotation.z=pieceFacing(p.seat);token.position.y=faceY;g.add(token);root.add(g);discs.set(id,g);const copy=g.clone();rug.add(copy);rugDiscs.set(id,copy);
   }
   for(const id of [...legalIds,...(selected?[selected]:[])]){const p=point(id),[x,y]=pixel(p.r,p.c);const m=new T.Mesh(markGeo,markMat);m.rotation.x=-Math.PI/2;m.position.set((x/SIZE-.5)*span,.014,(y/SIZE-.5)*span);marks.add(m);rugMarks.add(m.clone())}
   drawPanel()
