@@ -10,6 +10,16 @@ export function gardenLift(x,z){
  if(u>=5.524&&u<=12.524)return .06+.78*Math.sin((u-5.524)*Math.PI/7);
  return Math.max(0,.32*(1-(Math.abs(u)-half)/.96));
 }
+
+// Four-player park table dimensions in metres; height is measured from pavilion deck.
+export const parkChessTablePlan=()=>{
+ const width=4*ft,height=3*ft,deck=.32,span=3.5*ft,cell=span/18,tiles=[];
+ const axis=i=>((i+.5)-8+(i<4?-1:i>=12?1:0))*cell;
+ for(let r=0;r<16;r++)for(let c=0;c<16;c++)
+  if((r>=4&&r<12)||(c>=4&&c<12))tiles.push({r,c,x:axis(c),z:axis(r)});
+ return{width,height,deck,span,cell,tiles};
+};
+
 export function teaGarden(T,scene,rect){
  const group=new T.Group();group.name='Clay Garden · East West Pavilion';
  group.position.set(park.x,park.ground,park.z);scene.add(group);
@@ -31,6 +41,31 @@ export function teaGarden(T,scene,rect){
  const wall=(x,z,w,d)=>rect(park.x+x,park.z+z,w,d);
  box(0xafa79a,0,.12,0,2*half,.24,2*half);
  for(let i=0;i<32;i++)box([0x985035,0x9e5738,0x8d462b][i%3],0,.28,(i-15.5)*half/16,2*half,.08,half/16-.006);
+
+// Centered four-by-four-foot chess table, exactly three feet above the deck.
+ const table=parkChessTablePlan(),tw=table.width,top=table.deck+table.height;
+ const tableGreen=0x17614d,edgeGreen=0x104838,leg=.105;
+ box(tableGreen,0,top-.044,0,tw,.080,tw);
+ for(const sx of [-1,1])for(const sz of [-1,1]){
+  const x=sx*(tw/2-.105),z=sz*(tw/2-.105),h=table.height-.085;
+  box(edgeGreen,x,table.deck+h/2,z,leg,h,leg);
+ }
+ for(const s of [-1,1]){
+  box(edgeGreen,s*(tw/2-.055),top-.145,0,.055,.14,tw-.12);
+  box(edgeGreen,0,top-.145,s*(tw/2-.055),tw-.12,.14,.055);
+ }
+ box(0x14221f,0,top-.003,0,table.span,.002,table.span);
+ for(const t of table.tiles)box(0xf0f0e9,t.x,top-.001,t.z,table.cell-.002,.002,table.cell-.002);
+ // Four central 2x2 diagonal guides, matching the supplied board plan.
+ for(let side=0;side<4;side++){
+  const a=side*Math.PI/2,ox=-8*table.cell*Math.sin(a),oz=-8*table.cell*Math.cos(a);
+  for(const sign of [-1,1]){
+   const dx=table.cell*Math.cos(a)+sign*table.cell*Math.sin(a),
+    dz=-table.cell*Math.sin(a)+sign*table.cell*Math.cos(a);
+   rod(0x969c94,[ox-dx,top+.0006,oz-dz],[ox+dx,top+.0006,oz+dz],.0008);
+  }
+ }
+ wall(0,0,tw,tw);
  for(const s of [-1,1]){
   for(let j=0;j<3;j++)box(0xb9ac96,s*(half+.16+j*.32),.04*(3-j),0,.32,.08*(3-j),2.44);
   for(const t of [-1,1]){
