@@ -4,3 +4,22 @@ test('board IDs and symmetrical 22-piece armies',()=>{assert.equal(POINTS.length
 test('north starts by default; clockwise, counterclockwise, undo',()=>{for(const d of [1,-1]){const s=newGame(0,d),before=JSON.stringify(s.board);const a=idAt(4,13),b=idAt(5,13);assert.ok(legal(s.board,a,b));assert.ok(play(s,a,b));assert.equal(s.turn,(d+4)%4);assert.ok(undo(s));assert.equal(JSON.stringify(s.board),before);assert.equal(s.turn,0)}});
 test('blocked horse, cannon screens, soldier direction and self-check',()=>{const b=Array(534).fill(null),put=(r,c,t,s=0)=>b[idAt(r,c)]={seat:s,type:t};put(0,13,'king');put(26,13,'king',2);put(8,13,'soldier');put(2,9,'horse');put(3,9,'soldier');assert.equal(legal(b,idAt(2,9),idAt(4,10)),false);assert.equal(legal(b,idAt(8,13),idAt(8,12)),false);put(8,8,'cannon');put(8,10,'soldier');put(8,11,'car',1);assert.equal(legal(b,idAt(8,8),idAt(8,11)),true);assert.equal(legal(b,idAt(8,8),idAt(8,12)),false)});
 test('AI finds legal moves across multiple rounds',()=>{const s=newGame();for(let i=0;i<20&&s.winner===null;i++){const m=botMove(s,()=>.5);assert.ok(m);assert.ok(moves(s.board,s.turn).some(x=>x.from===m.from&&x.to===m.to));assert.ok(play(s,m.from,m.to));}});
+
+import {boardPointAt,CARPET_SPAN,CARPET_OFFSET} from '../public/park-vr-chess-table.js';
+import {parkChessTablePlan,half} from '../public/tea-garden.js';
+test('table and larger carpet resolve every physical target to the same logical intersection',()=>{
+ const plan=parkChessTablePlan();
+ for(const p of plan.points){assert.equal(boardPointAt(p.x,p.z,plan.span),p.id);const k=CARPET_SPAN/plan.span;assert.equal(boardPointAt(p.x*k,p.z*k,CARPET_SPAN),p.id)}
+ assert.equal(boardPointAt(-plan.span*.46,-plan.span*.46,plan.span),undefined);
+ assert.ok(CARPET_OFFSET-CARPET_SPAN*1.05/2>plan.width/2);
+ assert.ok(CARPET_OFFSET+CARPET_SPAN*1.05/2<half);
+});
+import {readFileSync} from 'node:fs';
+test('park chess opens directly, settings remain optional, crosshair is mode-scoped',()=>{
+ const game=readFileSync('public/game.js','utf8'),table=readFileSync('public/park-vr-chess-table.js','utf8'),css=readFileSync('public/style.css','utf8');
+ const open=game.slice(game.indexOf('function openParkChess()'),game.indexOf('parkVRChess?.setViewAction'));
+ assert.match(open,/closePanel\(\)/);assert.match(open,/parkChessActive=true/);assert.doesNotMatch(open,/showPanel/);
+ assert.doesNotMatch(table,/boardCanvas/);assert.match(table,/rug\.add\(copy\)/);assert.match(table,/id===selected\?\.044/);
+ assert.match(game,/parkChessDrop/);assert.match(game,/classList\.remove\('park-chess-playing','park-chess-aiming'\)/);
+ assert.match(css,/body\.park-chess-playing #world canvas\{cursor:crosshair\}/);
+});

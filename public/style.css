@@ -14,3 +14,9 @@ body.menu-hidden .brand{background:#171b1dcc;border-radius:5px;padding:4px 7px}
 body.menu-hidden #menuControls,body.menu-hidden #mini,body.menu-hidden #intro,body.menu-hidden #touch,body.menu-hidden #prompt{display:none!important}
 @media(pointer:coarse){#intro{bottom:140px}}
 @media(max-width:700px){#menuToggle{padding:6px 7px;font-size:10px}.menu-tools{gap:4px}}
+
+/* Task 41: cursor/aim indicator belongs to Park VR Chess only. */
+body.park-chess-playing #world canvas{cursor:crosshair}
+body.park-chess-playing.park-chess-aiming #world::after{content:"";position:fixed;left:50%;top:50%;width:18px;height:18px;transform:translate(-50%,-50%);pointer-events:none;z-index:5;background:linear-gradient(#fff,#fff) center/2px 18px no-repeat,linear-gradient(#fff,#fff) center/18px 2px no-repeat;filter:drop-shadow(0 0 1px #111)}
+#parkChessHUD button{background:#1b4138;color:#f8edd7;border:1px solid #659381;border-radius:5px;padding:6px}
+@media(pointer:coarse){#parkChessHUD{bottom:164px!important}}
