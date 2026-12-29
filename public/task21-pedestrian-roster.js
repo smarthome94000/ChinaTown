@@ -1,6 +1,6 @@
 import {northSouth,eastWest} from './layout.js';
 import {commercial} from './road-rules.js';
-import {sidewalkRoutes,kingPose} from './king-routes.js';
+import {sidewalkRoutes,kingPose,availableSidewalkSides,routeOnSide} from './king-routes.js';
 // Preview slots only. Source asset IDs remain independent of these names.
 export const CHARACTER_IDS=['Boy 1','Girl 3','Girl 4','Girl 1','Boy 2','Girl 2'];
 export const STREET_NAMES=[...northSouth,...eastWest,commercial.name];
@@ -59,8 +59,19 @@ export function cityRoster(sidewalks=[],random=Math.random){
   const a={...base,look:{...base.look},route:{...base.route,reverse:random()<.5}};
   group.push(a);agents.push(a);
  }
- // Spread each street across walkable positions, skipping crossings and alleys.
+ // Shuffle identities across both usable sides, then space each side independently.
+ const sideGroups=[];
  for(const group of groups.values()){
+  const sides=availableSidewalkSides(group[0].route);
+  const shuffled=[...group];
+  for(let i=shuffled.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[shuffled[i],shuffled[j]]=[shuffled[j],shuffled[i]];}
+  const startSide=Math.floor(random()*sides.length);
+  const partitions=sides.map(()=>[]);
+  shuffled.forEach((a,i)=>{const k=(startSide+i)%sides.length;a.route=routeOnSide(a.route,sides[k],sidewalks);partitions[k].push(a);});
+  sideGroups.push(...partitions.filter(g=>g.length));
+ }
+ // Skip crossings and alleys at spawn; maintain independent spacing per sidewalk.
+ for(const group of sideGroups){
   const route=group[0].route,slots=[];
   for(let p=route.lo+1;p<route.hi-1;p+=.5){
    const point=route.ns?{x:route.fixed,z:-p}:{x:p,z:route.fixed};
@@ -73,3 +84,4 @@ export function cityRoster(sidewalks=[],random=Math.random){
  }
  return agents;
 }
+

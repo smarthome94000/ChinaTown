@@ -1,0 +1,5 @@
+# Task 21 — Future Man and sidewalk distribution
+
+User approved publish on December 29, 2026. Character 39, Future Man, at 69 inches, nine independent pedestrians. Seven north–south sidewalk shuttles (one per north–south street) with randomized side, spawn and direction; #8 counterclockwise Bush → Grant → Pine → Stockton → Bush, #9 clockwise Grant → Washington → Kearny → Clay → Grant. Five supplied transparent walk frames, mirrored side-facing billboard, no rigged 3D or front/back asset. Both supplied WebPs stored under public/task21/.
+
+Additional Task 21 requirement: spread all ordinary walkers over both usable sidewalks, randomize King, baby, Blue Walker and Future Man street-side assignment; block walkers already random. Preserve continuous loop sidewalk alignment, stationary cleaners, clerks, riders, and designated routes. Boundary streets only use the inward valid sidewalk. Existing traffic-aware crossing controller used by the new pedestrians. 17 targeted local tests passed; live visual and VR checks pending.

@@ -21,10 +21,10 @@ export function trioLoop(){
  });
  return {corners,segments,length};
 }
-export function trioRoster(sidewalks=[]){
+export function trioRoster(sidewalks=[],random=Math.random){
  const bases=sidewalkRoutes(northSouth,sidewalks,true),loop=trioLoop();
  const agents=bases.flatMap((base,col)=>TRIO.map((spec,i)=>{
-  const side=(col===0?1:col===northSouth.length-1?-1:((i+col)%2?1:-1));
+  const side=(col===0?1:col===northSouth.length-1?-1:(spec.walk?(random()<.5?-1:1):((i+col)%2?1:-1)));
   const center=col*STEP_X,half=nsRules[col].half,offset=half+(half===4?2:3.5);
   const fixed=center+side*offset+(i===2?side*.65:i===0?-side*.65:0);
   const slabs=[];
@@ -99,3 +99,4 @@ export async function createCyberTrio(T,scene,sidewalks){
  }
  return {agents,update};
 }
+

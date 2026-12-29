@@ -42,14 +42,14 @@ User-directed naming convention (2026-12-29). Keep the existing first three char
 | Character 36 | General Supplies clerk | Shop clerk | 1 |
 | Character 37 | Noodle House clerk | Shop clerk | 1 |
 | Character 38 | Bookstore clerk | Shop clerk | 1 |
-| Character 39 | Future Man | New character, awaiting implementation details | TBD |
+| Character 39 | Future Man | Animated pedestrian | 9 |
 
-The six street-walker designs together have 297 configured walkers (114 base walkers plus 183 randomly assigned copies). The renderer normally loads 425 moving/cleaning characters plus 10 shop clerks, or 435 NPCs total, assuming all assets load. Golden Harvest Market has no clerk. This is a character reference roster, not a runtime rename of asset IDs or an independently verified live headcount.
+The six street-walker designs together have 297 configured walkers (114 base walkers plus 183 randomly assigned copies). The renderer normally loads 434 moving/cleaning characters plus 10 shop clerks, or 444 NPCs total, assuming all assets load. Golden Harvest Market has no clerk. This is a character reference roster, not a runtime rename of asset IDs or an independently verified live headcount.
 
 For a single instance, use `Character N / location or route / instance identifier`. New character designs receive the next unused character number; never renumber earlier entries.
 
-## Character 39 — Future Man (pending implementation)
+## Character 39 — Future Man
 
-User supplied two visual references on December 29, 2026: a three-pose character sheet (black hair, dark sunglasses, blue-lit headset, black tactical streetwear, blue illuminated shoe soles, smartphone) and a five-pose side-view walking sheet. Preserve the approved visual design and keep Characters 1–38 unchanged. Count, height, route and further behavior are awaiting the user's instructions. No new in-game NPCs are included in the configured population above yet.
+User supplied two visual references on December 29, 2026: a three-pose character sheet (black hair, dark sunglasses, blue-lit headset, black tactical streetwear, blue illuminated shoe soles, smartphone) and a five-pose side-view walking sheet. Preserve the approved visual design and keep Characters 1–38 unchanged. Nine copies at 5 ft 9 in (1.7526 m): one each on Mason, Powell, Stockton, Grant, Kearny, Montgomery and Sansome, with randomized available sidewalk side, spawn position and direction; copy 8 loops Bush → Grant → Pine → Stockton → Bush (counterclockwise); copy 9 loops Grant → Washington → Kearny → Clay → Grant (clockwise). Both loops use inner sidewalks to keep the specified turns continuous. Image-based walking sprites use five supplied side views and mirroring; front/back views are not fully modeled. The regular crowd is randomized across both valid sides per street, with independent spacing. Kings, Baby Number Three street walkers and Blue Walker street walkers also choose a random valid side. Existing fixed continuous loops preserve their approved sidewalk path, and map-edge streets use the inward sidewalk.
 
 Reference uploads: `9bd59174-6938-4e58-a57f-33b00181dd23.webp` and `ef5a541f-dafd-4be6-8ce3-294d560efee7.webp`.

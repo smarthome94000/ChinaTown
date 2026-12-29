@@ -38,6 +38,28 @@ export function sidewalkRoutes(names,sidewalks=[],preview=false){
  });
 }
 
+// Select a valid side while preserving the route name, endpoints and direction.
+export function availableSidewalkSides(route){
+ const col=northSouth.indexOf(route.name),row=eastWest.indexOf(route.name);
+ if(route.ns&&col===0||!route.ns&&row===eastWest.length-1)return [1];
+ if(route.ns&&col===northSouth.length-1||!route.ns&&row===0)return [-1];
+ return [-1,1];
+}
+export function routeOnSide(route,side,sidewalks=[]){
+ const col=northSouth.indexOf(route.name),row=eastWest.indexOf(route.name),short=route.name===commercial.name;
+ const road=route.ns?nsRules[col]:short?commercial:ewRules[row];
+ const center=route.ns?col*STEP_X:-(short?commercial.row:row)*STEP_Z;
+ const fixed=center+side*(road.half+(road.half===4?2:3.5));
+ const slabs=[];
+ for(const [x,y,z,w,h,d] of sidewalks){
+  if(Math.abs(y+h/2-.17)>.001||Math.abs(fixed-(route.ns?x:z))>=(route.ns?w:d)/2)continue;
+  const c=route.ns?-z:x,r=(route.ns?d:w)/2;slabs.push([c-r,c+r]);
+ }
+ return {...route,fixed,slabs};
+}
+export function randomSidewalkRoute(route,sidewalks=[],random=Math.random){
+ const sides=availableSidewalkSides(route);return routeOnSide(route,sides[Math.min(sides.length-1,Math.floor(random()*sides.length))],sidewalks);
+}
 export function kingPose(route,time){
  const {lo,hi,speed,start,reverse,ns,fixed,slabs}=route;
  const duration=(hi-lo)/speed,turn=.65,leg=duration+turn;
@@ -56,3 +78,4 @@ export function kingView(yaw,dx,dy,dz){
  if(Math.abs(dy)>Math.hypot(dx,dz)*1.73)return dy>0?8:9;
  return Math.round((yaw-Math.atan2(dx,dz))*4/Math.PI)&7;
 }
+

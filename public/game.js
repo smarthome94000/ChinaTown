@@ -6,6 +6,7 @@ import {createWaymoTV} from './waymo-tv.js?v=screen-housing-fit13e';
 import {createMarketChess,marketChessPlacement} from './market-chess-table.js';
 import {createNewCharacters} from './task21-new-characters.js';
 import {createCyberTrio} from './task21-cyber-trio.js';
+import {createFutureMen} from './task21-future-man.js';
 import {createCornerCleaners,sutterCornerCap} from './grant-cleaners.js';
 import {createLongWalkerAnimation} from './long-walker.js';
 import {createStreetAnimation} from './street-animation.js';
@@ -653,6 +654,8 @@ let cobaltWalker;
 try{cobaltWalker=await createLongWalkerAnimation(T,scene);}catch(e){console.warn('Blue Boy One asset unavailable; rest of city preserved',e);}
 let cyberTrio;
 try{cyberTrio=await createCyberTrio(T,scene,batches.get(sidewalk));}catch(e){console.warn('Task 21 cyber trio unavailable; rest of city preserved',e);}
+let futureMen;
+try{futureMen=await createFutureMen(T,scene,batches.get(sidewalk));}catch(e){console.warn('Future Man asset unavailable; rest of city preserved',e);}
 let newTask21Characters;
 try{newTask21Characters=await createNewCharacters(T,scene,batches.get(sidewalk));}catch(e){console.warn("New Task 21 character assets unavailable; rest of city preserved",e);}
 let cornerCleaners;
@@ -1298,6 +1301,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  cobaltWalker?.update(dt,viewCamera,crossingController);
  newTask21Characters?.update(dt,viewCamera,crossingController);
  cyberTrio?.update(dt,viewCamera,crossingController);
+ futureMen?.update(dt,viewCamera,crossingController);
  updateKings?.(dt,viewCamera,crossingController);
  crossingController.advance(dt);
  for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
@@ -1322,6 +1326,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
+
 
 
 

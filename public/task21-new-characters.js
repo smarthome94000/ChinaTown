@@ -1,10 +1,10 @@
 import {northSouth,eastWest} from './layout.js';
-import {sidewalkRoutes,kingPose} from './king-routes.js';
+import {sidewalkRoutes,randomSidewalkRoute,kingPose} from './king-routes.js';
 import {longWalkerRoute,advanceLongWalker,walkerPose,advanceProtectedLongWalker} from './long-walker.js';
 export const BABY_HEIGHT=28*.0254, RIDER_BODY_HEIGHT=69*.0254, RIDER_PLATFORM_HEIGHT=5*.0254;
 export function newCharacterRoster(sidewalks=[],random=Math.random){
  const group=(names,kind,min,max)=>sidewalkRoutes(names,sidewalks,true).map((base,i)=>({
-  id:kind+'-'+(i+1),kind,route:{...base,start:base.lo+(base.hi-base.lo)*(.04+.92*random()),reverse:random()<.5,speed:min+(max-min)*random()},phase:random(),long:false
+  id:kind+'-'+(i+1),kind,route:{...(kind==='Baby Number Three'?randomSidewalkRoute(base,sidewalks,random):base),start:base.lo+(base.hi-base.lo)*(.04+.92*random()),reverse:random()<.5,speed:min+(max-min)*random()},phase:random(),long:false
  }));
  const extra=(kind,count,min,max)=>{
   const route=longWalkerRoute(),speed=min+(max-min)*random();
@@ -64,4 +64,5 @@ export async function createNewCharacters(T,scene,sidewalks){
  }
  return {agents,update};
 }
+
 

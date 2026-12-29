@@ -1,4 +1,4 @@
-import {kingRoutes,kingPose,kingView,KING_HEIGHT} from './king-routes.js';
+import {kingRoutes,randomSidewalkRoute,kingPose,kingView,KING_HEIGHT} from './king-routes.js';
 
 // Visible bounds in the 1536 x 1024 transparent sheet, clockwise from front.
 const bounds=[[94,20,174,474],[404,22,155,473],[655,22,227,471],[986,21,152,472],
@@ -20,7 +20,7 @@ export async function createKings(T,scene,sidewalks){
   }
   return geometry;
  });
- const walkers=kingRoutes(sidewalks).map(route=>{
+ const walkers=kingRoutes(sidewalks).map(r=>randomSidewalkRoute(r,sidewalks)).map(route=>{
   const mesh=new T.Mesh(frames[0],material);
   mesh.name='King · '+route.name;
   scene.add(mesh);
@@ -43,4 +43,5 @@ export async function createKings(T,scene,sidewalks){
   }
  };
 }
+
 
