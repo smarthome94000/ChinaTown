@@ -7,4 +7,4 @@ Reference-based procedural landmark exterior, replacing only the northern half o
 - Approximate height 27.6 m fitted to the game grid; not a surveyed building or photogrammetry. Exterior only; no restaurant interior or interactive entrance.
 - Preserve street and park geometry, other storefronts and seeded random draws. Existing building footprint and collision rules remain.
 - Source references supplied in conversation: empress front.webp, empress back.webp, images (4)(1).jfif; empress next.webp is the separate adjacent building.
-- Five targeted Node tests passed; syntax checked. In-game visual inspection and Render publication pending.
+- Six targeted Node tests passed; syntax checked. Standalone Blender previews of the actual procedural mesh verified both facades and revealed the rear sign was hidden by the cornice; the sign was moved forward and the corrected preview verified. In-game visual inspection and Render publication pending.

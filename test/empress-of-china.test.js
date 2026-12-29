@@ -40,3 +40,10 @@ test('game integration uses a single targeted branch before generic building',()
  assert.equal((g.match(/if\(isEmpressLot\(/g)||[]).length,1);
  assert.match(g,/modelEmpressOfChina\(T,\{box,rect,mesh,label\},x,z,w,buildingDepth\)/);
 });
+
+test('restaurant sign projects beyond the lowest rear cornice',()=>{
+ const {boxes,signs}=build();
+ const sign=signs.find(s=>s[0].includes('CITY VIEW'));
+ const overlapping=boxes.filter(b=>b[6]!=='#126754'&&b[1]+b[4]/2>sign[3]-sign[6]/2&&b[1]-b[4]/2<sign[3]+sign[6]/2&&Math.abs(b[2]-z)<sign[5]/2);
+ assert.ok(overlapping.every(b=>b[0]+b[3]/2<sign[2]));
+});

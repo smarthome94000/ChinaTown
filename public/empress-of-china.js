@@ -99,8 +99,9 @@ export function modelEmpressOfChina(T,{box,rect,mesh,label},x,z,w,d){
   for(let k=0;k<=12;k++)face(rear,u-width/2+k*width/12,1.56,.055,2.95,.06,steel,.075);
   for(const y of [.20,1.35,2.95])face(rear,u,y,width,.07,.06,steel,.08);
  }
- face(rear,0,4.02,d*.63,1.10,.25,green,.19);
- sign(rear,0,4.02,d*.61,1.03,'景成  CITY VIEW RESTAURANT','33 WALTER U LUM PLACE',green,.34);
+ // Mount the sign on the front of the lowest cornice, not behind its ribs.
+ face(rear,0,4.02,d*.63,1.10,.25,green,1.01);
+ sign(rear,0,4.02,d*.61,1.03,'景成  CITY VIEW RESTAURANT','33 WALTER U LUM PLACE',green,1.15);
  cornice(rear,H-.12,d*.65,1.03);
  return H;
 }
