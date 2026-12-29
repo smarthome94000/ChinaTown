@@ -242,10 +242,10 @@ function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h,tv=null){
     }
     rect(x-(w+3)/4,face,(w-3)/2,.3);rect(x+(w+3)/4,face,(w-3)/2,.3);
     if(!clearMarket){box(x,0.55,z-4*front,5,1.1,1.2,'#81583c');box(x,1.13,z-4*front,5.2,.15,1.35,'#d3ac76');rect(x,z-4*front,5.2,1.35);}
-    const shelfX=clearMarket?x-w/2+1.1:clearCorner?x-side*(w/2-1.1):x-7;
+    const shelfX=clearMarket?x-w/2+1.1:clearCorner?x-side*(w/2-1.1):x-Math.min(7,w/2-1.1);
     for(let k=0;k<4;k++){box(shelfX,1.35+k*.65,z-4*front,1.2,.12,4,'#ae9169');for(let q=0;q<5;q++)box(shelfX,1.55+k*.65,z+(-5.6+q*.7)*front,.5,.32,.45,['#a75034','#c99e52','#71845a'][q%3]);}
     rect(shelfX,z-4*front,1.3,4);
-    if(!clearMarket){box(x+(clearCorner?side:1)*7,.65,z-4*front,2,1.3,3,'#9d563b');rect(x+(clearCorner?side:1)*7,z-4*front,2,3);}
+    if(!clearMarket){box(x+(clearCorner?side:1)*Math.min(7,w/2-1.3),.65,z-4*front,2,1.3,3,'#9d563b');rect(x+(clearCorner?side:1)*Math.min(7,w/2-1.3),z-4*front,2,3);}
     if(clearMarket){addMarketWallArt(T,scene,x,z,w,d,marketFloorY);const rug=marketRug(x,z+.0625,w-.45,d-.325);const center=marketChessPlacement(x,z,w,d);marketChess=createMarketChess(scene,center.x,center.z,marketFloorY,rug);rect(center.x,center.z,.762,.762);}
     shop.entry={x,z:face+front*1.6};shop.counter={x,z:z-2.4*front};if(clearCorner){shop.x=x;shop.z=z;shop.front=front;}
     shop.hasClerk=!clearMarket;
@@ -266,7 +266,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h,tv=null){
     if(!hideClayTVWindow(tv,floor)&&!intersectsClayTV(tv,x,y-.45,w*.68,1.2)&&!clearCorner&&floorRolls[floor]>.55&&allowBusinessBalcony(x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
   }
   for(let k=0;k<Math.floor(w/4);k++)box(x-w/2+2+k*4,h-.23,face+(clearCorner?front*.09:.09),2.8,.22,.23,'#d5c4a0');
-  box(x+5,h+1.05,z-3,3.2,1.2,3,'#6a6c66');
+  box(x+Math.min(5,w/2-1.8),h+1.05,z-3,3.2,1.2,3,'#6a6c66');
 }
 
  // Real-world directory: each confirmed address is an independent, editable record.
@@ -503,8 +503,99 @@ function model465Grant(x,z,w,d){
   }
  }
 
+// Task 39. Lot numbers restart at Stockton for each block, north to south.
+const task39Walks=[
+ {name:'Ross Alley',x:228.5,half:3,southRow:6,northRow:7},
+ {name:'Spofford Street',x:210,half:2.5,southRow:5,northRow:6}
+];
+function task39Lots(row){
+ const lots=[],north=-(row+1)*STEP_Z+facadeSetback(ewRules[row+1]);
+ const depth=-row*STEP_Z-facadeSetback(ewRules[row])-north;
+ function add(id,l,r,t,b,sides,h){
+  lots.push({id,x:(l+r)/2,z:north+depth*(t+b)/2,w:r-l,d:depth*(b-t),sides,h});
+ }
+ if(row===6){
+  function strip(id,l,r,side){
+   add(id,l,r,0,.24,'N'+side,16);
+   add(id+1,l,r,.24,.74,side,id===5?13:19);
+   add(id+2,l,r,.74,1,'S'+side,id===12?16:13);
+  }
+  strip(1,195,204.5,'W');
+  add(4,204.5,217,0,1,'NS',22);
+  strip(5,217,225.5,'E');
+  strip(8,231.5,240,'W');
+  add(11,240,252,0,1,'NS',19);
+  strip(12,252,262,'E');
+ }else{
+  add(1,195,201.5,0,1,'NSW',16);
+  add(2,201.5,207.5,0,1,'NSE',13);
+  add(3,212.5,226,0,.24,'NWE',19);
+  add(4,212.5,219.25,.24,.47,'W',13);
+  add(5,219.25,226,.24,.47,'E',16);
+  add(6,212.5,219.25,.47,.71,'W',16);
+  add(7,219.25,226,.47,.71,'E',13);
+  add(8,212.5,226,.71,1,'SWE',16);
+  add(9,242,251.5,0,1,'NSW',19);
+  add(10,251.5,262,0,1,'NSE',16);
+ }
+ return lots;
+}
+function buildTask39Block(row){
+ const walk=task39Walks.find(a=>a.southRow===row);
+ const mid=-(row+.5)*STEP_Z;
+ box(walk.x,.245,mid,2*walk.half,.04,STEP_Z-10,'#827d73');
+ for(const s of [-1,1]){
+  box(walk.x+s*(walk.half-.32),.27,mid,.55,.04,STEP_Z-10,'#bcb3a0');
+  label(walk.name,'',walk.x,4.2,mid+s*29,4,.65,s>0?0:Math.PI);
+ }
+ for(const {id,x,z,w,d,sides,h} of task39Lots(row)){
+  const color=palette[(id+row)%palette.length];
+  const merchant=id===(row===5?10:14);
+  if(merchant){
+   const shop=shops.find(s=>!s.corner&&s.row===row);
+   shop.x=x;shop.z=z+d/2-5;
+   storefrontPhotos.begin(x,z,true,shop,false);
+   // Preserve the six original lots' seeded draws for subsequent blocks.
+   for(let slot=0;slot<6;slot++){
+    const legacy=10+Math.floor(rand()*5)*3;
+    rand();
+    if(slot===2)building(x,z,w,d,h,color,shop,1,0,legacy);
+    else for(let j=0;j<(slot<3?3:1)+Math.floor((legacy-4)/3);j++)rand();
+   }
+   storefrontPhotos.end();
+  }else{
+   rect(x,z,w,d);
+   box(x,h/2,z,w,h,d,color);
+   box(x,h+.14,z,w,.28,d,'#504942');
+   box(x,h+.33,z,w-.55,.14,d-.55,'#8d8476');
+  }
+  for(const side of sides){
+   if(merchant&&side==='S')continue;
+   const alongX=side==='N'||side==='S',sign='SE'.includes(side)?1:-1;
+   const span=alongX?w:d,n=Math.max(2,Math.round(span/3.1));
+   function panel(u,y,width,height,paint,offset=.06){
+    if(alongX)box(x+u,y,z+sign*(d/2+offset),width,height,.12,paint);
+    else box(x+sign*(w/2+offset),y,z+u,.12,height,width,paint);
+   }
+   panel(0,h-.25,span,.32,'#dfceae',.15);
+   panel(0,3.53,span,.42,id%2?'#873f35':'#325954',.15);
+   for(let i=0;i<n;i++){
+    const u=span*((i+.5)/n-.5);
+    panel(u,1.65,span/n-.34,2.66,'#385454');
+    panel(u,1.65,.075,2.66,'#beb195',.14);
+    for(let y=5.45;y<h-1;y+=3){
+     panel(u,y,1.52,1.85,'#36494c');
+     panel(u,y-.99,1.82,.14,'#e1cfb1',.14);
+    }
+   }
+  }
+ }
+}
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const [slot,lot] of alleyLots(alley).entries())if(!parkLot(row,col,slot))box(lot.x,.19,cz,lot.width,.08,50,'#a49887');}else if(isCommercial){for(const s of [-1,1]){box(cx,.07,cz+s*18,74,.20,28,sidewalk);const f=frontage(row,s<0?1:0,true);box(cx-3.5,.19,f.center,67,.08,f.depth,'#a49887');}}else{box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');}
+ const revised=col===2&&(row===5||row===6);
+ if(revised)buildTask39Block(row);
+ else {
  // Between Grant and Kearny: close building gaps from Sutter to Sacramento and Pacific to Vallejo only.
  for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),x=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),w=lot?lot.width:closeSideGap?27:20,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),cornerShop=shops.find(s=>s.corner&&s.row===row&&s.col===col&&s.half===f&&s.slot===k),shop=cornerShop||(col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops.find(s=>!s.corner&&s.row===row):null);const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(parkLot(row,col,k)){
     // Reserve the old photo and random sequence without creating walls or collision boxes.
@@ -542,17 +633,19 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
    const tv=isClayTVLot(row,col,f,k)?clayTVMount(x,z,w,buildingDepth,h):null;if(tv)clayMount=tv;
    building(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k),h,tv);if(!isCommercial)closeRearGap(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
  storefrontPhotos.end();
+ }
  // Every east-west street's black lamps sit six inches (.1524m) beyond the curb,
  // measured from the road-facing base extent (.1902m). Grant's lamps are separate.
  for(let k=0;k<3;k++){
   const x=col*90+18+k*27,z=-row*80-(ewRules[row].half+.1902+.1524);
+  if(col===2&&task39Walks.some(a=>(a.southRow===row||a.northRow===row)&&Math.abs(a.x-x)<a.half+.5))continue;
   if(!placeAsset(imported,'lamp',scene,x,z)){
    const ground=.17;
    box(x,ground+.045,z,.38,.09,.38,'#354b48');
    box(x,ground+1.8,z,.13,3.6,.13,'#354b48');box(x,ground+3.64,z,.55,.21,.55,'#e4c780');
   }
  }
- if((row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-ewRules[row].half-2.5);placeAsset(imported,'bin',scene,cx+2,-row*80-ewRules[row].half-2.5);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-ewRules[row].half-1);}
+ if(!revised&&(row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-ewRules[row].half-2.5);placeAsset(imported,'bin',scene,cx+2,-row*80-ewRules[row].half-2.5);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-ewRules[row].half-1);}
 }
 addPark(T,scene);
 const updateGarden=teaGarden(T,scene,rect);
@@ -907,7 +1000,7 @@ function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;
 function el(tag,txt){const n=document.createElement(tag);if(txt)n.textContent=txt;return n;}
 function drawMap(cv,big=false){const c=cv.getContext('2d'),w=cv.width,h=cv.height,pad=big?80:10,py=big?38:10,xx=x=>pad+x/CITY_WIDTH*(w-pad-(big?28:10)),zz=z=>h-py+z/CITY_DEPTH*(h-py*2);c.fillStyle='#202e2e';c.fillRect(0,0,w,h);for(let i=0;i<COLS;i++)for(let j=0;j<ROWS;j++){c.fillStyle=(i+j)%2?'#686b5a':'#52665c';c.fillRect(xx(i*STEP_X)+3,zz(-(j+1)*STEP_Z)+3,xx(STEP_X)-xx(0)-6,zz(0)-zz(-STEP_Z)-6);}c.fillStyle='#69a650';c.fillRect(xx(park.x-park.width/2),zz(park.z-park.depth/2),xx(park.width)-xx(0),zz(0)-zz(-park.depth));c.strokeStyle='#b8b1a1';c.lineWidth=big?1.5:1;for(let i=0;i<=COLS;i++){c.beginPath();c.moveTo(xx(i*STEP_X),zz(0));c.lineTo(xx(i*STEP_X),zz(-CITY_DEPTH));c.stroke();}for(let j=0;j<=ROWS;j++){c.beginPath();c.moveTo(xx(0),zz(-j*STEP_Z));c.lineTo(xx(CITY_WIDTH),zz(-j*STEP_Z));c.stroke();}
- c.beginPath();c.moveTo(xx(commercial.westCol*STEP_X),zz(-commercial.row*STEP_Z));c.lineTo(xx(commercial.eastCol*STEP_X),zz(-commercial.row*STEP_Z));c.stroke();for(const a of northSouthAlleys){c.beginPath();c.moveTo(xx(a.x),zz(-a.northRow*STEP_Z));c.lineTo(xx(a.x),zz(-a.southRow*STEP_Z));c.stroke();if(big){c.save();c.translate(xx(a.x)+4,zz(-(a.northRow+a.southRow)*STEP_Z/2));c.rotate(-Math.PI/2);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#e9e3d5';c.fillText(a.name,0,0);c.restore();}}if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}if(big)for(const p of realLocations){c.fillStyle='#67d9f0';c.beginPath();c.arc(xx(p.mapX),zz(p.mapZ),5,0,Math.PI*2);c.fill();}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
+ c.beginPath();c.moveTo(xx(commercial.westCol*STEP_X),zz(-commercial.row*STEP_Z));c.lineTo(xx(commercial.eastCol*STEP_X),zz(-commercial.row*STEP_Z));c.stroke();for(const a of [...northSouthAlleys,...task39Walks]){c.beginPath();c.moveTo(xx(a.x),zz(-a.northRow*STEP_Z));c.lineTo(xx(a.x),zz(-a.southRow*STEP_Z));c.stroke();if(big){c.save();c.translate(xx(a.x)+4,zz(-(a.northRow+a.southRow)*STEP_Z/2));c.rotate(-Math.PI/2);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#e9e3d5';c.fillText(a.name,0,0);c.restore();}}if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}if(big)for(const p of realLocations){c.fillStyle='#67d9f0';c.beginPath();c.arc(xx(p.mapX),zz(p.mapZ),5,0,Math.PI*2);c.fill();}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
 function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Cyan: real-world address · Gold: walkable shops · Red: Dragon Gate · Cream: your position.'));for(const p of realLocations){const b=el('button',p.name+' · '+p.address.split(',')[0]);b.onclick=()=>showRealLocation(p);wrap.append(b);}showPanel(wrap);drawMap(cv,true);}
 $('map').onclick=map;
 $('clayTV').onclick=()=>{if(clayTV)showPanel(clayTV.controls);};
