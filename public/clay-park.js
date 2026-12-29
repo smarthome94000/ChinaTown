@@ -1,5 +1,10 @@
 // The Kearny side of Walter U Lum Place, between Clay and Washington.
-export const park={x:328.5,z:-440,width:33,depth:50,ground:.18};
+import {ewRules,facadeSetback} from './road-rules.js';
+import {STEP_Z} from './layout.js';
+const row=5;
+export const parkNorth=-row*STEP_Z-facadeSetback(ewRules[row]);
+export const parkSouth=-(row+1)*STEP_Z+facadeSetback(ewRules[row+1]);
+export const park={x:328.5,z:(parkNorth+parkSouth)/2,width:33,depth:parkNorth-parkSouth,ground:.18};
 export const parkLot=(row,col,k)=>row===5&&col===3&&k>0;
 export function addPark(T,scene){
  const {x,z,width,depth,ground}=park;
