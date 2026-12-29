@@ -1,5 +1,5 @@
 import {createPieceVisuals} from './park-chess-piece-visuals.js';
-import {SEATS,COLORS,GLYPHS,POINTS,idAt,point,rotate,newGame,play,undoFour,targets,botMove,inCheck} from './park-vr-chess-core.js';
+import {SEATS,COLORS,GLYPHS,POINTS,idAt,point,rotate,newGame,play,undoFour,targets,botMove,inCheck,aiRestartReason,AI_STALEMATE_MOVES} from './park-vr-chess-core.js';
 const THEMES={'Carved Wood':['#d9ad72','#5a3721'],'Light Green':['#c1ddb3','#34563e'],'White':['#f6f0e0','#49453d'],'Warm Maple':['#e2bd89','#80572e'],'Slate Blue':['#829cab','#253b4a']};
 const SIZE=900, PAD=32, STEP=(SIZE-2*PAD)/26;
 const pixel=(r,c)=>[PAD+c*STEP,PAD+r*STEP];
@@ -43,7 +43,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  const {geom,tile,bodyMaterial,face,faceY}=createPieceVisuals(T,radius);const discs=new Map();
  const markGeo=new T.RingGeometry(radius*.78,radius*1.12,24),markMat=new T.MeshBasicMaterial({color:0xf7dc71,side:T.DoubleSide});
  const marks=new T.Group(),rugMarks=new T.Group();root.add(marks);rug.add(rugMarks);const rugDiscs=new Map();
- let state=newGame(),seat=0,humans=1,chosenHumans=1,chosenSeat=0,first=0,direction=1,theme='Carved Wood',selected=null,legalIds=[],timer=null,started=false,viewActive=false,aiPaused=false,viewAction=()=>{};
+ let state=newGame(),seat=0,humans=1,chosenHumans=1,chosenSeat=0,first=0,matchFirst=0,direction=1,theme='Carved Wood',selected=null,legalIds=[],timer=null,started=false,aiPaused=false,viewAction=()=>{};
  const isHuman=s=>controlsSeat(s,chosenSeat,humans);
  const panel=node('div',null,{class:'park-vr-chess'});panel.innerHTML='<style>#panel:has(.park-vr-chess){top:155px;left:14px;transform:none;width:min(285px,90vw);max-height:calc(100dvh - 195px);padding:14px;background:#142b27;color:#f8edd7;border:1px solid #658779;overflow:auto}.park-vr-chess{font:13px system-ui}.park-vr-chess h2{font-size:22px!important;margin:0 0 8px!important}.park-vr-chess .controls{display:flex;flex-wrap:wrap;gap:6px;align-items:end}.park-vr-chess label{display:flex;flex-direction:column;gap:3px;font-size:12px}.park-vr-chess :is(select,button),#parkChessHUD button{background:#1b4138;color:#f8edd7;border:1px solid #659381;border-radius:5px;padding:6px;cursor:pointer}.park-vr-chess [aria-live]{padding:8px 0;font-weight:700}.park-vr-chess .hint{font-size:12px;color:#c7d7cb}.park-vr-chess ol{max-height:85px;overflow:auto;margin:4px}</style>';
  const hud=node('div',null,{id:'parkChessHUD'});hud.hidden=true;hud.style.cssText='position:absolute;left:14px;bottom:48px;max-width:min(310px,95vw);padding:9px;background:#142b27e8;border:1px solid #658779;border-radius:6px;color:#f8edd7;display:flex;flex-wrap:wrap;gap:5px;z-index:2';
@@ -60,22 +60,24 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  const dirSelect=select('Order',[[1,'Clockwise'],[-1,'Counterclockwise']],1,v=>{direction=+v});
  select('Board color',Object.keys(THEMES).map(s=>[s,s]),theme,v=>{theme=v;refresh()});
  const button=(label,fn)=>{const b=node('button',label,{type:'button'});b.onclick=fn;controls.append(b);return b};
- button('New game',()=>{clearTimeout(timer);state=newGame(first,direction);humans=chosenHumans;chosenSeat=seat;started=true;aiPaused=false;selected=null;legalIds=[];refresh();schedule();viewAction('close')});
+ button('New game',()=>{clearTimeout(timer);state=newGame(first,direction);matchFirst=first;humans=chosenHumans;chosenSeat=seat;started=true;aiPaused=false;selected=null;legalIds=[];refresh();schedule();viewAction('close')});
  function undoMove(){clearTimeout(timer);if(undoFour(state)){if(humans===0)aiPaused=true;selected=null;legalIds=[];refresh()}schedule()}
  button('Undo',undoMove);
  button('Reset view',()=>{seat=0;seatSelect.value='0';viewAction('reset')});
  const history=node('ol');const detail=node('details');detail.append(node('summary','Move history'),history);
- panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. Undo reverses up to four completed moves; AI Mode pauses after undo. New game applies the settings. WASD to move; right-drag to look up, down and around. Chess zoom is temporarily disabled. Local play; rules are provisional.',{class:'hint'}),detail);
+ panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode continuously watches four bots, restarting after a win, draw or 20 capture-free moves with two sides remaining, even after leaving Chess Mode; Freestyle Mode lets you play each side in turn. Undo reverses up to four completed moves; AI Mode pauses after undo. New game applies the settings. WASD or left gamepad stick to move; drag empty space with the left mouse button, right-drag, or use the right gamepad stick to look around. Chess zoom is temporarily disabled. Local play; rules are provisional.',{class:'hint'}),detail);
  function drawPanel(){
-  aiToggle.hidden=humans!==0||state.winner!==null||state.draw;aiToggle.textContent=aiPaused?'Resume AI':'Pause AI';
-  status.textContent=state.winner!==null?SEATS[state.winner]+' wins':state.draw?'Draw':SEATS[state.turn]+' · '+(isHuman(state.turn)?'Your turn':aiPaused?'AI paused':'AI thinking')+(inCheck(state.board,state.turn)?' · Check':'');hudStatus.textContent=status.textContent+(selected?' · Piece lifted':'');history.replaceChildren(...state.history.slice(-20).map(h=>node('li',SEATS[h.seat]+' '+GLYPHS[h.type]+' '+h.from+' → '+h.to)));
+  aiToggle.hidden=humans!==0;aiToggle.textContent=aiPaused?'Resume AI':'Pause AI';
+  const restart=humans===0?aiRestartReason(state):null;
+  status.textContent=state.winner!==null?SEATS[state.winner]+' wins':state.draw?'Draw':restart==='no-capture'?'Draw · '+AI_STALEMATE_MOVES+' moves without capture':SEATS[state.turn]+' · '+(isHuman(state.turn)?'Your turn':aiPaused?'AI paused':'AI thinking')+(inCheck(state.board,state.turn)?' · Check':'');
+  if(restart)status.textContent+=aiPaused?' · AI paused':' · Restarting';hudStatus.textContent=status.textContent+(selected?' · Piece lifted':'');history.replaceChildren(...state.history.slice(-20).map(h=>node('li',SEATS[h.seat]+' '+GLYPHS[h.type]+' '+h.from+' → '+h.to)));
  }
  function refresh(){
   grid(ctx,theme);map.needsUpdate=true;
   rugCtx.fillStyle='#466743';rugCtx.fillRect(0,0,SIZE,SIZE);rugCtx.drawImage(cv,0,0);rugMap.needsUpdate=true;
   for(const o of discs.values())root.remove(o);discs.clear();for(const o of rugDiscs.values())rug.remove(o);rugDiscs.clear();marks.clear();rugMarks.clear();
   for(const {id,r,c} of POINTS){const p=state.board[id];if(!p)continue;const [x,y]=pixel(r,c);const g=new T.Group();g.position.set((x/SIZE-.5)*span,id===selected?.044:.006,(y/SIZE-.5)*span);
-   const disc=new T.Mesh(geom,bodyMaterial);disc.userData.pointId=id;g.add(disc);const token=new T.Mesh(tile,face(p));token.rotation.x=-Math.PI/2;
+   const disc=new T.Mesh(geom,bodyMaterial(p.seat));disc.userData.pointId=id;g.add(disc);const token=new T.Mesh(tile,face(p));token.rotation.x=-Math.PI/2;
    // Correct the North/black glyphs; the other three colors retain their existing orientation.
    token.rotation.z=pieceFacing(p.seat);token.position.y=faceY;g.add(token);root.add(g);discs.set(id,g);const copy=g.clone();rug.add(copy);rugDiscs.set(id,copy);
   }
@@ -98,9 +100,27 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  function moveHeld(ray,carpet){if(!selected)return;const p=projected(ray,carpet);if(!p)return;for(const objects of [discs,rugDiscs]){const piece=objects.get(selected);if(piece)piece.position.set(p.x,.044,p.z);}}
  function cancelHeld(){if(selected){selected=null;legalIds=[];refresh();}}
  function dropHeld(ray,carpet){if(!selected)return;const p=projected(ray,carpet),id=p&&boardPointAt(p.x,p.z,span);if(id&&legalIds.includes(id)){choose(id);return;}cancelHeld();}
- function schedule(){clearTimeout(timer);if(!started||(humans===0&&(!viewActive||aiPaused))||state.winner!==null||state.draw||isHuman(state.turn))return;timer=setTimeout(()=>{const m=botMove(state);if(m)play(state,m.from,m.to);selected=null;legalIds=[];refresh();if(m)schedule()},400)}
+ function schedule(){
+  clearTimeout(timer);timer=null;
+  if(!started||(humans===0&&aiPaused))return;
+  if(humans===0&&aiRestartReason(state)){
+   timer=setTimeout(()=>{
+    if(aiPaused||humans!==0)return;
+    state=newGame(matchFirst,state.direction);selected=null;legalIds=[];refresh();schedule();
+   },1500);return;
+  }
+  if(state.winner!==null||state.draw||isHuman(state.turn))return;
+  timer=setTimeout(()=>{
+   if(humans===0&&aiPaused)return;
+   const m=botMove(state);
+   if(m)play(state,m.from,m.to);
+   else if(humans===0)state.draw=true;
+   selected=null;legalIds=[];refresh();
+   if(m||humans===0)schedule();
+  },400);
+ }
  function choose(id){if(!id||state.winner!==null||state.draw)return;if(!started)started=true;if(!isHuman(state.turn)){schedule();return}if(selected&&legalIds.includes(id)){play(state,selected,id);selected=null;legalIds=[];refresh();schedule();return}selected=state.board[id]?.seat===state.turn?id:null;legalIds=selected?targets(state.board,selected):[];refresh()}
- refresh();return {panel,hud,name:'Park VR Chess',choose,setViewAction(fn){viewAction=fn},setActive(on){viewActive=on;if(on)schedule();else clearTimeout(timer)},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
+ refresh();return {panel,hud,name:'Park VR Chess',choose,setViewAction(fn){viewAction=fn},setActive(on){if(on||humans===0)schedule();else clearTimeout(timer)},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
   const objects=[surface,rugSurface,...Array.from(discs.values(),g=>g.children[0]),...Array.from(rugDiscs.values(),g=>g.children[0])];
   for(const hit of ray.intersectObjects(objects,false)){if(hit.object.userData.pointId)return {id:hit.object.userData.pointId,carpet:hit.object.parent.parent===rug};
    const carpet=hit.object===rugSurface;if(carpet&&hit.face?.normal.y<.99)continue;const local=(carpet?rug:root).worldToLocal(hit.point.clone());const id=boardPointAt(local.x,local.z,span);if(id)return {id,carpet};

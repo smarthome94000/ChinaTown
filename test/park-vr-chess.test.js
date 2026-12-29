@@ -33,7 +33,7 @@ test('park chess default North and all requested glyph facings',()=>{
 });
 test('AI Mode controls no human seats; Freestyle Mode controls all four in turn',()=>{
  for(let seat=0;seat<4;seat++){assert.equal(controlsSeat(seat,0,0),false);assert.equal(controlsSeat(seat,0,4),true);assert.equal(controlsSeat(seat,0,1),seat===0)}
- const source=readFileSync('public/park-vr-chess-table.js','utf8');assert.match(source,/AI Mode · 4 bots/);assert.match(source,/Freestyle Mode · all seats/);assert.match(source,/token\.rotation\.z=pieceFacing\(p\.seat\)/);assert.match(source,/!viewActive\|\|aiPaused/);
+ const source=readFileSync('public/park-vr-chess-table.js','utf8');assert.match(source,/AI Mode · 4 bots/);assert.match(source,/Freestyle Mode · all seats/);assert.match(source,/token\.rotation\.z=pieceFacing\(p\.seat\)/);assert.match(source,/humans===0&&aiPaused/);
 });
 
 test('park drag previews stay outside logical state; drop checks legal destinations and hidden menus hide the chess HUD',()=>{
@@ -88,4 +88,38 @@ test('four-move undo rolls back exactly four records, restores board, and handle
  const table=readFileSync('public/park-vr-chess-table.js','utf8');
  assert.match(table,/if\(undoFour\(state\)\)\{if\(humans===0\)aiPaused=true/);
  assert.doesNotMatch(table,/while\(humans>0&&humans<4/);
+});
+
+import {aiRestartReason,AI_STALEMATE_MOVES} from '../public/park-vr-chess-core.js';
+test('AI loop detects 20 consecutive capture-free moves only when two sides remain',()=>{
+ const s=newGame();s.active=[true,false,true,false];
+ const h=()=>({active:[true,false,true,false],captured:null});
+ s.history=Array.from({length:19},h);assert.equal(aiRestartReason(s),null);
+ s.history.push(h());assert.equal(AI_STALEMATE_MOVES,20);assert.equal(aiRestartReason(s),'no-capture');
+ s.history[10].captured={seat:2,type:'soldier'};assert.equal(aiRestartReason(s),null);
+ s.history.push(...Array.from({length:20},h));assert.equal(aiRestartReason(s),'no-capture');
+ s.history.at(-1).active=[true,true,true,false];assert.equal(aiRestartReason(s),null);
+ s.active=[true,true,true,true];assert.equal(aiRestartReason(s),null);
+});
+test('AI winner and draw restart, and new matches restore all four teams and chosen direction',()=>{
+ const s=newGame(2,-1);s.winner=2;assert.equal(aiRestartReason(s),'winner');s.winner=null;s.draw=true;assert.equal(aiRestartReason(s),'draw');
+ const restarted=newGame(2,s.direction);assert.equal(aiRestartReason(restarted),null);assert.equal(restarted.turn,2);assert.equal(restarted.direction,-1);assert.equal(restarted.history.length,0);assert.equal(restarted.board.filter(Boolean).length,88);assert.equal(restarted.active.filter(Boolean).length,4);
+ const table=readFileSync('public/park-vr-chess-table.js','utf8');
+ assert.match(table,/if\(humans===0&&aiRestartReason\(state\)\)/);
+ assert.match(table,/if\(aiPaused\|\|humans!==0\)return/);
+ assert.match(table,/state=newGame\(matchFirst,state.direction\)/);
+ assert.match(table,/aiToggle.hidden=humans!==0/);
+});
+
+test('AI keeps running after leaving the chess view until paused or player mode changes',()=>{
+ const table=readFileSync('public/park-vr-chess-table.js','utf8');
+ assert.match(table,/setActive\(on\)\{if\(on\|\|humans===0\)schedule\(\);else clearTimeout\(timer\)\}/);
+ assert.doesNotMatch(table,/!viewActive/);
+});
+test('mouse drag on empty space and right stick look remain available in park chess',()=>{
+ const game=readFileSync('public/game.js','utf8');
+ assert.match(game,/if\(parkChessActive&&!picked&&e.pointerType==='mouse'/);
+ assert.match(game,/const picked=parkChessPick\(e\)/);
+ assert.match(game,/padEnabled=started&&mode==='first'&&!renderer.xr.isPresenting&&!xrBusy&&!riding&&/);
+ assert.match(game,/yaw-=pad.lookX\*2.15\*dt;pitch=clamp\(pitch-pad.lookY/);
 });

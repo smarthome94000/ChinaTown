@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {pieceDimensions,PIECE_SEGMENTS,PIECE_INK} from '../public/park-chess-piece-visuals.js';
+import {pieceDimensions,PIECE_SEGMENTS,PIECE_INK,BODY_PALETTES,PIECE_FIELDS} from '../public/park-chess-piece-visuals.js';
 import {parkChessTablePlan} from '../public/tea-garden.js';
 import {CARPET_SPAN} from '../public/park-vr-chess-table.js';
 import {COLORS,setup} from '../public/park-vr-chess-core.js';
@@ -17,8 +17,17 @@ test('rounded medallions fit the grid, stand above both surfaces and have a non-
 test('all four identity colors and the same 88 game pieces remain, with shared geometry and cached materials',()=>{
  assert.equal(new Set(PIECE_INK).size,4);assert.equal(COLORS.length,4);assert.equal(setup().filter(Boolean).length,88);
  const s=readFileSync('public/park-chess-piece-visuals.js','utf8'),table=readFileSync('public/park-vr-chess-table.js','utf8');
- assert.match(s,/new T.LatheGeometry/);assert.match(s,/bumpMap:texture/);assert.match(s,/team=COLORS\[p.seat\]/);assert.match(s,/GLYPHS\[p.type\]/);
+ assert.match(s,/new T.LatheGeometry/);assert.match(s,/bumpMap,bumpScale/);assert.match(s,/team=COLORS\[p.seat\]/);assert.match(s,/GLYPHS\[p.type\]/);
  assert.match(s,/labels.has\(key\)/);
- assert.match(table,/new T.Mesh\(geom,bodyMaterial\)/);
+ assert.match(table,/new T.Mesh\(geom,bodyMaterial\(p.seat\)\)/);
  assert.match(table,/disc.userData.pointId=id/);assert.match(table,/token.rotation.z=pieceFacing\(p.seat\)/);assert.match(table,/rug.add\(copy\)/);
+});
+
+test('north black, east pink, south blue, west gold cover the whole piece',()=>{
+ assert.deepEqual(COLORS,['#242a30','#dc7ba9','#245fba','#d5a143']);
+ assert.equal(new Set(BODY_PALETTES.map(p=>p[2])).size,4);
+ assert.equal(new Set(PIECE_FIELDS).size,4);
+ const source=readFileSync('public/park-chess-piece-visuals.js','utf8');
+ assert.match(source,/const bodies=COLORS.map/);assert.match(source,/bodyMaterial=seat=>bodies\[seat\]/);
+ assert.match(source,/circle\(ctx,72,PIECE_FIELDS\[p.seat\]/);
 });

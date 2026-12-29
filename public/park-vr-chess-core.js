@@ -1,6 +1,6 @@
 // Task 41.Chess.VR Chess — original four-sided Xiangqi rules preview.
 export const SEATS=['North','East','South','West'];
-export const COLORS=['#242a30','#dc7ba9','#b83235','#187347'];
+export const COLORS=['#242a30','#dc7ba9','#245fba','#d5a143'];
 export const GLYPHS={car:'車',horse:'馬',guard:'士',elephant:'象',king:'將',cannon:'炮',soldier:'兵'};
 export const BACK=['car','horse','car','guard','elephant','guard','king','guard','elephant','guard','car','horse','car'];
 export const POINTS=[], IDS=new Map();
@@ -50,6 +50,15 @@ export function play(s,from,to){
  }return true
 }
 export function undo(s){const h=s.history.pop();if(!h)return false;s.board=h.board;s.turn=h.turn;s.active=h.active;s.winner=h.winner;s.draw=h.draw;return true}
+// Four-bot exhibition rule: count completed turns, not full two-player rounds.
+export const AI_STALEMATE_MOVES=20;
+export function aiRestartReason(s){
+ if(s.winner!==null)return 'winner';
+ if(s.draw)return 'draw';
+ if(s.active.filter(Boolean).length!==2||s.history.length<AI_STALEMATE_MOVES)return null;
+ const recent=s.history.slice(-AI_STALEMATE_MOVES);
+ return recent.every(h=>!h.captured&&h.active.filter(Boolean).length===2)?'no-capture':null;
+}
 export function undoFour(s){let count=0;while(count<4&&undo(s))count++;return count}
 const VALUES={king:5000,car:95,cannon:52,horse:45,elephant:22,guard:18,soldier:12};
 export function botMove(s,random=Math.random){
