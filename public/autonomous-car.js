@@ -7,8 +7,8 @@ export function makeAutonomousCar(T,color,name){
  const glass=new T.MeshStandardMaterial({color:0x182c39,roughness:.2,metalness:.32,side:T.DoubleSide});
  const alloy=new T.MeshStandardMaterial({color:0xb7c1c8,roughness:.3,metalness:.72});
  const blue=new T.MeshStandardMaterial({color:0x214f91,roughness:.3,metalness:.35});
- const lamp=new T.MeshStandardMaterial({color:0xf7f6df,emissive:0xf6f3de,emissiveIntensity:.55,roughness:.3});
- const red=new T.MeshStandardMaterial({color:0xab2633,emissive:0x8c1222,emissiveIntensity:.36,roughness:.36});
+ const lamp=new T.MeshStandardMaterial({color:0xf7f6df,emissive:0xf6f3de,emissiveIntensity:0,roughness:.3});
+ const red=new T.MeshStandardMaterial({color:0xab2633,emissive:0x8c1222,emissiveIntensity:0,roughness:.36});
  function add(geo,mat,x=0,y=0,z=0,parent=root){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m}
  function box(w,h,d,mat,x,y,z,parent=root){return add(new T.BoxGeometry(w,h,d),mat,x,y,z,parent)}
  function oval(x,y,z,sx,sy,sz,mat,parent=root){const m=add(new T.SphereGeometry(1,12,8),mat,x,y,z,parent);m.scale.set(sx,sy,sz);return m}
@@ -43,5 +43,6 @@ export function makeAutonomousCar(T,color,name){
  }
  // Undertray and axle detail make the bottom view complete.
  box(1.15,.10,2.65,trim,0,.21,0);for(const z of [-1.42,1.42])box(1.50,.08,.12,trim,0,.37,z);
+ root.userData.setNightLights=on=>{lamp.emissiveIntensity=on?3.5:0;red.emissiveIntensity=on?2.2:0;};
  root.userData.wheels=wheels;root.userData.roll=distance=>{for(const wheel of wheels)wheel.rotation.x-=distance/.39};return root;
 }
