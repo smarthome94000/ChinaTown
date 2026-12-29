@@ -18,7 +18,8 @@ import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement,a
 import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
-import {makeAutonomousCar} from './autonomous-car.js?v=window13b';
+import {makeAutonomousCar} from './autonomous-car.js?v=nightlights13f';
+import {createWaymoLights} from './waymo-lights.js?v=nightlights13f';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
@@ -628,6 +629,17 @@ const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
 const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);registerWindows(m,color);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 storefrontPhotos.build();
+// Capture small, solid non-batched scenery before adding moving pedestrians.
+const fixedLightObjects=[];
+scene.updateMatrixWorld(true);
+scene.traverse(o=>{
+ if(!o.isMesh||o.isInstancedMesh||[].concat(o.material).every(m=>m.transparent))return;
+ if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+ const b=o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld);
+ const w=b.max.x-b.min.x,d=b.max.z-b.min.z;
+ if(b.max.y>.35&&b.min.y<.72&&w>.05&&d>.05&&w<8&&d<8)
+  fixedLightObjects.push({x:(b.min.x+b.max.x)/2,z:(b.min.z+b.max.z)/2,w,d});
+});
 // Task 26: retire the original street walkers while preserving the seeded scenery sequence and legacy hoverboard speed.
 const retiredPedestrianCount=Math.round(COLS*ROWS*1.5);
 let retiredPedestrianSpeedTotal=0;
@@ -653,6 +665,13 @@ try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Addit
 function car(color,name){const g=makeAutonomousCar(T,color,name);scene.add(g);return g;}
 const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
 const crossingController=createCrossingController(cars);
+ // Collision footprints cover buildings and walls. Low street furniture is
+ // taken from the exact authored geometry, excluding roads and flat paving.
+ const lightBlockers=[...rects,...fixedLightObjects];
+ for(const items of batches.values())for(const [x,y,z,w,h,d,yaw] of items){
+  if(y+h/2>.35&&y-h/2<.72&&w<8&&d<8)lightBlockers.push({x,z,w,d,yaw});
+ }
+ const waymoLights=createWaymoLights(T,scene,renderer,cars,lightBlockers);
 
  // Passenger-only ride mode. The autonomous route and speed remain untouched.
  // Numbering follows the reference photo looking back from the dashboard.
@@ -856,7 +875,7 @@ function setView(){$('view').textContent=(mode==='third'?'Third person':'First p
 function toggleView(){if(riding)return;if(mode==='orbit'){start('first');return;}mode=mode==='first'?'third':'first';setView();}
 function orbit(){if(riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
-$('light').onclick=()=>{night=!night;setWindowLights(night);scene.background.set(night?'#17283c':'#a7c7db');scene.fog.color.copy(scene.background);hemi.intensity=night?.65:2.2;sun.intensity=night?.22:2.8;renderer.toneMappingExposure=night?1.0:1.25;$('light').textContent=night?'☾ Night':'☀ Day';};
+$('light').onclick=()=>{night=!night;setWindowLights(night);waymoLights.setNight(night);scene.background.set(night?'#17283c':'#a7c7db');scene.fog.color.copy(scene.background);hemi.intensity=night?.65:2.2;sun.intensity=night?.22:2.8;renderer.toneMappingExposure=night?1.0:1.25;$('light').textContent=night?'☾ Night':'☀ Day';};
 function showPanel(content){document.exitPointerLock?.();pressed.clear();$('panelContent').replaceChildren(content);$('panel').hidden=false;}
 function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;
@@ -1301,6 +1320,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  updateStreetLife(dt);updateGarden(streetTime);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  waymoTV.update(camera,!!riding&&!renderer.xr.isPresenting);
+ waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
 
