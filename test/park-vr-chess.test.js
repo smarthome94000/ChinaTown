@@ -42,39 +42,35 @@ test('park drag previews stay outside logical state; drop checks legal destinati
  const drop=table.slice(table.indexOf('function dropHeld'),table.indexOf('function schedule'));assert.match(drop,/legalIds\.includes\(id\)/);assert.match(drop,/cancelHeld\(\)/);
  assert.match(game,/pointermove',e=>parkChessDrag\(e\)/);assert.match(game,/parkVRChess\.dropHeld/);assert.match(css,/body\.menu-hidden #parkChessHUD\{display:none!important\}/);
 });
-import {DOME_MIN,DOME_MAX,DOME_LOW,DOME_HIGH,domeFromOffset,domeZoom,domeTurn,domeOffset} from '../public/park-chess-camera.js';
-test('dome camera zooms to three inches, traverses front and back, and never dips under board',()=>{
- let dome=domeFromOffset(0,6,-8);
- assert.equal(dome.radius,10);
- dome=domeZoom(dome,.0001);assert.equal(dome.radius,DOME_MIN);assert.equal(DOME_MIN,.0762);
- dome=domeZoom(dome,1e9);assert.equal(dome.radius,DOME_MAX);
- const turned=domeTurn(dome,Math.PI/.006,0),a=domeOffset(dome),b=domeOffset(turned);
- assert.ok(Math.abs(a[0]+b[0])<1e-8);assert.ok(Math.abs(a[2]+b[2])<1e-8);
- const low=domeTurn(dome,0,-1e6),high=domeTurn(dome,0,1e6);
- assert.equal(low.elevation,DOME_LOW);assert.equal(high.elevation,DOME_HIGH);assert.ok(domeOffset(low)[1]>0);assert.ok(domeOffset(high)[1]>0);
+import {CARPET_THICKNESS,CARPET_SURFACE_HEIGHT,CARPET_RISER,carpetMatPlan} from '../public/park-vr-chess-table.js';
+test('lawn mat is two inches thick, supported from lawn and clear of six-centimetre grass',()=>{
+ const {span}=parkChessTablePlan(),mat=carpetMatPlan(span);
+ assert.equal(CARPET_THICKNESS,.0508);assert.ok(CARPET_SURFACE_HEIGHT>.06);
+ assert.ok(Math.abs(mat.thickness*mat.scale-.0508)<1e-10);
+ assert.ok(Math.abs((mat.riser+mat.thickness)*mat.scale-mat.height)<1e-10);
+ assert.equal(CARPET_SURFACE_HEIGHT,CARPET_RISER+CARPET_THICKNESS);
 });
-test('dome is chess-only and restores normal camera clipping',()=>{
+test('raised mat has one opaque textured top, not two competing floor planes',()=>{
+ const table=readFileSync('public/park-vr-chess-table.js','utf8');
+ assert.match(table,/new T.BoxGeometry\(span,mat.thickness,span\)/);
+ assert.match(table,/\[edgeMat,edgeMat,topMat,edgeMat,edgeMat,edgeMat\]/);
+ assert.match(table,/rugCtx.drawImage\(cv,0,0\)/);
+ assert.doesNotMatch(table,/rugSurface=surface.clone\(\)/);
+ assert.match(table,/if\(carpet&&hit.face\?\.normal.y<\.99\)continue/);
+});
+test('chess has one walking camera with right mouse look, no overhead or automatic dome',()=>{
+ const game=readFileSync('public/game.js','utf8');
+ assert.doesNotMatch(game,/parkChessDome|parkChessOverhead|domeFromOffset|setChessDome/);
+ assert.match(game,/const f=Number\(active\('forward'\)\)-Number\(active\('back'\)\)/);
+ assert.match(game,/yaw-=dx\*sensitivity;pitch=clamp\(pitch-dy\*sensitivity/);
+});
+test('chess zoom is temporarily disabled; normal city orbit zoom stays available',()=>{
  const game=readFileSync('public/game.js','utf8'),table=readFileSync('public/park-vr-chess-table.js','utf8');
- assert.match(game,/if\(!parkChessActive\|\|renderer\.xr\.isPresenting\)return/);
- assert.match(game,/camera\.near=parkChessDome\.near;camera\.far=parkChessDome\.far/);
- assert.match(game,/else if\(parkChessActive&&parkChessDome\)/);
- assert.doesNotMatch(table,/\['Dome view','dome'\]/);assert.match(game,/endDomeGesture/);
-});
-import {domeFromBoardView,domePan,domeWheelFactor} from '../public/park-chess-camera.js';
-test('zoom preserves North view, gentle wheel increments, and keyboard moves camera relative to view',()=>{
- const north=domeFromBoardView(12,0),zoom=domeZoom(north,domeWheelFactor(-120));assert.equal(zoom.azimuth,Math.PI);assert.equal(zoom.elevation,north.elevation);assert.ok(zoom.radius<north.radius);
- assert.ok(domeWheelFactor(-100000)>.7);assert.ok(domeWheelFactor(100000)<1.4);
- const forward=domePan(north,1,0,1),right=domePan(north,0,1,1);assert.ok(forward[1]>0);assert.ok(right[0]<0);
- const source=readFileSync('public/game.js','utf8');assert.match(source,/updateChessCameraKeys\(dt\)/);assert.match(source,/parkChessOverhead\?domeFromBoardView/);assert.doesNotMatch(source,/lastDomeWheel/);
-});
-test('desktop chess zoom uses mouse wheel only, with touchscreen pinch preserved',()=>{
- const game=readFileSync('public/game.js','utf8'),table=readFileSync('public/park-vr-chess-table.js','utf8');
- assert.doesNotMatch(table,/Zoom \+|Zoom −|zoomIn|zoomOut|\['Dome view','dome'\]|\['Aim','aim'\]|\['Board view','overhead'\]/);
- assert.doesNotMatch(game,/action==='zoomIn'|NumpadAdd|NumpadSubtract/);
- assert.match(game,/zoomChessDome\(domeWheelFactor\(e.deltaY,e.deltaMode\),e\)/);
- assert.match(game,/zoomChessDome\(before.d\/after.d\)/);
- assert.match(table,/\['North lawn','carpet'\]/);assert.match(game,/action==='table'\|\|action==='carpet'\)parkChessOverhead=false/);
- assert.doesNotMatch(game,/pressed.has\('Arrow(?:Up|Down|Left|Right)'\)/);
+ assert.doesNotMatch(game,/applyChessZoom|zoomChessDome|domeWheelFactor|pinchDistance/);
+ assert.match(game,/window.addEventListener\('wheel',e=>\{if\(!parkChessActive[^}]+e.preventDefault\(\);\}/);
+ assert.match(game,/if\(!parkChessActive&&mode==='orbit'\)\{e.preventDefault\(\);orbitZoom=clamp/);
+ assert.match(table,/Chess zoom is temporarily disabled/);
+ assert.match(table,/\['North lawn','carpet'\]/);
 });
 import {undoFour} from '../public/park-vr-chess-core.js';
 test('four-move undo rolls back exactly four records, restores board, and handles partial rounds',()=>{

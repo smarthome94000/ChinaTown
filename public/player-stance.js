@@ -1,3 +1,4 @@
+import {CARPET_SURFACE_HEIGHT} from './park-vr-chess-table.js';
 // Desktop avatar stances and a gravity-shaped, three-foot jump in world metres.
 export const STANCE_KEYS=Object.freeze({KeyZ:'stand',KeyX:'sit',KeyC:'prone'});
 export const RESERVED_PLAYER_KEYS=Object.freeze([...Object.keys(STANCE_KEYS),'Space']);
@@ -21,7 +22,7 @@ export function floorForPlayer(x,z,sidewalks,park,deckLift,carpetOffset,carpetSp
  }
  if(Math.abs(x-park.x)<=park.width/2&&Math.abs(z-park.z)<=park.depth/2){
   y=Math.max(y,park.ground+deckLift);
-  if(Math.abs(x-park.x)<=carpetSpan/2&&Math.abs(z-park.z-carpetOffset)<=carpetSpan/2)y=Math.max(y,park.ground+.066);
+  if(Math.abs(x-park.x)<=carpetSpan/2&&Math.abs(z-park.z-carpetOffset)<=carpetSpan/2)y=Math.max(y,park.ground+CARPET_SURFACE_HEIGHT);
  }
  return y;
 }

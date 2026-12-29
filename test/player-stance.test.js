@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {CARPET_SURFACE_HEIGHT} from '../public/park-vr-chess-table.js';
 import {STANCE_KEYS,EYE_HEIGHT,JUMP_HEIGHT,JUMP_DURATION,jumpOffset,POSES,floorForPlayer} from '../public/player-stance.js';
 test('Z X C map to standing, sitting and one-inch prone camera',()=>{
  assert.deepEqual(STANCE_KEYS,{KeyZ:'stand',KeyX:'sit',KeyC:'prone'});
@@ -17,7 +18,7 @@ test('ground view accounts for sidewalks, lawn, deck and carpet',()=>{
  assert.ok(Math.abs(floorForPlayer(40,40,walks,park,0,-8,5)-.17)<1e-8);
  assert.equal(floorForPlayer(10,22,walks,park,0,-8,5),.18);
  assert.equal(floorForPlayer(10,20,walks,park,.32,-8,5),.5);
- assert.equal(floorForPlayer(10,12,walks,park,0,-8,5),.246);
+ assert.equal(floorForPlayer(10,12,walks,park,0,-8,5),.18+CARPET_SURFACE_HEIGHT);
 });
 test('desktop wheel is captured globally while chess stays active and pickup gate is unchanged',()=>{
  const game=readFileSync('public/game.js','utf8');

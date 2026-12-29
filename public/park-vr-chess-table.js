@@ -10,6 +10,11 @@ function grid(ctx,theme,base=true){ctx.clearRect(0,0,SIZE,SIZE);const [fill,ink]
  ctx.stroke();ctx.restore()}
 function node(tag,txt,attrs={}){const n=document.createElement(tag);if(txt)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n}
 export const CARPET_OFFSET=-17.5, CARPET_SPAN=50*.3048;
+export const CARPET_THICKNESS=2*.0254, CARPET_RISER=.066, CARPET_SURFACE_HEIGHT=CARPET_RISER+CARPET_THICKNESS;
+export function carpetMatPlan(span){
+ const scale=CARPET_SPAN/span;
+ return {scale,height:CARPET_SURFACE_HEIGHT,thickness:CARPET_THICKNESS/scale,riser:CARPET_RISER/scale,inset:.035/scale};
+}
 // North-facing player reads all glyphs upright. Only the black North set was rotated.
 export const pieceFacing=seat=>Math.PI;
 export const controlsSeat=(seat,chosenSeat,humans)=>((seat-chosenSeat+4)%4)<humans;
@@ -23,9 +28,16 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  // Span is the full board footprint including the outer margin of the discs.
  const surface=new T.Mesh(new T.PlaneGeometry(span,span),new T.MeshStandardMaterial({map,transparent:true,roughness:.65,depthWrite:true}));surface.rotation.x=-Math.PI/2;surface.position.y=.0015;root.add(surface);
- const rug=new T.Group();rug.name='Task 41 · shared chess carpet';rug.position.set(0,.066,CARPET_OFFSET);rug.scale.setScalar(CARPET_SPAN/span);group.add(rug);
- const rugBacking=new T.Mesh(new T.PlaneGeometry(span,span),new T.MeshStandardMaterial({color:0x245b47,roughness:1}));rugBacking.rotation.x=-Math.PI/2;rug.add(rugBacking);
- const rugSurface=surface.clone();rug.add(rugSurface);
+ // A lawn-coloured, solid mat; the artwork is on the box's one opaque top face.
+ // A slightly inset, dark-green underlay lifts it clear of even the tallest grass.
+ const mat=carpetMatPlan(span);
+ const rug=new T.Group();rug.name='Task 41 · raised two-inch lawn chess mat';rug.position.set(0,mat.height,CARPET_OFFSET);rug.scale.setScalar(mat.scale);group.add(rug);
+ const rugCanvas=document.createElement('canvas');rugCanvas.width=rugCanvas.height=SIZE;const rugCtx=rugCanvas.getContext('2d');
+ const rugMap=new T.CanvasTexture(rugCanvas);rugMap.colorSpace=T.SRGBColorSpace;rugMap.anisotropy=4;
+ const edgeMat=new T.MeshStandardMaterial({color:0x456442,roughness:1});
+ const topMat=new T.MeshStandardMaterial({map:rugMap,roughness:.92});
+ const rugSurface=new T.Mesh(new T.BoxGeometry(span,mat.thickness,span),[edgeMat,edgeMat,topMat,edgeMat,edgeMat,edgeMat]);rugSurface.position.y=-mat.thickness/2;rug.add(rugSurface);
+ const underlay=new T.Mesh(new T.BoxGeometry(span-2*mat.inset,mat.riser,span-2*mat.inset),new T.MeshStandardMaterial({color:0x334e30,roughness:1}));underlay.position.y=-mat.thickness-mat.riser/2;rug.add(underlay);
  const spacing=span*STEP/SIZE, radius=spacing*.42;
  const geom=new T.CylinderGeometry(radius,radius,.007,24);const tile=new T.PlaneGeometry(radius*2,radius*2);const discs=new Map();
  const labels=new Map();
@@ -55,13 +67,14 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  button('Undo',undoMove);
  button('Reset view',()=>{seat=0;seatSelect.value='0';viewAction('reset')});
  const history=node('ol');const detail=node('details');detail.append(node('summary','Move history'),history);
- panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. Undo reverses up to four completed moves; AI Mode pauses after undo. New game applies the settings. Dome: scroll to zoom; WASD to move; right-drag to look up, down and around. Pinch to zoom on touchscreens. Local play; rules are provisional.',{class:'hint'}),detail);
+ panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. Undo reverses up to four completed moves; AI Mode pauses after undo. New game applies the settings. WASD to move; right-drag to look up, down and around. Chess zoom is temporarily disabled. Local play; rules are provisional.',{class:'hint'}),detail);
  function drawPanel(){
   aiToggle.hidden=humans!==0||state.winner!==null||state.draw;aiToggle.textContent=aiPaused?'Resume AI':'Pause AI';
   status.textContent=state.winner!==null?SEATS[state.winner]+' wins':state.draw?'Draw':SEATS[state.turn]+' · '+(isHuman(state.turn)?'Your turn':aiPaused?'AI paused':'AI thinking')+(inCheck(state.board,state.turn)?' · Check':'');hudStatus.textContent=status.textContent+(selected?' · Piece lifted':'');history.replaceChildren(...state.history.slice(-20).map(h=>node('li',SEATS[h.seat]+' '+GLYPHS[h.type]+' '+h.from+' → '+h.to)));
  }
  function refresh(){
   grid(ctx,theme);map.needsUpdate=true;
+  rugCtx.fillStyle='#466743';rugCtx.fillRect(0,0,SIZE,SIZE);rugCtx.drawImage(cv,0,0);rugMap.needsUpdate=true;
   for(const o of discs.values())root.remove(o);discs.clear();for(const o of rugDiscs.values())rug.remove(o);rugDiscs.clear();marks.clear();rugMarks.clear();
   for(const {id,r,c} of POINTS){const p=state.board[id];if(!p)continue;const [x,y]=pixel(r,c);const g=new T.Group();g.position.set((x/SIZE-.5)*span,id===selected?.044:.006,(y/SIZE-.5)*span);
    const disc=new T.Mesh(geom,materials[p.seat]);disc.userData.pointId=id;g.add(disc);const token=new T.Mesh(tile,face(p));token.rotation.x=-Math.PI/2;
@@ -92,7 +105,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  refresh();return {panel,hud,name:'Park VR Chess',choose,setViewAction(fn){viewAction=fn},setActive(on){viewActive=on;if(on)schedule();else clearTimeout(timer)},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
   const objects=[surface,rugSurface,...Array.from(discs.values(),g=>g.children[0]),...Array.from(rugDiscs.values(),g=>g.children[0])];
   for(const hit of ray.intersectObjects(objects,false)){if(hit.object.userData.pointId)return {id:hit.object.userData.pointId,carpet:hit.object.parent.parent===rug};
-   const carpet=hit.object===rugSurface,local=(carpet?rug:root).worldToLocal(hit.point.clone());const id=boardPointAt(local.x,local.z,span);if(id)return {id,carpet};
+   const carpet=hit.object===rugSurface;if(carpet&&hit.face?.normal.y<.99)continue;const local=(carpet?rug:root).worldToLocal(hit.point.clone());const id=boardPointAt(local.x,local.z,span);if(id)return {id,carpet};
   }
  },hit(ray){return this.pick(ray)?.id},get state(){return state}};
 }
