@@ -2,7 +2,7 @@ import {teaGarden,gardenLift} from './tea-garden.js';
 import {park,parkLot,addPark} from './clay-park.js';
 import {addMarketWallArt} from './market-wall-art.js';
 import {createMarketTV} from './market-tv.js';
-import {createWaymoTV} from './waymo-tv.js';
+import {createWaymoTV} from './waymo-tv.js?v=screen-housing-fit13e';
 import {createMarketChess,marketChessPlacement} from './market-chess-table.js';
 import {createNewCharacters} from './task21-new-characters.js';
 import {createCyberTrio} from './task21-cyber-trio.js';
@@ -709,7 +709,7 @@ const crossingController=createCrossingController(cars);
   }
   function display(i,x,y,z,w){
    part('Display bezel',rubber,w,.56*w,.032,x,y,z,.015);
-   waymoTV.register(i,x,y,z+.019,w-.024);
+   waymoTV.register(i,x,y,z,w,.56*w,.032);
   }
   part('Footwell',rubber,1.86,.12,3.2,0,.39,.15);
   part('Dash',shell,1.84,.60,.64,0,.74,-1.13,.085);
