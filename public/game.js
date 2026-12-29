@@ -1,4 +1,4 @@
-import {CARPET_OFFSET} from './park-vr-chess-table.js';
+import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
 import {isEmpressLot,modelEmpressOfChina} from './empress-of-china.js';
 import {task39Plan,buildTask39} from './task39-site.js';
 import {teaGarden,gardenLift} from './tea-garden.js';
@@ -679,7 +679,8 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
 addPark(T,scene);
 const updateGarden=teaGarden(T,scene,rect);
 const parkVRChess=updateGarden.chess;
-const nearParkChess=()=>parkVRChess&&Math.min(Math.hypot(pos.x-park.x,pos.z-park.z),Math.hypot(pos.x-park.x-CARPET_OFFSET,pos.z-park.z))<2.7;
+const atLawnChess=()=>Math.max(Math.abs(pos.x-park.x),Math.abs(pos.z-park.z-CARPET_OFFSET))<CARPET_SPAN/2+1.8;
+const nearParkChess=()=>parkVRChess&&(Math.hypot(pos.x-park.x,pos.z-park.z)<2.7||atLawnChess());
 let parkChessActive=false,parkChessCarpet=false,parkChessOverhead=false,parkChessHold=null;
 let gardenXRBase=0;
 // Outer north–south sidewalks match the 7-unit interior sidewalks.
@@ -1044,11 +1045,11 @@ $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard co
 function showRealLocation(p){const wrap=el('div');wrap.append(el('h2',p.name),el('p',p.address),el('p',p.category),el('p',p.description));if(p.phone)wrap.append(el('p',p.phone));for(const [name,url] of [['Official website',p.website],['Yelp business listing',p.yelp]]){if(url){const a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;margin:12px 0;color:#8de4ec;text-decoration:underline';wrap.append(a);}}showPanel(wrap);}
 function leaveParkChess(){if(parkChessActive)document.exitPointerLock?.();document.body.classList.remove('park-chess-playing','park-chess-aiming');parkChessActive=false;parkChessOverhead=false;parkChessHold=null;if(parkVRChess){parkVRChess.hud.hidden=true;if($('panelContent').contains(parkVRChess.panel))closePanel();}}
 function focusParkChess(){
- const offset=parkChessCarpet?CARPET_OFFSET:0,d=parkChessCarpet?1.65:1.15;
+ const offset=parkChessCarpet?CARPET_OFFSET:0,d=parkChessCarpet?CARPET_SPAN/2+1.1:1.15;
  const [dx,dz]=[[0,-1],[1,0],[0,1],[-1,0]][parkVRChess.seat];
- pos.x=park.x+offset+dx*d;pos.z=park.z+dz*d;yaw=Math.atan2(dx,dz);pitch=parkChessCarpet?-.78:-.48;setView();
+ pos.x=park.x+dx*d;pos.z=park.z+offset+dz*d;yaw=Math.atan2(dx,dz);pitch=parkChessCarpet?-.22:-.48;setView();
 }
-function openParkChess(){if(riding||renderer.xr.isPresenting||!parkVRChess)return;started=true;mode='first';$('intro').hidden=true;document.exitPointerLock?.();pressed.clear();closePanel();parkChessActive=true;document.body.classList.add('park-chess-playing');parkChessCarpet=false;parkChessOverhead=false;parkVRChess.hud.hidden=false;focusParkChess();}
+function openParkChess(){if(riding||renderer.xr.isPresenting||!parkVRChess)return;started=true;mode='first';$('intro').hidden=true;document.exitPointerLock?.();pressed.clear();closePanel();parkChessActive=true;document.body.classList.add('park-chess-playing');parkChessCarpet=atLawnChess();parkChessOverhead=parkChessCarpet;parkVRChess.hud.hidden=false;focusParkChess();}
 parkVRChess?.setViewAction((action)=>{
  if(action==='exit'){leaveParkChess();return;}
  if(action==='aim'){if(document.pointerLockElement){document.exitPointerLock?.();return;}parkChessOverhead=false;closePanel();renderer.domElement.requestPointerLock?.();return;}
@@ -1057,7 +1058,7 @@ parkVRChess?.setViewAction((action)=>{
  if(action==='overhead'){document.exitPointerLock?.();parkChessOverhead=!parkChessOverhead;closePanel();return;}
  document.exitPointerLock?.();if(action==='table'||action==='carpet')parkChessCarpet=action==='carpet';
  if(action==='reset')parkChessCarpet=false;
- parkChessOverhead=false;if(action!=='seat')closePanel();focusParkChess();
+ parkChessOverhead=parkChessCarpet;if(action!=='seat')closePanel();focusParkChess();
 });
 $('parkChess').onclick=openParkChess;
 function interact(){if(riding||!near){rideAction();return;}if(near===parkVRChess){if(parkChessActive)showPanel(parkVRChess.panel);else openParkChess();return;}if(near===marketChess){chessEntered=true;showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
@@ -1501,9 +1502,9 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  if(renderer.xr.isPresenting){player.visible=false;}
  else if(xrBusy&&camera.parent===xrRig){}
  else if(riding){}
- else if(parkChessActive&&parkChessOverhead){const offset=parkChessCarpet?CARPET_OFFSET:0,h=parkChessCarpet?4.4:3.2;
+ else if(parkChessActive&&parkChessOverhead){const offset=parkChessCarpet?CARPET_OFFSET:0,h=parkChessCarpet?1+CARPET_SPAN*.63/(Math.tan(camera.fov*Math.PI/360)*Math.min(1,camera.aspect)):3.2;
  const [dx,dz]=[[0,-1],[1,0],[0,1],[-1,0]][parkVRChess.seat];
- camera.position.set(park.x+offset+dx*.001,park.ground+h,park.z+dz*.001);camera.lookAt(park.x+offset,park.ground+(parkChessCarpet?.32:1.2344),park.z);}
+ camera.position.set(park.x+dx*.001,park.ground+h,park.z+offset+dz*.001);camera.lookAt(park.x,park.ground+(parkChessCarpet?.066:1.2344),park.z+offset);}
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const base=new T.Vector3(pos.x,1.67+gardenLift(pos.x,pos.z),pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.position.y+=gardenLift(pos.x,pos.z);player.rotation.y=yaw;}
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':parkChessActive?'Chess · Pick up a piece, then click or drag to a marked destination':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look');}
