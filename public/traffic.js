@@ -15,26 +15,39 @@ export const BLUE_WAYMO_WAYPOINTS=Object.freeze([
 ].map(p=>Object.freeze(p)));
 export const BLUE_WAYMO_COLOR='#a7cde2';
 export const METRES_PER_MILE=1609.344;
-const LANE=2,RADIUS=4,SPEED=8;
+const RADIUS=4,SPEED=8;
 // Alternate white with turquoise and blue, repeating the requested 20/10/10 mix.
 const paint=['#f4f4f1','#a7e4cf','#f4f4f1','#a7cde2'];
 const vectors={north:[0,-1],east:[1,0],south:[0,1],west:[-1,0]};
 
+// Signed offset from the road center, positive toward the driver's right.
+export function waymoLaneOffset(road){
+ const laneWidth=2*road.half/road.lanes;
+ if(road.directions.length===1){
+  // Four-lane one-way: second from the left; two-lane one-way: leftmost.
+  const fromLeft=road.lanes===4?1:0;
+  return -road.half+(fromLeft+.5)*laneWidth;
+ }
+ // Two-way: inner lane in the legal half, immediately beside the divider.
+ return laneWidth/2;
+}
 export function waymoRoute(nodes=WAYMO_WAYPOINTS){
  const legs=nodes.map(([c,r],i)=>{
   const [nc,nr]=nodes[(i+1)%nodes.length];
   if((c===nc)===(r===nr))throw Error('Disconnected Waymo route');
   const axis=c===nc?'ns':'ew',index=axis==='ns'?c:r;
   const direction=axis==='ns'?(nr>r?'north':'south'):(nc>c?'east':'west');
-  if(!allows(axis==='ns'?nsRules[index]:roadAtRow(index),direction))throw Error('Illegal Waymo route: '+(axis==='ns'?northSouth[index]:eastWest[index])+' '+direction);
-  return {axis,index,direction};
+  const road=axis==='ns'?nsRules[index]:roadAtRow(index);
+  if(!allows(road,direction))throw Error('Illegal Waymo route: '+(axis==='ns'?northSouth[index]:eastWest[index])+' '+direction);
+  return {axis,index,direction,laneOffset:waymoLaneOffset(road)};
  });
  const points=[];
  nodes.forEach(([c,r],i)=>{
-  const a=vectors[legs[(i+nodes.length-1)%nodes.length].direction],b=vectors[legs[i].direction];
+  const incoming=legs[(i+nodes.length-1)%nodes.length],outgoing=legs[i];
+  const a=vectors[incoming.direction],b=vectors[outgoing.direction];
   if(a[0]*b[0]+a[1]*b[1]!==0)throw Error('Expected a turn at every waypoint');
-  // Intersect the incoming and outgoing right-hand lane centerlines.
-  const x=c*STEP_X-LANE*(a[1]+b[1]),z=-r*STEP_Z+LANE*(a[0]+b[0]);
+  // Intersect the independently selected incoming and outgoing lane centerlines.
+  const x=c*STEP_X-incoming.laneOffset*a[1]-outgoing.laneOffset*b[1],z=-r*STEP_Z+incoming.laneOffset*a[0]+outgoing.laneOffset*b[0];
   const A=[x-RADIUS*a[0],z-RADIUS*a[1]],B=[x+RADIUS*b[0],z+RADIUS*b[1]];
   for(let j=0;j<=16;j++){const t=j/16,h=1-t;points.push([h*h*A[0]+2*h*t*x+t*t*B[0],h*h*A[1]+2*h*t*z+t*t*B[1]]);}
  });
@@ -86,3 +99,4 @@ export function advanceTraffic(vehicle,dt){
  vehicle.distance=(vehicle.distance+moved)%vehicle.route.length;
  return {...trafficPose(vehicle.route,vehicle.distance),moved};
 }
+

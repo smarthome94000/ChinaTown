@@ -19,7 +19,7 @@ test('blue Waymos drive the exact two-loop Stockton/Broadway route with legal tu
  const actual=r.legs.map(l=>(l.axis==='ns'?northSouth[l.index]:eastWest[l.index])+' '+l.direction);
  assert.deepEqual(actual,['Stockton St south','Sacramento St west','Powell St south','Bush St east','Grant Ave north','Broadway west','Stockton St south','Sacramento St west','Powell St south','Bush St east','Kearny St north','Broadway west']);
  assert.deepEqual(BLUE_WAYMO_WAYPOINTS[0],[2,9]);
- assert.ok(Math.abs(r.length-3473.88355)<.01);
+ assert.ok(Math.abs(r.length-3441.88355)<.01);
  for(const l of r.legs)assert.ok(allows(l.axis==='ns'?nsRules[l.index]:roadAtRow(l.index),l.direction));
 });
 test('ordered Powell/Bush circuit includes Stockton connector, every turn is left, and all directions are legal',()=>{
@@ -63,3 +63,4 @@ test('wraps continuously at Powell/Bush without teleporting',()=>{
  assert.ok(Math.hypot(after.x-before.x,after.z-before.z)<=.4+1e-8);
  assert.ok(c.distance<1);}
 });
+
