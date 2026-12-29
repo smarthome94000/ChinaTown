@@ -1,20 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fleetPlan,trafficPose,advanceTraffic,WAYMO_WAYPOINTS,BLUE_WAYMO_WAYPOINTS,BLUE_WAYMO_COLOR,METRES_PER_MILE} from '../public/traffic.js';
+import {fleetPlan,trafficPose,advanceTraffic,clearStart,WAYMO_WAYPOINTS,BLUE_WAYMO_WAYPOINTS,BLUE_WAYMO_COLOR} from '../public/traffic.js';
 import {nsRules,roadAtRow,allows} from '../public/road-rules.js';
 import {STEP_X,STEP_Z,CITY_WIDTH,CITY_DEPTH,gateColliders,northSouth,eastWest} from '../public/layout.js';
 
-test('forty autonomous cars retain existing color mix and only blue cars change route',()=>{
+test('forty autonomous cars retain color mix, route assignments and separated mid-block starts',()=>{
  const cars=fleetPlan(),original=cars[0].route,blue=cars.filter(c=>c.color===BLUE_WAYMO_COLOR),others=cars.filter(c=>c.color!==BLUE_WAYMO_COLOR),r=blue[0].route;
  assert.equal(cars.length,40);assert.equal(new Set(cars.map(c=>c.name)).size,40);
  assert.equal(cars[0].name,'Waymo 1');assert.equal(cars[1].name,'Waymo 2');
  assert.equal(cars.filter(c=>c.color==='#f4f4f1').length,20);assert.equal(blue.length,10);assert.equal(cars.filter(c=>c.color==='#a7e4cf').length,10);
- assert.notEqual(original,r);assert.ok(others.every(c=>c.route===original&&Math.abs(c.distance-(Number(c.name.slice(6))-1)*original.length/40)<1e-8));
+ assert.notEqual(original,r);assert.ok(others.every(c=>c.route===original));
  assert.ok(cars.every(c=>c.speed===cars[0].speed&&c.speed>0));assert.ok(blue.every(c=>c.route===r));
- for(let i=0;i<blue.length;i++){
-  const gap=(blue[(i+1)%blue.length].distance-blue[i].distance+r.length)%r.length;
-  assert.ok(Math.abs(gap-r.length/10)<1e-8);assert.ok(Math.abs(gap/METRES_PER_MILE-.215857)<.00001);
- }
+ const poses=cars.map(c=>trafficPose(c.route,c.distance));
+ for(let i=0;i<poses.length;i++){assert.ok(clearStart(poses[i]));for(let j=0;j<i;j++)assert.ok(Math.hypot(poses[i].x-poses[j].x,poses[i].z-poses[j].z)>20);}
 });
 test('blue Waymos drive the exact two-loop Stockton/Broadway route with legal turns',()=>{
  const r=fleetPlan().find(c=>c.color===BLUE_WAYMO_COLOR).route;
@@ -40,22 +38,23 @@ test('entire route stays on paved roads and clears Dragon Gate pillars',()=>{
   for(const b of gateColliders())assert.ok(Math.abs(p.x-b.x)>=b.w/2+1||Math.abs(p.z-b.z)>=b.d/2+2.5);
  }
 });
-test('independent route groups retain their own spacing and within-group physical clearance over full laps',()=>{
+test('free-flow route integration retains each distributed starting offset over full laps',()=>{
  const fleet=fleetPlan(),groups=[fleet.filter(c=>c.color!==BLUE_WAYMO_COLOR),fleet.filter(c=>c.color===BLUE_WAYMO_COLOR)];
  for(const cars of groups){
   const r=cars[0].route,dt=.05,steps=Math.ceil(r.length/(cars[0].speed*dt));
   const gaps=cars.map((c,i)=>(cars[(i+1)%cars.length].distance-c.distance+r.length)%r.length);
-  let min=Infinity;
+  // advanceTraffic is the unconstrained pose integrator. Physical collision clearance is tested through
+  // createCrossingController in task26-crossings.test.js, including the full forty-car simulation.
   for(let i=0;i<steps;i++){
    const p=cars.map(c=>advanceTraffic(c,dt));
    for(let a=0;a<p.length;a++){
     const gap=(cars[(a+1)%cars.length].distance-cars[a].distance+r.length)%r.length;
     assert.ok(Math.abs(gap-gaps[a])<1e-6);
-    for(let b=a+1;b<p.length;b++)min=Math.min(min,Math.hypot(p[a].x-p[b].x,p[a].z-p[b].z));
+
    }
    assert.ok(p.every(q=>Math.abs(q.moved-.4)<1e-9&&Number.isFinite(q.yaw)));
   }
-  assert.ok(min>=6.9,'Minimum within-group physical clearance '+min);
+
  }
 });
 test('wraps continuously at Powell/Bush without teleporting',()=>{
