@@ -23,3 +23,19 @@ test('park chess opens directly, settings remain optional, crosshair is mode-sco
  assert.match(game,/parkChessDrop/);assert.match(game,/classList\.remove\('park-chess-playing','park-chess-aiming'\)/);
  assert.match(css,/body\.park-chess-playing #world canvas\{cursor:crosshair\}/);
 });
+
+import {pieceFacing,controlsSeat} from '../public/park-vr-chess-table.js';
+test('park chess default North and all requested glyph facings',()=>{
+ assert.equal(newGame().turn,0);assert.equal(pieceFacing(0),0);for(const s of [1,2,3])assert.equal(pieceFacing(s),Math.PI);
+});
+test('AI Mode controls no human seats; Freestyle Mode controls all four in turn',()=>{
+ for(let seat=0;seat<4;seat++){assert.equal(controlsSeat(seat,0,0),false);assert.equal(controlsSeat(seat,0,4),true);assert.equal(controlsSeat(seat,0,1),seat===0)}
+ const source=readFileSync('public/park-vr-chess-table.js','utf8');assert.match(source,/AI Mode · 4 bots/);assert.match(source,/Freestyle Mode · all seats/);assert.match(source,/token\.rotation\.z=pieceFacing\(p\.seat\)/);assert.match(source,/!viewActive\|\|aiPaused/);
+});
+
+test('park drag previews stay outside logical state; drop checks legal destinations and hidden menus hide the chess HUD',()=>{
+ const table=readFileSync('public/park-vr-chess-table.js','utf8'),game=readFileSync('public/game.js','utf8'),css=readFileSync('public/style.css','utf8');
+ const preview=table.slice(table.indexOf('function moveHeld'),table.indexOf('function cancelHeld'));assert.match(preview,/\[discs,rugDiscs\]/);assert.doesNotMatch(preview,/state\.board|play\(/);
+ const drop=table.slice(table.indexOf('function dropHeld'),table.indexOf('function schedule'));assert.match(drop,/legalIds\.includes\(id\)/);assert.match(drop,/cancelHeld\(\)/);
+ assert.match(game,/pointermove',e=>parkChessDrag\(e\)/);assert.match(game,/parkVRChess\.dropHeld/);assert.match(css,/body\.menu-hidden #parkChessHUD\{display:none!important\}/);
+});

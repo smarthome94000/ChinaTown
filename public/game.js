@@ -920,17 +920,17 @@ $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard co
  wrap.append(seats,el('h3','Custom controls'));
  for(const [name,code] of Object.entries(keys)){const l=el('label',name[0].toUpperCase()+name.slice(1));const input=el('input');input.value=keyName(code);input.readOnly=true;input.setAttribute('aria-label','Rebind '+name);input.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab','KeyF'].includes(e.code))return;if(Object.entries(keys).some(([k,v])=>k!==name&&v===e.code)){input.value='In use';return;}keys[name]=e.code;input.value=keyName(e.code);localStorage.setItem('ct-controls',JSON.stringify(keys));setView();};l.append(input);wrap.append(l);}const reset=el('button','Reset defaults');reset.onclick=()=>{keys={...defaults};localStorage.removeItem('ct-controls');$('settings').click();setView();};wrap.append(reset,el('p','Click a custom control and press a new key. Drag to look around on touchscreens.'));showPanel(wrap)};
 function showRealLocation(p){const wrap=el('div');wrap.append(el('h2',p.name),el('p',p.address),el('p',p.category),el('p',p.description));if(p.phone)wrap.append(el('p',p.phone));for(const [name,url] of [['Official website',p.website],['Yelp business listing',p.yelp]]){if(url){const a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;margin:12px 0;color:#8de4ec;text-decoration:underline';wrap.append(a);}}showPanel(wrap);}
-function leaveParkChess(){if(parkChessActive)document.exitPointerLock?.();document.body.classList.remove('park-chess-playing','park-chess-aiming');parkChessActive=false;parkChessOverhead=false;parkChessHold=null;if(parkVRChess){parkVRChess.hud.hidden=true;if($('panelContent').contains(parkVRChess.panel))closePanel();}}
+function leaveParkChess(){if(parkChessActive)document.exitPointerLock?.();document.body.classList.remove('park-chess-playing','park-chess-aiming');parkChessActive=false;parkChessOverhead=false;parkChessHold=null;if(parkVRChess){parkVRChess.cancelHeld();parkVRChess.hud.hidden=true;parkVRChess.setActive(false);if($('panelContent').contains(parkVRChess.panel))closePanel();}}
 function focusParkChess(){
  const offset=parkChessCarpet?CARPET_OFFSET:0,d=parkChessCarpet?1.65:1.15;
  const [dx,dz]=[[0,-1],[1,0],[0,1],[-1,0]][parkVRChess.seat];
  pos.x=park.x+offset+dx*d;pos.z=park.z+dz*d;yaw=Math.atan2(dx,dz);pitch=parkChessCarpet?-.78:-.48;setView();
 }
-function openParkChess(){if(riding||renderer.xr.isPresenting||!parkVRChess)return;started=true;mode='first';$('intro').hidden=true;document.exitPointerLock?.();pressed.clear();closePanel();parkChessActive=true;document.body.classList.add('park-chess-playing');parkChessCarpet=false;parkChessOverhead=false;parkVRChess.hud.hidden=false;focusParkChess();}
+function openParkChess(){if(riding||renderer.xr.isPresenting||!parkVRChess)return;started=true;mode='first';$('intro').hidden=true;document.exitPointerLock?.();pressed.clear();closePanel();parkChessActive=true;document.body.classList.add('park-chess-playing');parkChessCarpet=false;parkChessOverhead=false;parkVRChess.hud.hidden=false;parkVRChess.setActive(true);focusParkChess();}
 parkVRChess?.setViewAction((action)=>{
  if(action==='exit'){leaveParkChess();return;}
  if(action==='aim'){if(document.pointerLockElement){document.exitPointerLock?.();return;}parkChessOverhead=false;closePanel();renderer.domElement.requestPointerLock?.();return;}
- if(action==='settings'){if(!$('panel').hidden&&$('panelContent').contains(parkVRChess.panel))closePanel();else showPanel(parkVRChess.panel);return;}
+ if(action==='settings'){if(document.body.classList.contains('menu-hidden'))return;if(!$('panel').hidden&&$('panelContent').contains(parkVRChess.panel))closePanel();else showPanel(parkVRChess.panel);return;}
  if(action==='close'){closePanel();return;}
  if(action==='overhead'){document.exitPointerLock?.();parkChessOverhead=!parkChessOverhead;closePanel();return;}
  document.exitPointerLock?.();if(action==='table'||action==='carpet')parkChessCarpet=action==='carpet';
@@ -938,7 +938,7 @@ parkVRChess?.setViewAction((action)=>{
  parkChessOverhead=false;if(action!=='seat')closePanel();focusParkChess();
 });
 $('parkChess').onclick=openParkChess;
-function interact(){if(riding||!near){rideAction();return;}if(near===parkVRChess){if(parkChessActive)showPanel(parkVRChess.panel);else openParkChess();return;}if(near===marketChess){chessEntered=true;showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
+function interact(){if(riding||!near){rideAction();return;}if(near===parkVRChess){if(parkChessActive){if(!document.body.classList.contains('menu-hidden'))showPanel(parkVRChess.panel);}else openParkChess();return;}if(near===marketChess){chessEntered=true;showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
 $('interactTouch').onclick=interact;$('prompt').style.cursor='pointer';$('prompt').setAttribute('role','button');$('prompt').onclick=interact;
 window.addEventListener('keydown',e=>{if(chessOpen()&&e.code===keys.interact){e.preventDefault();if(!e.repeat)closePanel();return;}if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Escape'){if($('panel').hidden&&parkChessActive)leaveParkChess();else closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact)interact();else pressed.add(e.code);});
 window.addEventListener('keyup',e=>pressed.delete(e.code));window.addEventListener('blur',()=>pressed.clear());
@@ -972,27 +972,35 @@ function chessUp(e,controller){
  const pt=chessTarget(e,controller);
  if(pt&&(p.x!==pt[0]||p.y!==pt[1]))marketChess.game.drop(p,pt);
 }
-function parkChessTarget(e,controller){
- if(!started||riding||mode==='orbit'||!nearParkChess()||!$('panel').hidden)return;
+function parkChessRay(e,controller){
+ if(!started||riding||mode==='orbit'||!nearParkChess()||!$('panel').hidden)return false;
  if(controller){chessRay.ray.origin.setFromMatrixPosition(controller.matrixWorld);chessRay.ray.direction.set(0,0,-1).transformDirection(controller.matrixWorld);}
  else{const b=renderer.domElement.getBoundingClientRect();chessRay.setFromCamera(document.pointerLockElement?{x:0,y:0}:{x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},camera);}
- return parkVRChess.hit(chessRay);
+ return true;
 }
 function parkChessPick(e,controller){
- if(parkChessHold)return;
- const id=parkChessTarget(e,controller);if(!id)return;
+ if(parkChessHold||!parkChessRay(e,controller))return;
+ const hit=parkVRChess.pick(chessRay);if(!hit)return;
+ const {id,carpet}=hit,wasSelected=parkVRChess.selected===id;
  parkVRChess.choose(id);
- if(parkVRChess.selected===id)parkChessHold={owner:controller||e.pointerId,id,x:e.clientX,y:e.clientY,origin:chessRay.ray.origin.clone(),direction:chessRay.ray.direction.clone()};
+ if(parkVRChess.selected===id)parkChessHold={owner:controller||e.pointerId,controller,carpet,id,wasSelected,x:e.clientX,y:e.clientY,origin:chessRay.ray.origin.clone(),direction:chessRay.ray.direction.clone(),moved:false};
+}
+function parkChessDrag(e,controller){
+ const hold=parkChessHold;if(!hold||hold.owner!==(controller||e.pointerId)||!parkChessRay(e,controller))return;
+ const moved=controller||document.pointerLockElement?hold.origin.distanceTo(chessRay.ray.origin)>.005||hold.direction.distanceTo(chessRay.ray.direction)>.005:Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>4;
+ if(moved||hold.moved){hold.moved=true;parkVRChess.moveHeld(chessRay,hold.carpet);}
 }
 function parkChessDrop(e,controller){
  if(!parkChessHold||parkChessHold.owner!==(controller||e.pointerId))return;
- const hold=parkChessHold,from=hold.id;parkChessHold=null;
- const to=parkChessTarget(e,controller);const moved=controller||document.pointerLockElement?hold.origin.distanceTo(chessRay.ray.origin)>.005||hold.direction.distanceTo(chessRay.ray.direction)>.005:Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>4;
- if(moved&&to&&to!==from&&parkVRChess.selected===from)parkVRChess.choose(to);
+ parkChessDrag(e,controller);
+ const hold=parkChessHold;parkChessHold=null;
+ if(hold.moved){if(parkChessRay(e,controller))parkVRChess.dropHeld(chessRay,hold.carpet);else parkVRChess.cancelHeld();}
+ else if(hold.wasSelected)parkVRChess.cancelHeld();
 }
 renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0)parkChessPick(e);chessDown(e);});
+window.addEventListener('pointermove',e=>parkChessDrag(e));
 window.addEventListener('pointerup',e=>{parkChessDrop(e);chessUp(e)});
-for(const type of ['blur','pointercancel'])window.addEventListener(type,()=>{chessHold=null;parkChessHold=null});
+for(const type of ['blur','pointercancel'])window.addEventListener(type,()=>{chessHold=null;if(parkChessHold){parkChessHold=null;parkVRChess?.cancelHeld()}});
 for(const controller of xrControllers){
  controller.addEventListener('selectstart',e=>{parkChessPick(e,controller);chessDown(e,controller);});
  controller.addEventListener('selectend',e=>{parkChessDrop(e,controller);chessUp(e,controller);});
@@ -1390,6 +1398,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  clayTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  waymoTV.update(camera,!!riding&&!renderer.xr.isPresenting);
+ if(parkChessHold?.controller)parkChessDrag(null,parkChessHold.controller);
  waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
