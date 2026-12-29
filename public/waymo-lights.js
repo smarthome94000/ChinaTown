@@ -1,0 +1,129 @@
+// Task 13: metres, vehicle forward = local -Z. Two genuine shadowed lamps
+// near the observer; distant fleet uses a conservative clipped road-light mesh
+// so forty cars do not require eighty simultaneous shadow maps.
+export const HEADLIGHT_RANGE=80*.3048;
+export const HALF_ANGLE=.22;
+export const HEADLIGHT_HEIGHT=.68;
+const FRONT=2.30, SIDE=.74, PAD=.24, STRIPS=32, CELL=12;
+export function headlightPose(p,side){
+ const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
+ return {x:p.x+side*SIDE*c-FRONT*s,y:HEADLIGHT_HEIGHT,z:p.z-side*SIDE*s-FRONT*c,yaw:p.yaw};
+}
+export function beamStrength(distance,angle){
+ const t=distance/HEADLIGHT_RANGE;
+ if(t<0||t>=1||Math.abs(angle)>=HALF_ANGLE)return 0;
+ const near=Math.min(1,distance/3),edge=Math.cos(Math.abs(angle)/HALF_ANGLE*Math.PI/2);
+ return near*edge*edge*(1-t)*(1-t)*.85;
+}
+// Ray/OBB intersection in the horizontal plane. Enlarged edges safely prevent
+// the low-detail road wash from leaking through narrow walls between samples.
+export function rayBlock(x,z,dx,dz,box,pad=PAD){
+ const c=box.cos??Math.cos(box.yaw||0),s=box.sin??Math.sin(box.yaw||0);
+ const ox=(x-box.x)*c-(z-box.z)*s,oz=(x-box.x)*s+(z-box.z)*c;
+ const ux=dx*c-dz*s,uz=dx*s+dz*c;
+ let lo=0,hi=HEADLIGHT_RANGE;
+ for(const [o,u,r] of [[ox,ux,box.w/2+pad],[oz,uz,box.d/2+pad]]){
+  if(Math.abs(u)<1e-9){if(Math.abs(o)>r)return Infinity;continue;}
+  const a=(-r-o)/u,b=(r-o)/u;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
+  if(hi<lo)return Infinity;
+ }
+ return lo;
+}
+export function clippedDistance(p,angle,boxes,owner){
+ const a=p.yaw+angle,dx=-Math.sin(a),dz=-Math.cos(a);
+ let max=HEADLIGHT_RANGE;
+ for(const b of boxes)if(owner==null||b.owner!==owner)max=Math.min(max,rayBlock(p.x,p.z,dx,dz,b));
+ return Math.max(0,max);
+}
+export function blockerIndex(boxes){
+ const cells=new Map(),key=(x,z)=>x+','+z;
+ for(const source of boxes){
+  const cos=Math.cos(source.yaw||0),sin=Math.sin(source.yaw||0);
+  const b={...source,cos,sin,radius:Math.hypot(source.w,source.d)/2+PAD};
+  const c=Math.abs(cos),s=Math.abs(sin);
+  const rx=(c*b.w+s*b.d)/2+PAD,rz=(s*b.w+c*b.d)/2+PAD;
+  for(let x=Math.floor((b.x-rx)/CELL);x<=Math.floor((b.x+rx)/CELL);x++)for(let z=Math.floor((b.z-rz)/CELL);z<=Math.floor((b.z+rz)/CELL);z++){
+   const k=key(x,z);if(!cells.has(k))cells.set(k,[]);cells.get(k).push(b);
+  }
+ }
+ return (x,z,r=HEADLIGHT_RANGE)=>{
+  const found=new Set();
+  for(let i=Math.floor((x-r)/CELL);i<=Math.floor((x+r)/CELL);i++)for(let j=Math.floor((z-r)/CELL);j<=Math.floor((z+r)/CELL);j++)for(const b of cells.get(key(i,j))||[])found.add(b);
+  return [...found];
+ };
+}
+export function opaqueMaterial(m){return !!m&&!m.transparent&&m.opacity!==0;}
+export function createWaymoLights(T,scene,renderer,cars,obstacles){
+ const staticNear=blockerIndex(obstacles),pool=[],world=new T.Vector3(),range=HEADLIGHT_RANGE;
+ const MAX_NEAR=1; // 2 real shadow maps maximum, even with forty vehicles.
+ for(let i=0;i<MAX_NEAR*2;i++){
+  const l=new T.SpotLight(0xfff2d5,1450,range,HALF_ANGLE,.66,2);
+  l.name='Waymo occluded low beam';l.castShadow=true;l.shadow.mapSize.set(512,512);
+  l.shadow.camera.near=.10;l.shadow.camera.far=range;l.shadow.bias=-.00012;l.shadow.normalBias=.012;
+  l.visible=false;scene.add(l,l.target);pool.push(l);
+ }
+ // Ground illumination for distant cars: dark vertices contribute zero light.
+ const segments=[0,.12,.27,.48,.72,1],per=STRIPS*(segments.length-1)*6,max=cars.length*2*per;
+ const points=new Float32Array(max*3),colors=new Float32Array(max*3);
+ const geo=new T.BufferGeometry();
+ geo.setAttribute('position',new T.BufferAttribute(points,3).setUsage(T.DynamicDrawUsage));
+ geo.setAttribute('color',new T.BufferAttribute(colors,3).setUsage(T.DynamicDrawUsage));
+ const road=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.65,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false,fog:false}));
+ road.name='Waymo clipped distant road lights';road.frustumCulled=false;road.visible=false;scene.add(road);
+ let night=false,lastScan=-Infinity,n=0;
+ function markShadows(){
+  scene.traverse(o=>{if(!o.isMesh||o===road)return;const mats=[].concat(o.material);if(mats.some(opaqueMaterial)){o.castShadow=true;o.receiveShadow=true;}});
+ }
+ function setNight(on){
+  night=Boolean(on);road.visible=night;for(const c of cars)c.g.userData.setNightLights(night);
+  renderer.shadowMap.enabled=night;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  if(night){markShadows();lastScan=-Infinity;}
+  else{for(const l of pool)l.visible=false;geo.setDrawRange(0,0);}
+ }
+ function vertex(p,dir,d,clip){
+  const t=d/range, j=n++*3,b=Math.min(1,d/3)*dir.edge*(1-t)*(1-t)*.85*(clip<range?Math.min(1,Math.max(0,(clip-d)/.42)):1);
+  points[j]=p.x+dir.x*d;points[j+1]=.059;points[j+2]=p.z+dir.z*d;
+  colors[j]=b;colors[j+1]=b*.88;colors[j+2]=b*.65;
+ }
+ function wash(p,boxes,owner){
+  const s=Math.sin(p.yaw),c=Math.cos(p.yaw),tangent=Math.tan(HALF_ANGLE);
+  boxes=boxes.filter(b=>{const dx=b.x-p.x,dz=b.z-p.z,f=-dx*s-dz*c,side=dx*c-dz*s,r=b.radius??Math.hypot(b.w,b.d)/2+PAD;return b.owner!==owner&&f+r>=0&&f-r<=range&&Math.abs(side)<=Math.max(0,f+r)*tangent+r;});
+  const dir=a=>({x:-Math.sin(p.yaw+a),z:-Math.cos(p.yaw+a),edge:Math.cos(a/HALF_ANGLE*Math.PI/2)**2});
+  const step=2*HALF_ANGLE/STRIPS;
+  let a=-HALF_ANGLE,da=dir(a),left=clippedDistance(p,a,boxes,owner);
+  for(let k=0;k<STRIPS;k++){
+   const b=a+step,db=dir(b),right=clippedDistance(p,b,boxes,owner);
+   const clip=Math.min(left,right,clippedDistance(p,(a+b)/2,boxes,owner));
+   for(let j=0;j<segments.length-1;j++){
+    const d0=clip*segments[j],d1=clip*segments[j+1];
+    vertex(p,da,d0,clip);vertex(p,db,d0,clip);vertex(p,db,d1,clip);
+    vertex(p,da,d0,clip);vertex(p,db,d1,clip);vertex(p,da,d1,clip);
+   }
+   a=b;da=db;left=right;
+  }
+ }
+ function update(camera,people=[],ridden=null,time=0){
+  if(!night)return;
+  // Refresh for asynchronously loaded assets, not on every frame.
+  if(time-lastScan>1){markShadows();lastScan=time;}
+  camera.getWorldPosition(world);
+  const poses=cars.map(c=>({c,x:c.g.position.x,z:c.g.position.z,yaw:c.g.rotation.y,w:2.25,d:4.65,owner:c}));
+  const ordered=poses.map(p=>({p,dist:Math.hypot(p.x-world.x,p.z-world.z)})).filter(x=>x.dist<55&&world.y<30).sort((a,b)=>a.dist-b.dist);
+  const real=new Set((ridden?[poses.find(p=>p.c===ridden)].filter(Boolean):ordered.slice(0,MAX_NEAR).map(x=>x.p)).slice(0,MAX_NEAR));
+  const dynamicNear=blockerIndex([...poses,...people.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)).map(p=>({x:p.x,z:p.z,w:.6,d:.6}))]);
+  n=0;let i=0;
+  for(const p of poses){
+   const boxes=real.has(p)?null:[...staticNear(p.x,p.z,range+4),...dynamicNear(p.x,p.z,range+4)];
+   for(const side of [-1,1]){
+    const origin=headlightPose(p,side);
+    if(real.has(p)){
+     const l=pool[i++];l.visible=true;l.position.set(origin.x,origin.y,origin.z);
+     l.target.position.set(origin.x-Math.sin(p.yaw)*range,.12,origin.z-Math.cos(p.yaw)*range);
+    }else wash(origin,boxes,p.c);
+   }
+  }
+  for(;i<pool.length;i++)pool[i].visible=false;
+  geo.setDrawRange(0,n);geo.attributes.position.needsUpdate=true;geo.attributes.color.needsUpdate=true;
+ }
+ return {setNight,update,road,pool};
+}
