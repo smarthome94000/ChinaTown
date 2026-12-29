@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {makeAutonomousCar} from '../public/autonomous-car.js';
-import {HEADLIGHT_RANGE,HALF_ANGLE,headlightPose,beamStrength,clippedDistance,blockerIndex,createWaymoLights} from '../public/waymo-lights.js';
+import {HEADLIGHT_RANGE,HALF_ANGLE,HEADLIGHT_PITCH,GROUND_AZIMUTH,groundBeamInterval,headlightTarget,headlightPose,beamStrength,clippedDistance,blockerIndex,createWaymoLights} from '../public/waymo-lights.js';
 
 test('both beams follow the vehicle heading and fade at exactly 80 feet',()=>{
  assert.equal(HEADLIGHT_RANGE,24.384);
@@ -12,6 +12,20 @@ test('both beams follow the vehicle heading and fade at exactly 80 feet',()=>{
  assert.ok(beamStrength(5,0)>beamStrength(20,0));
  assert.equal(beamStrength(HEADLIGHT_RANGE,0),0);
  assert.equal(beamStrength(5,HALF_ANGLE),0);
+});
+test('20 degree downward aim and 20 percent wider cone share a consistent ground footprint',()=>{
+ assert.ok(Math.abs(HEADLIGHT_PITCH*180/Math.PI-20)<1e-10);
+ assert.ok(Math.abs(HALF_ANGLE/.22-1.2)<1e-10);
+ for(const yaw of [0,Math.PI/2,Math.PI,-Math.PI/2]){
+  const origin=headlightPose({x:1,z:2,yaw},1),target=headlightTarget(origin);
+  const run=Math.hypot(target.x-origin.x,target.z-origin.z);
+  assert.ok(Math.abs(Math.atan2(origin.y-target.y,run)-HEADLIGHT_PITCH)<1e-10);
+  assert.ok(Math.abs(Math.hypot(run,origin.y-target.y)-HEADLIGHT_RANGE)<1e-10);
+ }
+ const mid=groundBeamInterval(0),edge=groundBeamInterval(GROUND_AZIMUTH);
+ assert.ok(mid.near>0&&mid.far<HEADLIGHT_RANGE&&mid.near<mid.far);
+ assert.ok(Math.abs(edge.far-edge.near)<1e-5);
+ assert.equal(groundBeamInterval(GROUND_AZIMUTH+.01),null);
 });
 test('opaque wall, rotated car, and pedestrian block road light, while the source vehicle is ignored',()=>{
  const p={x:0,z:0,yaw:0},owner={};
@@ -40,7 +54,8 @@ test('all forty cars switch both lamp pairs; actual nearby shadow lights remain 
  lights.setNight(true);lights.update(camera,[],null,0);
  for(const c of cars)assert.ok(lamps(c).every(m=>m.emissiveIntensity>0));
  assert.equal(renderer.shadowMap.enabled,true);assert.equal(wall.castShadow,true);assert.equal(wall.receiveShadow,true);assert.equal(glass.castShadow,false);
- assert.equal(lights.pool.length,2);assert.ok(lights.pool.every(l=>l.visible&&l.castShadow&&l.distance===HEADLIGHT_RANGE));
+ assert.equal(lights.pool.length,2);assert.ok(lights.pool.every(l=>l.visible&&l.castShadow&&l.distance===HEADLIGHT_RANGE&&l.angle===HALF_ANGLE));
+ for(const l of lights.pool){const delta=l.target.position.clone().sub(l.position);assert.ok(Math.abs(Math.atan2(-delta.y,Math.hypot(delta.x,delta.z))-HEADLIGHT_PITCH)<1e-10);}
  assert.ok(lights.road.geometry.drawRange.count>0);
  cars[1].g.visible=false;lights.update(camera,[],cars[1],.1);
  assert.ok(lights.pool.every(l=>Math.abs(l.position.x-35)<1));
@@ -51,10 +66,10 @@ test('all forty cars switch both lamp pairs; actual nearby shadow lights remain 
 test('distant road wash ends before an opaque wall and never extends beyond 80 feet',()=>{
  const scene=new T.Scene(),renderer={shadowMap:{}},c={g:makeAutonomousCar(T,0xffffff,'Waymo')};
  scene.add(c.g);const camera=new T.PerspectiveCamera();camera.position.set(0,100,0);
- const lights=createWaymoLights(T,scene,renderer,[c],[{x:0,z:-12,w:40,d:1}]);
+ const lights=createWaymoLights(T,scene,renderer,[c],[{x:0,z:-5,w:40,d:1}]);
  lights.setNight(true);lights.update(camera,[],null,0);
  const a=lights.road.geometry.attributes.position.array,n=lights.road.geometry.drawRange.count;
- assert.ok(n>0);for(let i=0;i<n;i++)assert.ok(a[i*3+2]>-11.51);
+ assert.ok(n>0);for(let i=0;i<n;i++)assert.ok(a[i*3+2]>-4.51);
  assert.ok(lights.pool.every(l=>!l.visible));
 });
 test('game integrates lighting with night toggle, traffic frame and existing park and TVs',async()=>{
