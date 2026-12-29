@@ -1,3 +1,4 @@
+import {park as chessPark} from '../public/clay-park.js';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {POINTS,SEATS,setup,newGame,idAt,point,legal,play,undo,botMove,moves,inCheck} from '../public/park-vr-chess-core.js';
 test('board IDs and symmetrical 22-piece armies',()=>{assert.equal(POINTS.length,533);assert.deepEqual(point(1),{r:0,c:7,id:1});assert.deepEqual(point(533),{r:26,c:19,id:533});const b=setup();for(let s=0;s<4;s++){assert.equal(b.filter(p=>p?.seat===s).length,22);assert.equal(b.filter(p=>p?.seat===s&&p.type==='car').length,4);assert.equal(b.filter(p=>p?.seat===s&&p.type==='guard').length,4);assert.equal(inCheck(b,s),false)}assert.equal(b[521].type,'car');assert.equal(b[496].type,'cannon');assert.equal(b[469].type,'soldier');assert.equal(b[481].type,'soldier')});
@@ -11,8 +12,10 @@ test('table and larger carpet resolve every physical target to the same logical 
  const plan=parkChessTablePlan();
  for(const p of plan.points){assert.equal(boardPointAt(p.x,p.z,plan.span),p.id);const k=CARPET_SPAN/plan.span;assert.equal(boardPointAt(p.x*k,p.z*k,CARPET_SPAN),p.id)}
  assert.equal(boardPointAt(-plan.span*.46,-plan.span*.46,plan.span),undefined);
- assert.ok(CARPET_OFFSET-CARPET_SPAN*1.05/2>plan.width/2);
- assert.ok(CARPET_OFFSET+CARPET_SPAN*1.05/2<half);
+ assert.equal(CARPET_SPAN,50*.3048);
+ assert.ok(CARPET_OFFSET+CARPET_SPAN/2 < -half);
+ assert.ok(CARPET_OFFSET-CARPET_SPAN/2 > -chessPark.depth/2+3);
+ assert.ok(CARPET_SPAN < chessPark.width);
 });
 import {readFileSync} from 'node:fs';
 test('park chess opens directly, settings remain optional, crosshair is mode-scoped',()=>{

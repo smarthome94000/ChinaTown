@@ -9,7 +9,7 @@ function grid(ctx,theme,base=true){ctx.clearRect(0,0,SIZE,SIZE);const [fill,ink]
  for(let s=0;s<4;s++)for(const [a,b] of [[[0,12],[2,14]],[[0,14],[2,12]]]){ctx.moveTo(...pixel(...rotate(...a,s)));ctx.lineTo(...pixel(...rotate(...b,s)))}
  ctx.stroke();ctx.restore()}
 function node(tag,txt,attrs={}){const n=document.createElement(tag);if(txt)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n}
-export const CARPET_OFFSET=2.55, CARPET_SPAN=2.4384;
+export const CARPET_OFFSET=-17.5, CARPET_SPAN=50*.3048;
 // Glyph bottoms face South for North's army and North for all other armies.
 export const pieceFacing=seat=>seat===0?0:Math.PI;
 export const controlsSeat=(seat,chosenSeat,humans)=>((seat-chosenSeat+4)%4)<humans;
@@ -23,8 +23,8 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  // Span is the full board footprint including the outer margin of the discs.
  const surface=new T.Mesh(new T.PlaneGeometry(span,span),new T.MeshStandardMaterial({map,transparent:true,roughness:.65,depthWrite:true}));surface.rotation.x=-Math.PI/2;surface.position.y=.0015;root.add(surface);
- const rug=new T.Group();rug.name='Task 41 · shared chess carpet';rug.position.set(CARPET_OFFSET,deck+.014,0);rug.scale.setScalar(CARPET_SPAN/span);group.add(rug);
- const rugBacking=new T.Mesh(new T.PlaneGeometry(span*1.05,span*1.05),new T.MeshStandardMaterial({color:0x245b47,roughness:1}));rugBacking.rotation.x=-Math.PI/2;rug.add(rugBacking);
+ const rug=new T.Group();rug.name='Task 41 · shared chess carpet';rug.position.set(0,.066,CARPET_OFFSET);rug.scale.setScalar(CARPET_SPAN/span);group.add(rug);
+ const rugBacking=new T.Mesh(new T.PlaneGeometry(span,span),new T.MeshStandardMaterial({color:0x245b47,roughness:1}));rugBacking.rotation.x=-Math.PI/2;rug.add(rugBacking);
  const rugSurface=surface.clone();rug.add(rugSurface);
  const spacing=span*STEP/SIZE, radius=spacing*.42;
  const geom=new T.CylinderGeometry(radius,radius,.007,24);const tile=new T.PlaneGeometry(radius*2,radius*2);const discs=new Map();
@@ -38,7 +38,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  const panel=node('div',null,{class:'park-vr-chess'});panel.innerHTML='<style>#panel:has(.park-vr-chess){top:155px;left:14px;transform:none;width:min(285px,90vw);max-height:calc(100dvh - 195px);padding:14px;background:#142b27;color:#f8edd7;border:1px solid #658779;overflow:auto}.park-vr-chess{font:13px system-ui}.park-vr-chess h2{font-size:22px!important;margin:0 0 8px!important}.park-vr-chess .controls{display:flex;flex-wrap:wrap;gap:6px;align-items:end}.park-vr-chess label{display:flex;flex-direction:column;gap:3px;font-size:12px}.park-vr-chess :is(select,button),#parkChessHUD button{background:#1b4138;color:#f8edd7;border:1px solid #659381;border-radius:5px;padding:6px;cursor:pointer}.park-vr-chess [aria-live]{padding:8px 0;font-weight:700}.park-vr-chess .hint{font-size:12px;color:#c7d7cb}.park-vr-chess ol{max-height:85px;overflow:auto;margin:4px}</style>';
  const hud=node('div',null,{id:'parkChessHUD'});hud.hidden=true;hud.style.cssText='position:absolute;left:14px;bottom:48px;max-width:min(310px,95vw);padding:9px;background:#142b27e8;border:1px solid #658779;border-radius:6px;color:#f8edd7;display:flex;flex-wrap:wrap;gap:5px;z-index:2';
  const hudStatus=node('div',null,{'aria-live':'polite'});hudStatus.style.cssText='width:100%;font-weight:700';hud.append(hudStatus);
- for(const [label,action] of [['Table','table'],['Carpet','carpet'],['Board view','overhead'],['Aim','aim'],['Settings','settings'],['Undo','undo'],['Exit','exit']]){const b=node('button',label,{type:'button'});b.onclick=()=>action==='undo'?undoMove():viewAction(action);hud.append(b)}
+ for(const [label,action] of [['Table','table'],['North lawn','carpet'],['Board view','overhead'],['Aim','aim'],['Settings','settings'],['Undo','undo'],['Exit','exit']]){const b=node('button',label,{type:'button'});b.onclick=()=>action==='undo'?undoMove():viewAction(action);hud.append(b)}
  const aiToggle=node('button','Pause AI',{type:'button'});aiToggle.hidden=true;aiToggle.onclick=()=>{aiPaused=!aiPaused;clearTimeout(timer);drawPanel();schedule()};hud.append(aiToggle);
  document.body.append(hud);
  panel.append(node('h2','Park VR Chess'),node('div','533 intersections · 4 seats · 88 starting pieces',{class:'hint'}));
@@ -55,7 +55,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  button('Undo',undoMove);
  button('Reset view',()=>{seat=0;seatSelect.value='0';viewAction('reset')});
  const history=node('ol');const detail=node('details');detail.append(node('summary','Move history'),history);
- panel.append(controls,status,node('div','Pick up a piece on the table or carpet, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. New game applies the settings. Local play; rules are provisional.',{class:'hint'}),detail);
+ panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. New game applies the settings. Local play; rules are provisional.',{class:'hint'}),detail);
  function drawPanel(){
   aiToggle.hidden=humans!==0||state.winner!==null||state.draw;aiToggle.textContent=aiPaused?'Resume AI':'Pause AI';
   status.textContent=state.winner!==null?SEATS[state.winner]+' wins':state.draw?'Draw':SEATS[state.turn]+' · '+(isHuman(state.turn)?'Your turn':aiPaused?'AI paused':'AI thinking')+(inCheck(state.board,state.turn)?' · Check':'');hudStatus.textContent=status.textContent+(selected?' · Piece lifted':'');history.replaceChildren(...state.history.slice(-20).map(h=>node('li',SEATS[h.seat]+' '+GLYPHS[h.type]+' '+h.from+' → '+h.to)));

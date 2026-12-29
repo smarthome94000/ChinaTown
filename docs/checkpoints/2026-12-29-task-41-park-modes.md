@@ -8,3 +8,6 @@
 - Hide Menu hides chess HUD and prevents reopening chess settings until menu is shown; direct world interaction remains available. No separate gameplay canvas.
 - Task 35 street lighting canceled by user before any code edits; no lighting/traffic changes.
 - Nine targeted chess tests and JavaScript syntax checks passed locally. In-game and headset verification pending.
+
+- Reconciled with Render's existing 50-foot north-lawn release f3ec72a6, preserving north lawn location and prior changes. Default entry is now the North side lawn board. Nine tests passed again.
+- Next requested task (after this drag release): chess-only close-up zoom to 1–2 inches, with an upper-hemisphere multi-angle/dome camera. Not yet implemented.
