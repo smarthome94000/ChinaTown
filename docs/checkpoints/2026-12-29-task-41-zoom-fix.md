@@ -1,0 +1,2 @@
+# Task 41: stable zoom and keyboard camera
+User reported zoom broken and movement unavailable. Entering the dome from overhead now retains the selected seat orientation. Wheel zoom uses bounded increments and keeps its target fixed instead of re-aiming on each gesture. WASD pans; arrow keys orbit; plus/minus and numpad plus/minus zoom. All controls apply only in active park chess, and aim mode permits normal walking. Legal piece rules and glyphs unchanged. 14 targeted tests passed; live user verification pending.

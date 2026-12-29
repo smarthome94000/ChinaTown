@@ -60,3 +60,10 @@ test('dome is chess-only and restores normal camera clipping',()=>{
  assert.match(game,/else if\(parkChessActive&&parkChessDome\)/);
  assert.match(table,/Dome view/);assert.match(game,/endDomeGesture/);
 });
+import {domeFromBoardView,domePan,domeWheelFactor} from '../public/park-chess-camera.js';
+test('zoom preserves North view, gentle wheel increments, and keyboard moves camera relative to view',()=>{
+ const north=domeFromBoardView(12,0),zoom=domeZoom(north,domeWheelFactor(-120));assert.equal(zoom.azimuth,Math.PI);assert.equal(zoom.elevation,north.elevation);assert.ok(zoom.radius<north.radius);
+ assert.ok(domeWheelFactor(-100000)>.7);assert.ok(domeWheelFactor(100000)<1.4);
+ const forward=domePan(north,1,0,1),right=domePan(north,0,1,1);assert.ok(forward[1]>0);assert.ok(right[0]<0);
+ const source=readFileSync('public/game.js','utf8');assert.match(source,/updateChessCameraKeys\(dt\)/);assert.match(source,/parkChessOverhead\?domeFromBoardView/);assert.doesNotMatch(source,/lastDomeWheel/);
+});

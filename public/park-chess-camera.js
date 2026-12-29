@@ -11,3 +11,15 @@ export function domeOffset({radius,elevation,azimuth}){
  const h=radius*Math.cos(elevation);
  return [h*Math.sin(azimuth),radius*Math.sin(elevation),h*Math.cos(azimuth)];
 }
+
+// Maintain the seated orientation when leaving a straight-down board view.
+export function domeFromBoardView(radius,seat){
+ return {radius:clamp(radius,DOME_MIN,DOME_MAX),azimuth:[Math.PI,Math.PI/2,0,-Math.PI/2][seat]??Math.PI,elevation:DOME_HIGH};
+}
+export function domePan(dome,forward,right,dt){
+ const a=dome.azimuth,speed=clamp(dome.radius*.65,.025,8)*dt/Math.max(1,Math.hypot(forward,right));
+ return [(-Math.sin(a)*forward+Math.cos(a)*right)*speed,(-Math.cos(a)*forward-Math.sin(a)*right)*speed];
+}
+export function domeWheelFactor(delta,mode=0){
+ return Math.exp(clamp(delta*(mode===1?16:mode===2?250:1)*.0015,-.28,.28));
+}
