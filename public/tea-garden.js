@@ -1,4 +1,6 @@
 import {park} from './clay-park.js';
+import {POINTS} from './park-vr-chess-core.js';
+import {mountParkVRChess} from './park-vr-chess-table.js';
 const ft=.3048;
 export const half=15*ft,eave=20*ft,pillarHeight=30*ft;
 const rise=pillarHeight-(3.18-.32);
@@ -13,11 +15,10 @@ export function gardenLift(x,z){
 
 // Four-player park table dimensions in metres; height is measured from pavilion deck.
 export const parkChessTablePlan=()=>{
- const width=4*ft,height=3*ft,deck=.32,span=3.5*ft,cell=span/18,tiles=[];
- const axis=i=>((i+.5)-8+(i<4?-1:i>=12?1:0))*cell;
- for(let r=0;r<16;r++)for(let c=0;c<16;c++)
-  if((r>=4&&r<12)||(c>=4&&c<12))tiles.push({r,c,x:axis(c),z:axis(r)});
- return{width,height,deck,span,cell,tiles};
+ const width=4*ft,height=3*ft,deck=.32,span=3.5*ft;
+ const cell=span*(900-64)/900/26;
+ const points=POINTS.map(p=>({...p,x:(p.c-13)*cell,z:(p.r-13)*cell}));
+ return{width,height,deck,span,cell,points};
 };
 
 export function teaGarden(T,scene,rect){
@@ -54,17 +55,7 @@ export function teaGarden(T,scene,rect){
   box(edgeGreen,s*(tw/2-.055),top-.145,0,.055,.14,tw-.12);
   box(edgeGreen,0,top-.145,s*(tw/2-.055),tw-.12,.14,.055);
  }
- box(0x14221f,0,top-.003,0,table.span,.002,table.span);
- for(const t of table.tiles)box(0xf0f0e9,t.x,top-.001,t.z,table.cell-.002,.002,table.cell-.002);
- // Four central 2x2 diagonal guides, matching the supplied board plan.
- for(let side=0;side<4;side++){
-  const a=side*Math.PI/2,ox=-8*table.cell*Math.sin(a),oz=-8*table.cell*Math.cos(a);
-  for(const sign of [-1,1]){
-   const dx=table.cell*Math.cos(a)+sign*table.cell*Math.sin(a),
-    dz=-table.cell*Math.sin(a)+sign*table.cell*Math.cos(a);
-   rod(0x969c94,[ox-dx,top+.0006,oz-dz],[ox+dx,top+.0006,oz+dz],.0008);
-  }
- }
+ const chess=typeof document!=='undefined'?mountParkVRChess(T,group,{top,span:table.span}):null;
  wall(0,0,tw,tw);
  for(const s of [-1,1]){
   for(let j=0;j<3;j++)box(0xb9ac96,s*(half+.16+j*.32),.04*(3-j),0,.32,.08*(3-j),2.44);
@@ -190,9 +181,10 @@ export function teaGarden(T,scene,rect){
   const glow=key==='glow',m=new T.InstancedMesh(glow?ball:key,glow?new T.MeshBasicMaterial():new T.MeshStandardMaterial({roughness:.68}),items.length);
   items.forEach(([matrix,color],i)=>{m.setMatrixAt(i,matrix);m.setColorAt(i,new T.Color(color));});group.add(m);
  }
- return time=>koi.forEach((f,i)=>{
+ const update=time=>koi.forEach((f,i)=>{
   const a=time*(.28+i*.013)+i*2.4,r=.40+.046*i;
   f.position.set(9.024+3*r*Math.cos(a),.109,6*r*Math.sin(a));
   f.rotation.y=Math.atan2(-2*Math.cos(a),-Math.sin(a))+.09*Math.sin(time*5+i);
  });
+ update.chess=chess;return update;
 }

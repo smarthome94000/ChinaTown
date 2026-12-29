@@ -555,6 +555,8 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
 }
 addPark(T,scene);
 const updateGarden=teaGarden(T,scene,rect);
+const parkVRChess=updateGarden.chess;
+const nearParkChess=()=>parkVRChess&&Math.hypot(pos.x-park.x,pos.z-park.z)<2.5;
 let gardenXRBase=0;
 // Outer north–south sidewalks match the 7-unit interior sidewalks.
 for(let row=0;row<ROWS;row++){const z=-row*80-40;for(const x of [-11.5,COLS*STEP_X+11.5])box(x,.07,z,7,.20,64,sidewalk);}
@@ -916,7 +918,9 @@ $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard co
  wrap.append(seats,el('h3','Custom controls'));
  for(const [name,code] of Object.entries(keys)){const l=el('label',name[0].toUpperCase()+name.slice(1));const input=el('input');input.value=keyName(code);input.readOnly=true;input.setAttribute('aria-label','Rebind '+name);input.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab','KeyF'].includes(e.code))return;if(Object.entries(keys).some(([k,v])=>k!==name&&v===e.code)){input.value='In use';return;}keys[name]=e.code;input.value=keyName(e.code);localStorage.setItem('ct-controls',JSON.stringify(keys));setView();};l.append(input);wrap.append(l);}const reset=el('button','Reset defaults');reset.onclick=()=>{keys={...defaults};localStorage.removeItem('ct-controls');$('settings').click();setView();};wrap.append(reset,el('p','Click a custom control and press a new key. Drag to look around on touchscreens.'));showPanel(wrap)};
 function showRealLocation(p){const wrap=el('div');wrap.append(el('h2',p.name),el('p',p.address),el('p',p.category),el('p',p.description));if(p.phone)wrap.append(el('p',p.phone));for(const [name,url] of [['Official website',p.website],['Yelp business listing',p.yelp]]){if(url){const a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;margin:12px 0;color:#8de4ec;text-decoration:underline';wrap.append(a);}}showPanel(wrap);}
-function interact(){if(riding||!near){rideAction();return;}if(near===marketChess){chessEntered=true;showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
+function openParkChess(){if(riding||renderer.xr.isPresenting||!parkVRChess)return;started=true;mode='first';$('intro').hidden=true;pos.x=park.x;pos.z=park.z-1.45;yaw=Math.PI;pitch=-.31;setView();showPanel(parkVRChess.panel);}
+$('parkChess').onclick=openParkChess;
+function interact(){if(riding||!near){rideAction();return;}if(near===parkVRChess){openParkChess();return;}if(near===marketChess){chessEntered=true;showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
 $('interactTouch').onclick=interact;$('prompt').style.cursor='pointer';$('prompt').setAttribute('role','button');$('prompt').onclick=interact;
 window.addEventListener('keydown',e=>{if(chessOpen()&&e.code===keys.interact){e.preventDefault();if(!e.repeat)closePanel();return;}if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code))e.preventDefault();if(e.repeat)return;if(e.code==='Escape'){closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact)interact();else pressed.add(e.code);});
 window.addEventListener('keyup',e=>pressed.delete(e.code));window.addEventListener('blur',()=>pressed.clear());
@@ -949,11 +953,17 @@ function chessUp(e,controller){
  const pt=chessTarget(e,controller);
  if(pt&&(p.x!==pt[0]||p.y!==pt[1]))marketChess.game.drop(p,pt);
 }
-renderer.domElement.addEventListener('pointerdown',e=>chessDown(e));
+function parkChessPick(e,controller){
+ if(!started||riding||mode==='orbit'||!nearParkChess()||!$('panel').hidden)return;
+ if(controller){chessRay.ray.origin.setFromMatrixPosition(controller.matrixWorld);chessRay.ray.direction.set(0,0,-1).transformDirection(controller.matrixWorld);}
+ else{const b=renderer.domElement.getBoundingClientRect();chessRay.setFromCamera(document.pointerLockElement?{x:0,y:0}:{x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},camera);}
+ const id=parkVRChess.hit(chessRay);if(id)parkVRChess.choose(id);
+}
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.button===0)parkChessPick(e);chessDown(e);});
 window.addEventListener('pointerup',e=>chessUp(e));
 for(const type of ['blur','pointercancel'])window.addEventListener(type,()=>{chessHold=null});
 for(const controller of xrControllers){
- controller.addEventListener('selectstart',e=>chessDown(e,controller));
+ controller.addEventListener('selectstart',e=>{parkChessPick(e,controller);chessDown(e,controller);});
  controller.addEventListener('selectend',e=>chessUp(e,controller));
 }
 let drag=null;renderer.domElement.addEventListener('pointerdown',e=>{if(mode==='orbit'||e.pointerType==='touch'){drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};if(mode==='orbit'){orbitAngle-=dx*.006;orbitZoom=clamp(orbitZoom+dy*1.4,80,Math.max(1600,fitOrbit()*1.5));}else if(riding){rideYaw-=dx*.006;ridePitch=clamp(ridePitch-dy*.006,-1.45,1.45);}else{yaw-=dx*.006;pitch=clamp(pitch-dy*.006,-1.2,1.2);}});renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);renderer.domElement.addEventListener('wheel',e=>{if(mode==='orbit'){e.preventDefault();orbitZoom=clamp(orbitZoom+e.deltaY*.6,80,Math.max(1600,fitOrbit()*1.5));}},{passive:false});
@@ -1331,7 +1341,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back')),s=Number(active('right'))-Number(active('left')),spd=(active('run')?7:3.7)*dt/(Math.hypot(f,s)||1);let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
  if(inChessRoom())chessEntered=true;
  if(!inChessRoom()&&chessEntered){chessEntered=false;chessHold=null;marketChess.game.clearSelection();if(chessOpen())closePanel()}
- near=chessMenuAvailable()?marketChess:realLocations.find(p=>Math.hypot(pos.x-p.entry.x,pos.z-p.entry.z)<4.5||Math.hypot(pos.x-p.x,pos.z-(p.z-15))<6)||shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near;if(near)$('prompt').textContent=keyName(keys.interact)+' · '+near.name+(near===marketChess?(chessOpen()?' — Hide menu':marketChess.playing?' — Show menu · '+marketChess.game.message:' — Set up game'):near.id?' — View building information':near.hasClerk?' — View menu / greet clerk':' — View menu');const availableCar=nearestRideCar();if(availableCar&&!near){$('prompt').hidden=false;$('prompt').textContent=keyName(keys.interact)+' · Ride '+availableCar.name;}
+ near=nearParkChess()?parkVRChess:chessMenuAvailable()?marketChess:realLocations.find(p=>Math.hypot(pos.x-p.entry.x,pos.z-p.entry.z)<4.5||Math.hypot(pos.x-p.x,pos.z-(p.z-15))<6)||shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near;if(near)$('prompt').textContent=keyName(keys.interact)+' · '+near.name+(near===parkVRChess?' — Play four-player chess':near===marketChess?(chessOpen()?' — Hide menu':marketChess.playing?' — Show menu · '+marketChess.game.message:' — Set up game'):near.id?' — View building information':near.hasClerk?' — View menu / greet clerk':' — View menu');const availableCar=nearestRideCar();if(availableCar&&!near){$('prompt').hidden=false;$('prompt').textContent=keyName(keys.interact)+' · Ride '+availableCar.name;}
  }
  else{$('prompt').hidden=true;near=null;}
  if(renderer.xr.isPresenting){player.visible=false;}
