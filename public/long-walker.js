@@ -1,13 +1,17 @@
-import {WAYMO_WAYPOINTS} from './traffic.js';
 import {STEP_X,STEP_Z} from './layout.js';
 import {nsRules,ewRules,isCrossing} from './road-rules.js';
 
-// Follow the long white/turquoise Waymo street sequence, on its right-side sidewalk.
+// Task 13: Long Route 1 remains the original pedestrian circuit, independent of Waymo Long Route 2.
+export const LONG_WALKER_WAYPOINTS=Object.freeze([
+ [1,1],[4,1],[4,9],[2,9],[2,7],[5,7],[5,8],[1,8],
+ [1,5],[3,5],[3,6],[1,6],[1,3],[5,3],[5,4],[1,4],
+ [1,1],[4,1],[4,2],[1,2],[1,1],[3,1],[3,9],[1,9]
+].map(p=>Object.freeze(p)));
 // The pedestrian is independent of cars and of the existing Task 21 roster.
 export const BLUE_WALKER_SPEED=1.25;
 export const BLUE_WALKER_HEIGHT=1.75;
 export const BLUE_WALKER_POSES=5;
-export function longWalkerRoute(nodes=WAYMO_WAYPOINTS){
+export function longWalkerRoute(nodes=LONG_WALKER_WAYPOINTS){
  const legs=nodes.map(([c,r],i)=>{
   const [nc,nr]=nodes[(i+1)%nodes.length];
   const dx=Math.sign(nc-c),dz=-Math.sign(nr-r);
@@ -63,7 +67,7 @@ export async function createLongWalkerAnimation(T,scene,loader=new T.TextureLoad
  });
  const mat=new T.MeshBasicMaterial({map,alphaTest:.90,side:T.DoubleSide});
  const mesh=new T.Mesh(frames[0],mat),eye=new T.Vector3();
- mesh.name=walker.name+' / long Waymo route';scene.add(mesh);
+ mesh.name=walker.name+' / Long Route 1';scene.add(mesh);
  function update(dt,camera,controller){
   const a=controller?advanceProtectedLongWalker(walker,dt,controller):advanceLongWalker(walker,dt);
   camera.getWorldPosition(eye);

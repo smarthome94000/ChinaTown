@@ -1,11 +1,11 @@
 import {BUSH_Z,STEP_X,STEP_Z,northSouth,eastWest} from './layout.js';
 import {nsRules,roadAtRow,allows} from './road-rules.js';
 
-// Shared continuous Waymo route; world units are treated as metres for route spacing.
+// Task 13: Waymo Long Route 2 (Kearny detour); world units are metres for route spacing.
 // Broadway and Jackson are joined by the legal southbound Stockton Street connector.
 export const WAYMO_WAYPOINTS=Object.freeze([
- [1,1],[4,1],[4,9],[2,9],[2,7],[5,7],[5,8],[1,8],
- [1,5],[3,5],[3,6],[1,6],[1,3],[5,3],[5,4],[1,4],
+ [1,1],[4,1],[4,9],[2,9],[2,7],[4,7],[4,8],[1,8],
+ [1,5],[3,5],[3,6],[1,6],[1,3],[4,3],[4,4],[1,4],
  [1,1],[4,1],[4,2],[1,2],[1,1],[3,1],[3,9],[1,9]
 ].map(p=>Object.freeze(p)));
 // Task 20: light-blue Waymos only; start and end at Stockton & Broadway.

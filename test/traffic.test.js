@@ -22,11 +22,13 @@ test('blue Waymos drive the exact two-loop Stockton/Broadway route with legal tu
  assert.ok(Math.abs(r.length-3441.88355)<.01);
  for(const l of r.legs)assert.ok(allows(l.axis==='ns'?nsRules[l.index]:roadAtRow(l.index),l.direction));
 });
-test('ordered Powell/Bush circuit includes Stockton connector, every turn is left, and all directions are legal',()=>{
+test('ordered Powell/Bush circuit diverts Montgomery to Kearny, every turn is left, and all directions are legal',()=>{
  const r=fleetPlan()[0].route;
  const actual=r.legs.map(l=>(l.axis==='ns'?northSouth[l.index]:eastWest[l.index])+' '+l.direction);
- assert.deepEqual(actual,['Bush St east','Kearny St north','Broadway west','Stockton St south','Jackson St east','Montgomery St north','Pacific Ave west','Powell St south','Clay St east','Grant Ave north','Washington St west','Powell St south','California St east','Montgomery St north','Sacramento St west','Powell St south','Bush St east','Kearny St north','Pine St west','Powell St south','Bush St east','Grant Ave north','Broadway west','Powell St south']);
+ assert.deepEqual(actual,['Bush St east','Kearny St north','Broadway west','Stockton St south','Jackson St east','Kearny St north','Pacific Ave west','Powell St south','Clay St east','Grant Ave north','Washington St west','Powell St south','California St east','Kearny St north','Sacramento St west','Powell St south','Bush St east','Kearny St north','Pine St west','Powell St south','Bush St east','Grant Ave north','Broadway west','Powell St south']);
  assert.deepEqual(WAYMO_WAYPOINTS[0],[1,1]);
+ assert.equal(r.legs.filter(l=>l.axis==='ns'&&l.index===4).length,4);
+ assert.ok(!r.legs.some(l=>l.axis==='ns'&&l.index===5));
  const left={north:'west',west:'south',south:'east',east:'north'};
  for(let i=0;i<r.legs.length;i++){const l=r.legs[i];assert.ok(allows(l.axis==='ns'?nsRules[l.index]:roadAtRow(l.index),l.direction));assert.equal(r.legs[(i+1)%r.legs.length].direction,left[l.direction]);}
 });
