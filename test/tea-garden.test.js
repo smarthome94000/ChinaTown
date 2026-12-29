@@ -20,3 +20,16 @@ test('C01 centered teahouse, 30 ft floor, 40 ft eaves and 30 ft pillars, walkabl
  }
  assert.ok(blocked(park.x+9.024,park.z+3,walls));
 });
+
+test('four pavilion support columns each measure 30 feet from the finished deck',()=>{
+ const scene=new T.Scene();teaGarden(T,scene,()=>{});
+ const matrix=new T.Matrix4(),p=new T.Vector3(),q=new T.Quaternion(),scale=new T.Vector3(),heights=[];
+ for(const obj of scene.children[0].children){
+  if(!obj.isInstancedMesh||obj.geometry.type!=='CylinderGeometry')continue;
+  for(let i=0;i<obj.count;i++){obj.getMatrixAt(i,matrix);matrix.decompose(p,q,scale);
+   if(Math.abs(Math.abs(p.x)-4.22)<.001&&Math.abs(Math.abs(p.z)-4.22)<.001&&scale.y>8)
+    heights.push((p.y+(scale.y-.008)/2-.32)/.3048);
+  }
+ }
+ assert.equal(heights.length,4);for(const height of heights)assert.ok(Math.abs(height-30)<.001);
+});
