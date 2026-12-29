@@ -6,3 +6,19 @@
 - The proposed adjacent carpet is about 8 ft square, offset 2.55 m east of the table, inside the pavilion. Carpet scale/location are provisional and can be adjusted.
 - A crosshair cursor appears only during Park Chess; optional Aim enables a centered crosshair and mouse-look. Leaving chess removes both. Other camera/game modes retain the Task 13 no-crosshair behavior.
 - Automated local checks: dimensions, intersection mappings, rule engine, menu entry and crosshair scope. Full build/deployment checks are on Render.
+
+## Verified publication and handoff — December 29, 2026
+
+- Published implementation: [3c93efa](https://github.com/smarthome94000/ChinaTown/commit/3c93efa59d72746d1087098ffb15fe284808f481).
+- [Live Chinatown C.0.1](https://chinatown-c01.onrender.com/) — [verified Render deployment](https://dashboard.render.com/static/srv-dcndr16c6qcc73d3b38g/deploys/dep-dcq02vg473hc739bc0jg).
+- Nine focused automated checks passed; Render completed the full npm test/build pipeline and marked the deployment live.
+- On the live site, Park chess opened directly to the North-facing-South table without the large menu. A North soldier was selected, visibly lifted, and moved to a legal destination in the overhead physical view. AI turns proceeded, then the enlarged carpet reflected the moved soldier and the AI moves. The canvas cursor was verified as crosshair in chess mode.
+- The optional centered Aim (pointer lock) did not activate in the cloud browser; verify on the user's actual computer and then headset. Drag-release, Android/touch, and full VR headset controls require further manual testing. Online multiplayer remains pending; carpet position/size are provisional.
+- The layout retains 533 intersections, 88 starting pieces, 22 per seat. North pieces face South; South/East/West visually face North; movement remains seat-relative. The original park table dimensions and location remain unchanged.
+- Prior research and source references: [Task 41 reference archive](./task-41-references/). User's original screenshot showed a menu overlay intercepting interaction; the overlay has been removed from regular play.
+
+## NEXT HANDOFF — Bush Street & Grant Avenue chessboard crosshair
+
+**Notes only; do not implement in this checkpoint.** User requested the next test/fix be the separate existing chessboard at Bush & Grant (Golden Harvest Market). Preserve its current game, table, pieces, and rules. Inspect existing market chess, then add or correct its targeting crosshair so it appears only during active chessboard play and disappears on exit, menu-only state or normal city exploration. Verify piece selection and legal movement at that board, ensure Park VR Chess remains working, and keep Task 13's global no-crosshair behavior. Review `public/market-chess-table.js`, `public/market-chess-core.js`, `public/game.js`, and `public/style.css`. Test desktop and VR aiming separately. Save future implementation under the Bush & Grant chess task; this note is a handoff, not a deployed change.
+
+No gameplay source was modified in this documentation-only checkpoint.
