@@ -7,7 +7,7 @@ User-defined game road layout. Lane counts are total; assume equal directional s
 | Powell | 4 | North/South |
 | Grant | 2 | North only |
 | Kearny | 4 | North only |
-| Montgomery | 4 | North/South |
+| Montgomery | 4 | South only |
 | Sutter | 4 | West/East |
 | Bush | 4 | East only |
 | Pine | 4 | West only |
@@ -42,3 +42,6 @@ Bush east → Kearny north → Broadway west → Stockton south → Jackson east
 Forty autonomous cars (20 white, 10 light turquoise/light green, 10 light blue) share one rounded, continuous 6,319.77-world-unit route. Treating one game unit as one metre, loop length is 3.927 miles and the equal cyclic gap is 157.99 m (0.09817 mile, approximately one-tenth mile or 518.35 ft), measured along the route, including wrap-around, not straight-line distance. All vehicles retain the same 8-unit/s speed and passenger functionality. Existing street directions and geometry remain unchanged. Automated route, road, layout and alley tests passed (17 tests); browser/VR visual validation pending.
 
 Fleet increase requested Dec 26: retain the exact same route, legal turns, speed and passenger mode. Forty cars fit at approximately a tenth of a mile by route progress; exact 0.1 mile would fit only 39. The full-lap verification checks all cyclic gaps and physical clearance at route self-crossings. The 17 targeted tests pass; live PC/VR frame rate and gameplay have not been measured.
+
+## Task 13 — Montgomery Street (Dec 29, 2026)
+Montgomery Street is four lanes, one-way southbound (north to south), across the existing grid. Its carriageway width is unchanged. Shared road rules produce white lane separators and southbound arrows in all four lanes. Both current Waymo circuits already avoid Montgomery; the Kearny detour and light-blue circuit are unchanged. The older Dec 26 circuit description above is historical and is not the current route.

@@ -1,7 +1,7 @@
 import {northSouth,eastWest,GATE_COL,GRANT_ROAD_HALF,STEP_X,STEP_Z} from './layout.js';
 const rule=(lanes,...directions)=>Object.freeze({lanes,directions:Object.freeze(directions),half:lanes===2?GRANT_ROAD_HALF:8});
 const ns=()=>rule(4,'north','south'),ew=()=>rule(4,'east','west');
-export const nsRules=[ns(),ns(),ns(),rule(2,'north'),rule(4,'north'),ns(),ns()];
+export const nsRules=[ns(),ns(),ns(),rule(2,'north'),rule(4,'north'),rule(4,'south'),ns()];
 export const ewRules=[ew(),rule(4,'east'),rule(4,'west'),ew(),rule(2,'west'),rule(2,'east'),rule(2,'west'),rule(2,'east'),rule(2,'west'),ew(),ew()];
 // Stockton and Sansome retain previous two-way behavior pending user direction.
 export const commercial={...rule(2,'west'),name:'Commercial St',row:4.5,westCol:GATE_COL,eastCol:GATE_COL+1};
