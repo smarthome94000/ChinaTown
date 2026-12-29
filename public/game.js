@@ -1,3 +1,4 @@
+import {isEmpressLot,modelEmpressOfChina} from './empress-of-china.js';
 import {teaGarden,gardenLift} from './tea-garden.js';
 import {park,parkLot,addPark} from './clay-park.js';
 import {addMarketWallArt} from './market-wall-art.js';
@@ -511,7 +512,17 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
     for(let i=0;i<(f?1:3)+Math.floor((h-4)/3);i++)rand();
     continue;
    }
-   storefrontPhotos.begin(x,z,!(row===3&&f===0&&col===GATE_COL&&k===0),cornerShop?null:shop,Boolean(cornerShop));if(shop&&(row===3||alley)){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(cornerShop){
+   storefrontPhotos.begin(x,z,!(row===3&&f===0&&col===GATE_COL&&k===0),cornerShop?null:shop,Boolean(cornerShop));if(shop&&(row===3||alley)){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(isEmpressLot(row,col,f,k,alley?.name)){
+    // Reserve the ordinary lot's photos and random draws so all other buildings remain unchanged.
+    const front=f?-1:1,face=z+front*buildingDepth/2;
+    for(const bay of storefrontBays(w,Math.round(x+z)))storefrontPhotos.capture(x+bay.center,1.45,face,bay.width,2.7,.17,'#47605d');
+    if(streetSide(k))for(const p of sideStorefront(x,z,w,buildingDepth,streetSide(k)).parts)storefrontPhotos.capture(...p);
+    storefrontPhotos.end();
+    const height=modelEmpressOfChina(T,{box,rect,mesh,label},x,z,w,buildingDepth);
+    closeRearGap(x,z,w,buildingDepth,height,'#c5b28c',front);
+    for(let i=0;i<(f?1:3)+Math.floor((h-4)/3);i++)rand();
+    continue;
+   }if(cornerShop){
     // Match Golden Harvest's 23 m cream, flat-roof building; only Bush-facing entrance is open.
     // Reserve old decorative photos so the rest of Chinatown retains its exact storefronts.
     const front=f?-1:1,side=streetSide(k),face=z+front*buildingDepth/2;
@@ -1326,6 +1337,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
+
 
 
 
