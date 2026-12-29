@@ -4,7 +4,7 @@ import {teaGarden,gardenLift} from './tea-garden.js';
 import {park,parkLot,addPark} from './clay-park.js';
 import {addMarketWallArt} from './market-wall-art.js';
 import {createMarketTV} from './market-tv.js';
-import {isClayTVLot,clayTVMount,intersectsClayTV,createClayTV} from './clay-tv.js';
+import {isClayTVLot,clayTVMount,hideClayTVWindow,intersectsClayTV,createClayTV} from './clay-tv.js';
 import {createWaymoTV} from './waymo-tv.js?v=screen-housing-fit13e';
 import {createMarketChess,marketChessPlacement} from './market-chess-table.js';
 import {createNewCharacters} from './task21-new-characters.js';
@@ -261,8 +261,8 @@ function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h,tv=null){
   if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts){if(shop&&(p[6]===CANOPY_RED||p[6]===CANOPY_WHITE))continue;if(clearStreet&&p[1]+p[4]/2<3){if(clearMarket)storefrontPhotos.capture(...p);continue;}box(...p);}}
   addBusinessSigns(businessFor(x,z,shop),x,z,w,d,front,clearCorner?0:side);
    const floorRolls=Array.from({length:Math.floor((legacyHeight-4)/3)},()=>rand());
-  for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;if(intersectsClayTV(tv,px,y,2.7,2.2))continue;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
-    if(!intersectsClayTV(tv,x,y-.45,w*.68,1.2)&&!clearCorner&&floorRolls[floor]>.55&&allowBusinessBalcony(x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
+  for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;if(hideClayTVWindow(tv,floor)||intersectsClayTV(tv,px,y,2.7,2.2))continue;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
+    if(!hideClayTVWindow(tv,floor)&&!intersectsClayTV(tv,x,y-.45,w*.68,1.2)&&!clearCorner&&floorRolls[floor]>.55&&allowBusinessBalcony(x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
   }
   for(let k=0;k<Math.floor(w/4);k++)box(x-w/2+2+k*4,h-.23,face+(clearCorner?front*.09:.09),2.8,.22,.23,'#d5c4a0');
   box(x+5,h+1.05,z-3,3.2,1.2,3,'#6a6c66');
