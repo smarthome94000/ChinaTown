@@ -38,7 +38,10 @@ test('maintains building footprint; no geometry reaches roadway',()=>{
 test('game integration uses a single targeted branch before generic building',()=>{
  const g=readFileSync(new URL('../public/game.js',import.meta.url),'utf8');
  assert.equal((g.match(/if\(isEmpressLot\(/g)||[]).length,1);
- assert.match(g,/modelEmpressOfChina\(T,\{box,rect,mesh,label\},x,z,w,buildingDepth\)/);
+ assert.match(g,/buildTask39\(T,\{box,rect,mesh,label,pagodaTier,modelEmpressOfChina\},task39Plan\(x,w,north,south\)\)/);
+ const site=readFileSync(new URL('../public/task39-site.js',import.meta.url),'utf8');
+ assert.match(site,/modelEmpressOfChina\(T,api,b\.x,b\.z,b\.w,b\.d\)/);
+ assert.match(g,/if\(isEmpressLot\(row,col,1,k,alley\?\.name\)\)/);
 });
 
 test('restaurant sign projects beyond the lowest rear cornice',()=>{
