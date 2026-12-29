@@ -29,7 +29,7 @@ test('park chess opens directly, settings remain optional, crosshair is mode-sco
 
 import {pieceFacing,controlsSeat} from '../public/park-vr-chess-table.js';
 test('park chess default North and all requested glyph facings',()=>{
- assert.equal(newGame().turn,0);assert.equal(pieceFacing(0),0);for(const s of [1,2,3])assert.equal(pieceFacing(s),Math.PI);
+ assert.equal(newGame().turn,0);assert.equal(pieceFacing(0),Math.PI);for(const s of [1,2,3])assert.equal(pieceFacing(s),Math.PI);
 });
 test('AI Mode controls no human seats; Freestyle Mode controls all four in turn',()=>{
  for(let seat=0;seat<4;seat++){assert.equal(controlsSeat(seat,0,0),false);assert.equal(controlsSeat(seat,0,4),true);assert.equal(controlsSeat(seat,0,1),seat===0)}

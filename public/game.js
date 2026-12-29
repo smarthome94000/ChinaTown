@@ -1,3 +1,4 @@
+import {readDesktopPad} from './gamepad-input.js';
 import {domeFromOffset,domeZoom,domeTurn,domeOffset} from './park-chess-camera.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
 import {isEmpressLot,modelEmpressOfChina} from './empress-of-china.js';
@@ -1036,7 +1037,7 @@ function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');
 $('map').onclick=map;
 $('clayTV').onclick=()=>{if(clayTV)showPanel(clayTV.controls);};
 $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard controls'),el('h3','Car seats'),
- el('p','While riding, press 1–4 without Ctrl. The number pad works with Num Lock on.'));
+ el('p','While riding, press 1–4 without Ctrl. The number pad works with Num Lock on.'),el('p','Desktop first person: connect a standard gamepad and press a button to enable it. Left stick walks, right stick looks, left-stick click runs, and A / Cross interacts.'));
  const seats=el('div');
  seats.style.cssText='display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center';
  rideSeats.forEach(([name],i)=>seats.append(el('kbd',String(i+1)),el('span',name)));
@@ -1175,6 +1176,10 @@ let drag=null;renderer.domElement.addEventListener('pointerdown',e=>{if(mode==='
 document.querySelectorAll('[data-move]').forEach(b=>{const a=b.dataset.move;const stop=()=>touch.delete(a);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch.add(a);};b.onpointerup=stop;b.onpointercancel=stop;});
 window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(mode==='orbit')orbitZoom=fitOrbit();renderer.setSize(innerWidth,innerHeight);});
 const active=a=>pressed.has(keys[a])||touch.has(a), clock=new T.Clock();
+let padInteractDown=false;
+function desktopPad(){
+ try{return readDesktopPad(navigator.getGamepads?.()||[])}catch{return readDesktopPad([])}
+}
 let lastMap=0;setView();$('status').textContent='Ready · '+imported.size+' imported asset types · Choose how to explore';
 
 // Shared surface detail and atmospheric scattering for street-level views.
@@ -1528,6 +1533,9 @@ createKings(T,scene,batches.get(sidewalk)).then(update=>{updateKings=update;}).c
 
 const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
+ const pad=desktopPad(),padEnabled=started&&mode==='first'&&!renderer.xr.isPresenting&&!xrBusy&&!riding&&!parkChessActive&&$('panel').hidden;
+ if(padEnabled){yaw-=pad.lookX*2.15*dt;pitch=clamp(pitch-pad.lookY*1.75*dt,-1.27,1.27);if(pad.interact&&!padInteractDown)interact();}
+ padInteractDown=pad.interact;
  crossingController.begin();
  const viewCamera=renderer.xr.isPresenting?renderer.xr.getCamera():camera;
  advanceStreetWalkers(streetWalkers,streetTime+=dt,crossingController,dt);
@@ -1543,7 +1551,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(riding){near=null;updateRide();}
- else if(mode!=='orbit'&&$('panel').hidden){const f=parkChessActive&&(parkChessOverhead||parkChessDome)?0:Number(active('forward'))-Number(active('back')),s=parkChessActive&&(parkChessOverhead||parkChessDome)?0:Number(active('right'))-Number(active('left')),spd=(active('run')?7:3.7)*dt/(Math.hypot(f,s)||1);let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
+ else if(mode!=='orbit'&&$('panel').hidden){const f=parkChessActive&&(parkChessOverhead||parkChessDome)?0:Number(active('forward'))-Number(active('back'))-(padEnabled?pad.moveY:0),s=parkChessActive&&(parkChessOverhead||parkChessDome)?0:Number(active('right'))-Number(active('left'))+(padEnabled?pad.moveX:0),spd=(active('run')||(padEnabled&&pad.run)?7:3.7)*dt/Math.max(1,Math.hypot(f,s));let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
  if(inChessRoom())chessEntered=true;
  if(!inChessRoom()&&chessEntered){chessEntered=false;chessHold=null;marketChess.game.clearSelection();if(chessOpen())closePanel()}
  near=nearParkChess()?parkVRChess:chessMenuAvailable()?marketChess:realLocations.find(p=>Math.hypot(pos.x-p.entry.x,pos.z-p.entry.z)<4.5||Math.hypot(pos.x-p.x,pos.z-(p.z-15))<6)||shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near||parkChessActive;if(near)$('prompt').textContent=keyName(keys.interact)+' · '+near.name+(near===parkVRChess?(parkChessActive?' — Chess settings':' — Play four-player chess'):near===marketChess?(chessOpen()?' — Hide menu':marketChess.playing?' — Show menu · '+marketChess.game.message:' — Set up game'):near.id?' — View building information':near.hasClerk?' — View menu / greet clerk':' — View menu');const availableCar=nearestRideCar();if(availableCar&&!near){$('prompt').hidden=false;$('prompt').textContent=keyName(keys.interact)+' · Ride '+availableCar.name;}

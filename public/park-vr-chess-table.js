@@ -10,8 +10,8 @@ function grid(ctx,theme,base=true){ctx.clearRect(0,0,SIZE,SIZE);const [fill,ink]
  ctx.stroke();ctx.restore()}
 function node(tag,txt,attrs={}){const n=document.createElement(tag);if(txt)n.textContent=txt;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n}
 export const CARPET_OFFSET=-17.5, CARPET_SPAN=50*.3048;
-// Glyph bottoms face South for North's army and North for all other armies.
-export const pieceFacing=seat=>seat===0?0:Math.PI;
+// North-facing player reads all glyphs upright. Only the black North set was rotated.
+export const pieceFacing=seat=>Math.PI;
 export const controlsSeat=(seat,chosenSeat,humans)=>((seat-chosenSeat+4)%4)<humans;
 export function boardPointAt(x,z,span){
  const c=Math.round((x/span*SIZE+SIZE/2-PAD)/STEP),r=Math.round((z/span*SIZE+SIZE/2-PAD)/STEP);
@@ -65,7 +65,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
   for(const o of discs.values())root.remove(o);discs.clear();for(const o of rugDiscs.values())rug.remove(o);rugDiscs.clear();marks.clear();rugMarks.clear();
   for(const {id,r,c} of POINTS){const p=state.board[id];if(!p)continue;const [x,y]=pixel(r,c);const g=new T.Group();g.position.set((x/SIZE-.5)*span,id===selected?.044:.006,(y/SIZE-.5)*span);
    const disc=new T.Mesh(geom,materials[p.seat]);disc.userData.pointId=id;g.add(disc);const token=new T.Mesh(tile,face(p));token.rotation.x=-Math.PI/2;
-   // South, East, West glyphs face North; North faces South.
+   // Correct the North/black glyphs; the other three colors retain their existing orientation.
    token.rotation.z=pieceFacing(p.seat);token.position.y=.004;g.add(token);root.add(g);discs.set(id,g);const copy=g.clone();rug.add(copy);rugDiscs.set(id,copy);
   }
   for(const id of [...legalIds,...(selected?[selected]:[])]){const p=point(id),[x,y]=pixel(p.r,p.c);const m=new T.Mesh(markGeo,markMat);m.rotation.x=-Math.PI/2;m.position.set((x/SIZE-.5)*span,.014,(y/SIZE-.5)*span);marks.add(m);rugMarks.add(m.clone())}
