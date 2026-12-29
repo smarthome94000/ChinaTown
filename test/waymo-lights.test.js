@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
 import {makeAutonomousCar} from '../public/autonomous-car.js';
-import {HEADLIGHT_RANGE,HALF_ANGLE,HEADLIGHT_PITCH,GROUND_AZIMUTH,groundBeamInterval,headlightTarget,headlightPose,beamStrength,clippedDistance,blockerIndex,createWaymoLights} from '../public/waymo-lights.js';
+import {HEADLIGHT_RANGE,HALF_ANGLE,HEADLIGHT_PITCH,OUTWARD_YAW,GROUND_AZIMUTH,groundBeamInterval,headlightTarget,headlightPose,beamStrength,clippedDistance,blockerIndex,createWaymoLights} from '../public/waymo-lights.js';
 
 test('both beams follow the vehicle heading and fade at exactly 80 feet',()=>{
  assert.equal(HEADLIGHT_RANGE,24.384);
@@ -22,6 +22,9 @@ test('20 degree downward aim and 20 percent wider cone share a consistent ground
   assert.ok(Math.abs(Math.atan2(origin.y-target.y,run)-HEADLIGHT_PITCH)<1e-10);
   assert.ok(Math.abs(Math.hypot(run,origin.y-target.y)-HEADLIGHT_RANGE)<1e-10);
  }
+ const left=headlightPose({x:0,z:0,yaw:0},-1),right=headlightPose({x:0,z:0,yaw:0},1);
+ assert.ok(Math.abs(left.yaw-OUTWARD_YAW)<1e-10&&Math.abs(right.yaw+OUTWARD_YAW)<1e-10);
+ assert.ok(headlightTarget(left).x<left.x&&headlightTarget(right).x>right.x);
  const mid=groundBeamInterval(0),edge=groundBeamInterval(GROUND_AZIMUTH);
  assert.ok(mid.near>0&&mid.far<HEADLIGHT_RANGE&&mid.near<mid.far);
  assert.ok(Math.abs(edge.far-edge.near)<1e-5);
@@ -79,4 +82,20 @@ test('game integrates lighting with night toggle, traffic frame and existing par
  assert.match(g,/waymoLights\.update\(viewCamera,crossingController\.people\(\),riding,streetTime\)/);
  assert.match(g,/addPark\(T,scene\)/);
  assert.match(g,/waymoTV\.register\(i,x,y,z,w,\.56\*w,\.032\)/);
+});
+
+test('night body fill preserves original paint colors and resets cleanly in daytime',()=>{
+ for(const color of ['#f4f4f1','#a7e4cf','#a7cde2']){
+  const car=makeAutonomousCar(T,color,'Waymo');
+  const paint=car.getObjectByName('Sculpted body and wheel arches').material;
+  const original=paint.color.getHex();
+  assert.equal(paint.emissiveIntensity,0);
+  car.userData.setNightLights(true);
+  assert.equal(paint.color.getHex(),original);
+  assert.equal(paint.emissive.getHex(),original);
+  assert.equal(paint.emissiveIntensity,.25);
+  car.userData.setNightLights(false);
+  assert.equal(paint.color.getHex(),original);
+  assert.equal(paint.emissiveIntensity,0);
+ }
 });
