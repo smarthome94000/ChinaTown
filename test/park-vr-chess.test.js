@@ -42,3 +42,21 @@ test('park drag previews stay outside logical state; drop checks legal destinati
  const drop=table.slice(table.indexOf('function dropHeld'),table.indexOf('function schedule'));assert.match(drop,/legalIds\.includes\(id\)/);assert.match(drop,/cancelHeld\(\)/);
  assert.match(game,/pointermove',e=>parkChessDrag\(e\)/);assert.match(game,/parkVRChess\.dropHeld/);assert.match(css,/body\.menu-hidden #parkChessHUD\{display:none!important\}/);
 });
+import {DOME_MIN,DOME_MAX,DOME_LOW,DOME_HIGH,domeFromOffset,domeZoom,domeTurn,domeOffset} from '../public/park-chess-camera.js';
+test('dome camera zooms to one inch, traverses front and back, and never dips under board',()=>{
+ let dome=domeFromOffset(0,6,-8);
+ assert.equal(dome.radius,10);
+ dome=domeZoom(dome,.0001);assert.equal(dome.radius,DOME_MIN);assert.equal(DOME_MIN,.0254);
+ dome=domeZoom(dome,1e9);assert.equal(dome.radius,DOME_MAX);
+ const turned=domeTurn(dome,Math.PI/.006,0),a=domeOffset(dome),b=domeOffset(turned);
+ assert.ok(Math.abs(a[0]+b[0])<1e-8);assert.ok(Math.abs(a[2]+b[2])<1e-8);
+ const low=domeTurn(dome,0,-1e6),high=domeTurn(dome,0,1e6);
+ assert.equal(low.elevation,DOME_LOW);assert.equal(high.elevation,DOME_HIGH);assert.ok(domeOffset(low)[1]>0);assert.ok(domeOffset(high)[1]>0);
+});
+test('dome is chess-only and restores normal camera clipping',()=>{
+ const game=readFileSync('public/game.js','utf8'),table=readFileSync('public/park-vr-chess-table.js','utf8');
+ assert.match(game,/if\(!parkChessActive\|\|renderer\.xr\.isPresenting\)return/);
+ assert.match(game,/camera\.near=parkChessDome\.near;camera\.far=parkChessDome\.far/);
+ assert.match(game,/else if\(parkChessActive&&parkChessDome\)/);
+ assert.match(table,/Dome view/);assert.match(game,/endDomeGesture/);
+});

@@ -38,7 +38,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  const panel=node('div',null,{class:'park-vr-chess'});panel.innerHTML='<style>#panel:has(.park-vr-chess){top:155px;left:14px;transform:none;width:min(285px,90vw);max-height:calc(100dvh - 195px);padding:14px;background:#142b27;color:#f8edd7;border:1px solid #658779;overflow:auto}.park-vr-chess{font:13px system-ui}.park-vr-chess h2{font-size:22px!important;margin:0 0 8px!important}.park-vr-chess .controls{display:flex;flex-wrap:wrap;gap:6px;align-items:end}.park-vr-chess label{display:flex;flex-direction:column;gap:3px;font-size:12px}.park-vr-chess :is(select,button),#parkChessHUD button{background:#1b4138;color:#f8edd7;border:1px solid #659381;border-radius:5px;padding:6px;cursor:pointer}.park-vr-chess [aria-live]{padding:8px 0;font-weight:700}.park-vr-chess .hint{font-size:12px;color:#c7d7cb}.park-vr-chess ol{max-height:85px;overflow:auto;margin:4px}</style>';
  const hud=node('div',null,{id:'parkChessHUD'});hud.hidden=true;hud.style.cssText='position:absolute;left:14px;bottom:48px;max-width:min(310px,95vw);padding:9px;background:#142b27e8;border:1px solid #658779;border-radius:6px;color:#f8edd7;display:flex;flex-wrap:wrap;gap:5px;z-index:2';
  const hudStatus=node('div',null,{'aria-live':'polite'});hudStatus.style.cssText='width:100%;font-weight:700';hud.append(hudStatus);
- for(const [label,action] of [['Table','table'],['North lawn','carpet'],['Board view','overhead'],['Aim','aim'],['Settings','settings'],['Undo','undo'],['Exit','exit']]){const b=node('button',label,{type:'button'});b.onclick=()=>action==='undo'?undoMove():viewAction(action);hud.append(b)}
+ for(const [label,action] of [['Table','table'],['North lawn','carpet'],['Board view','overhead'],['Dome view','dome'],['Zoom +','zoomIn'],['Zoom −','zoomOut'],['Aim','aim'],['Settings','settings'],['Undo','undo'],['Exit','exit']]){const b=node('button',label,{type:'button'});b.onclick=()=>action==='undo'?undoMove():viewAction(action);hud.append(b)}
  const aiToggle=node('button','Pause AI',{type:'button'});aiToggle.hidden=true;aiToggle.onclick=()=>{aiPaused=!aiPaused;clearTimeout(timer);drawPanel();schedule()};hud.append(aiToggle);
  document.body.append(hud);
  panel.append(node('h2','Park VR Chess'),node('div','533 intersections · 4 seats · 88 starting pieces',{class:'hint'}));
@@ -55,7 +55,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  button('Undo',undoMove);
  button('Reset view',()=>{seat=0;seatSelect.value='0';viewAction('reset')});
  const history=node('ol');const detail=node('details');detail.append(node('summary','Move history'),history);
- panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. New game applies the settings. Local play; rules are provisional.',{class:'hint'}),detail);
+ panel.append(controls,status,node('div','Pick up a piece on the table or north lawn, then select or drag to a marked destination. Both surfaces share one match. AI Mode watches four bots; Freestyle Mode lets you play each side in turn. New game applies the settings. Dome: scroll or use Zoom +/−; right-drag or two-finger drag to orbit. Pinch to zoom on touchscreens. Local play; rules are provisional.',{class:'hint'}),detail);
  function drawPanel(){
   aiToggle.hidden=humans!==0||state.winner!==null||state.draw;aiToggle.textContent=aiPaused?'Resume AI':'Pause AI';
   status.textContent=state.winner!==null?SEATS[state.winner]+' wins':state.draw?'Draw':SEATS[state.turn]+' · '+(isHuman(state.turn)?'Your turn':aiPaused?'AI paused':'AI thinking')+(inCheck(state.board,state.turn)?' · Check':'');hudStatus.textContent=status.textContent+(selected?' · Piece lifted':'');history.replaceChildren(...state.history.slice(-20).map(h=>node('li',SEATS[h.seat]+' '+GLYPHS[h.type]+' '+h.from+' → '+h.to)));
@@ -74,12 +74,22 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  // Preview motion never mutates the logical board; both views follow the same piece.
  const dragPlane=new T.Plane(),dragPoint=new T.Vector3(),dragOrigin=new T.Vector3();
  function projected(ray,carpet){const board=carpet?rug:root;board.updateWorldMatrix(true,false);board.getWorldPosition(dragOrigin);dragPlane.setFromNormalAndCoplanarPoint(new T.Vector3(0,1,0),dragOrigin);const p=ray.ray.intersectPlane(dragPlane,dragPoint);return p?board.worldToLocal(p):null;}
+ function inspectSelected(carpet){
+  const board=carpet?rug:root,piece=(carpet?rugDiscs:discs).get(selected);if(!piece)return null;
+  board.updateWorldMatrix(true,false);const p=piece.position.clone();p.y+=.004;return board.localToWorld(p);
+ }
+ function inspectPoint(ray,carpet){
+  const board=carpet?rug:root,p=projected(ray,carpet);if(!p||Math.abs(p.x)>span/2||Math.abs(p.z)>span/2)return null;
+  const id=boardPointAt(p.x,p.z,span),piece=(carpet?rugDiscs:discs).get(id);
+  if(piece){p.copy(piece.position);p.y+=.004;}else p.y=.002;
+  return board.localToWorld(p);
+ }
  function moveHeld(ray,carpet){if(!selected)return;const p=projected(ray,carpet);if(!p)return;for(const objects of [discs,rugDiscs]){const piece=objects.get(selected);if(piece)piece.position.set(p.x,.044,p.z);}}
  function cancelHeld(){if(selected){selected=null;legalIds=[];refresh();}}
  function dropHeld(ray,carpet){if(!selected)return;const p=projected(ray,carpet),id=p&&boardPointAt(p.x,p.z,span);if(id&&legalIds.includes(id)){choose(id);return;}cancelHeld();}
  function schedule(){clearTimeout(timer);if(!started||(humans===0&&(!viewActive||aiPaused))||state.winner!==null||state.draw||isHuman(state.turn))return;timer=setTimeout(()=>{const m=botMove(state);if(m)play(state,m.from,m.to);selected=null;legalIds=[];refresh();if(m)schedule()},400)}
  function choose(id){if(!id||state.winner!==null||state.draw)return;if(!started)started=true;if(!isHuman(state.turn)){schedule();return}if(selected&&legalIds.includes(id)){play(state,selected,id);selected=null;legalIds=[];refresh();schedule();return}selected=state.board[id]?.seat===state.turn?id:null;legalIds=selected?targets(state.board,selected):[];refresh()}
- refresh();return {panel,hud,name:'Park VR Chess',choose,setViewAction(fn){viewAction=fn},setActive(on){viewActive=on;if(on)schedule();else clearTimeout(timer)},get selected(){return selected},get seat(){return seat},moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
+ refresh();return {panel,hud,name:'Park VR Chess',choose,setViewAction(fn){viewAction=fn},setActive(on){viewActive=on;if(on)schedule();else clearTimeout(timer)},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
   const objects=[surface,rugSurface,...Array.from(discs.values(),g=>g.children[0]),...Array.from(rugDiscs.values(),g=>g.children[0])];
   for(const hit of ray.intersectObjects(objects,false)){if(hit.object.userData.pointId)return {id:hit.object.userData.pointId,carpet:hit.object.parent.parent===rug};
    const carpet=hit.object===rugSurface,local=(carpet?rug:root).worldToLocal(hit.point.clone());const id=boardPointAt(local.x,local.z,span);if(id)return {id,carpet};
