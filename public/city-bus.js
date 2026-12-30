@@ -77,6 +77,24 @@ export async function loadCityBus(){
  scene.name='Task 49 City Bus';
  return scene;
 }
+// Separate articulated model; preserve the original standard bus asset.
+export const ARTICULATED_BUS_ASSET=new URL('./assets/task49/Task49_ArticulatedBus.glb.gz',import.meta.url);
+export const ARTICULATED_BUS_SEATS=Object.freeze([
+ ['Behind driver',-.94,1.98,-6.55],['Rear left',-.94,1.98,7.45],
+ ['Rear right',.94,1.98,7.45],['Rear middle',0,1.98,7.60]
+].map(Object.freeze));
+export async function loadArticulatedBus(){
+ const response=await fetch(ARTICULATED_BUS_ASSET);
+ if(!response.ok)throw Error('Articulated bus asset HTTP '+response.status);
+ const data=await decodeCityBus(new Uint8Array(await response.arrayBuffer()));
+ if(new DataView(data).getUint32(0,true)!==0x46546c67)throw Error('Invalid articulated bus GLB');
+ const {GLTFLoader}=await import('./vendor/loaders/GLTFLoader.js');
+ const {scene}=await new GLTFLoader().parseAsync(data,new URL('./assets/task49/',import.meta.url).href);
+ const wheels=['front','middle','rear'].flatMap(axle=>['left','right'].map(side=>scene.getObjectByName('Wheel_'+axle+'_'+side)));
+ if(wheels.some(w=>!w))throw Error('Articulated bus wheel pivots missing');
+ scene.userData.roll=distance=>{for(const wheel of wheels)wheel.rotation.x-=distance/.51;};
+ scene.name='Task 49 articulated trolleybus';return scene;
+}
 // Door clearance is checked at passenger stops only, not at a crosswalk.
 export function busCurbPoint(p,offset=4.2){
  const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
