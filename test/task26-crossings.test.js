@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fleetPlan,trafficPose} from '../public/traffic.js';
-import {createCrossingController,carsOverlap,carHitsPerson,NPC_GAPS_FT} from '../public/task26-crossings.js';
+import {createCrossingController,carsOverlap,carHitsPerson,NPC_GAPS_FT,priorityPedestrianCrossing} from '../public/task26-crossings.js';
 import {trioRoster,trioPose} from '../public/task21-cyber-trio.js';
 import {cityRoster,advanceStreetWalkers} from '../public/task21-pedestrian-roster.js';
 import {makeBlueWalkers,makeAdditionalWalkers,advanceBlockWalker} from '../public/block-walker-routes.js';
@@ -52,16 +52,43 @@ test('actual 48-car network and populated pedestrian routes avoid overlap for fi
  lowest=Math.min(...moved);console.log({waits,total,lowest});
  assert.ok(waits>0);assert.ok(lowest>100,'car stalled indefinitely');
 });
-test('Bush and Grant: twelve queued Waymos alternate with waiting pedestrians, with no collisions or deadlock',()=>{
+test('Bush and Grant: twelve queued Waymos alternate with two groups of waiting pedestrians, with no collisions or deadlock',()=>{
  const route={length:1000,segments:[{a:[-100,-78],dx:1000,dz:0,start:0,l:1000}]};
+ const cars=Array.from({length:12},(_,i)=>({route,distance:355-i*5.5,speed:8}));
+ const c=createCrossingController(cars),peds=Array.from({length:8},()=>({}));
+ const order=[],passed=new Set(),finished=new Set();let elapsed=0;
+ for(let i=0;i<4000;i++){
+  c.begin();
+  for(let k=0;k<peds.length;k++){
+   if(k>=4&&i<200)continue;
+   const a=peds[k],p=c.clock(a,.05,t=>({x:276,z:Math.max(-94-(k%4)*.9,-71.44+(k%4)*1.2-t*1.5)}));
+   if(p.z<-88.55&&!finished.has(a)){finished.add(a);order.push('ped'+k);}
+  }
+  c.advance(.05);
+  for(let j=0;j<cars.length;j++){
+   const car=cars[j];
+   if(car.pose.x>281&&!passed.has(car)){passed.add(car);order.push('car'+j);}
+   for(let k=j+1;k<cars.length;k++)assert.ok(!carsOverlap(car.pose,cars[k].pose,0));
+   for(const p of c.people())assert.ok(!carHitsPerson(car.pose,p));
+  }
+  if(passed.size===12&&finished.size===8){elapsed=(i+1)*.05;break;}
+ }
+ console.log('Bush/Grant crossing order',order,'seconds',elapsed);
+ assert.deepEqual(order.slice(0,10),['ped0','ped1','ped2','ped3','car0','ped4','ped5','ped6','ped7','car1']);
+ assert.equal(passed.size,12);
+ assert.equal(finished.size,8);
+});
+
+test('Pine and Grant (ordinary crossing): twelve queued Waymos alternate with waiting pedestrians, with no collisions or deadlock',()=>{
+ const route={length:1000,segments:[{a:[-100,-158],dx:1000,dz:0,start:0,l:1000}]};
  const cars=Array.from({length:12},(_,i)=>({route,distance:355-i*5.5,speed:8}));
  const c=createCrossingController(cars),peds=Array.from({length:4},()=>({}));
  const order=[],passed=new Set(),finished=new Set();let elapsed=0;
  for(let i=0;i<4000;i++){
   c.begin();
   for(let k=0;k<peds.length;k++){
-   const a=peds[k],p=c.clock(a,.05,t=>({x:276,z:Math.max(-94-k*.9,-71.44+k*1.2-t*1.5)}));
-   if(p.z<-88.55&&!finished.has(a)){finished.add(a);order.push('ped'+k);}
+   const a=peds[k],p=c.clock(a,.05,t=>({x:276,z:Math.max(-174-k*.9,-151.44+k*1.2-t*1.5)}));
+   if(p.z<-168.55&&!finished.has(a)){finished.add(a);order.push('ped'+k);}
   }
   c.advance(.05);
   for(let j=0;j<cars.length;j++){
@@ -72,10 +99,15 @@ test('Bush and Grant: twelve queued Waymos alternate with waiting pedestrians, w
   }
   if(passed.size===12&&finished.size===4){elapsed=(i+1)*.05;break;}
  }
- console.log('Bush/Grant crossing order',order,'seconds',elapsed);
+ console.log('Pine/Grant crossing order',order,'seconds',elapsed);
  assert.deepEqual(order.slice(0,8),['ped0','car0','ped1','car1','ped2','car2','ped3','car3']);
  assert.equal(passed.size,12);
  assert.equal(finished.size,4);
+});
+
+test('Task 21 priority junctions: all Powell, Sacramento and Bush crossings only',()=>{
+ for(let col=0;col<=6;col++)for(let row=0;row<=10;row++)assert.equal(priorityPedestrianCrossing(col+':'+row),col===1||row===1||row===4);
+ assert.equal(priorityPedestrianCrossing('3.4:4'),true);assert.equal(priorityPedestrianCrossing('3.4:5'),false);
 });
 
 test('NPC queue uses eight stable randomized 2–3 ft spacing variants along the approach',()=>{
