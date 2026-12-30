@@ -8,7 +8,7 @@ import {park,parkLot,addPark} from './clay-park.js';
 import {addMarketWallArt} from './market-wall-art.js';
 import {createMarketTV} from './market-tv.js';
 import {isClayTVLot,clayTVMount,hideClayTVWindow,intersectsClayTV,createClayTV} from './clay-tv.js';
-import {createWaymoTV} from './waymo-tv.js?v=screen-housing-fit13e';
+import {createWaymoTV} from './waymo-tv.js?v=screen-housing-fit13e-world-mirror';
 import {createMarketChess,marketChessPlacement} from './market-chess-table.js';
 import {createNewCharacters} from './task21-new-characters.js';
 import {createCyberTrio} from './task21-cyber-trio.js';
