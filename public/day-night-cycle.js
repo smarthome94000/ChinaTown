@@ -126,7 +126,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   // Force fresh world matrices for the small celestial rig on every rendered frame.
   sky.updateMatrixWorld(true);
   gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
-  for(const mat of busLights)mat.emissiveIntensity=(mat.userData.busNightIntensity??3)*s.lamps;
+  for(const mat of busLights)mat.emissiveIntensity=(mat.userData.busNightIntensity??BUS_EXTERIOR_NIGHT_INTENSITY)*s.lamps;
   if(s.night!==prevNight){prevNight=s.night;onNight(s.night);}
   return {mode,time:t,night:s.night,skyAngleDegrees:(orbit.progress%1)*360,label:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
  }
@@ -135,8 +135,12 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
 }
 // Cabin lighting is an inexpensive local emissive fill rather than world-space
 // point lights, so it stays inside the vehicles and does not light the street.
-export const BUS_CABIN_FIXTURE_INTENSITY=.50;
-export const BUS_CABIN_FILL_INTENSITY=.28;
+export const BUS_EXTERIOR_NIGHT_INTENSITY=3;
+export const BUS_CABIN_BRIGHTNESS_RATIO=.75;
+// Cabin fixtures reach three quarters of the exterior night-lamp intensity;
+// retain the gentler 56% indirect fill so surfaces stay less bright than fixtures.
+export const BUS_CABIN_FIXTURE_INTENSITY=BUS_EXTERIOR_NIGHT_INTENSITY*BUS_CABIN_BRIGHTNESS_RATIO;
+export const BUS_CABIN_FILL_INTENSITY=BUS_CABIN_FIXTURE_INTENSITY*.56;
 const BUS_CABIN_FILL_NAMES=new Set(['Blue fabric seats','Non-slip floor','Interior walls']);
 export function addBusCabinLights(T,bus){
  const articulated=bus.name==='Task 49 articulated trolleybus';
