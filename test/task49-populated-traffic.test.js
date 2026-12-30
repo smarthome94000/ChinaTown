@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fleetPlan,cityBusFleetPlan,trafficPose} from '../public/traffic.js';
+import {fleetPlan,cityBusFleetPlan,articulatedBusFleetPlan,trafficPose} from '../public/traffic.js';
 import {createCrossingController,carsOverlap,carHitsPerson,NPC_GAPS_FT,priorityPedestrianCrossing} from '../public/task26-crossings.js';
 import {trioRoster,trioPose} from '../public/task21-cyber-trio.js';
 import {cityRoster,advanceStreetWalkers} from '../public/task21-pedestrian-roster.js';
@@ -9,8 +9,8 @@ import {newCharacterRoster,advanceNewCharacter} from '../public/task21-new-chara
 import {createLongWalker,advanceProtectedLongWalker} from '../public/long-walker.js';
 import {kingRoutes,kingPose} from '../public/king-routes.js';
 const rng=()=>{let x=42;return ()=>((x=Math.imul(x,1664525)+1013904223|0)>>>0)/4294967296;};
-test('Task 49 two buses plus 48-car network and populated pedestrian routes avoid overlap for five simulated minutes',()=>{
- const cars=[...fleetPlan(),...cityBusFleetPlan()],c=createCrossingController(cars,rng()),random=rng(),trio=trioRoster(),street=cityRoster([],random),blocks=[...makeBlueWalkers(random),...makeAdditionalWalkers(random)],newChars=newCharacterRoster([],random),long=createLongWalker(random),kings=kingRoutes().map(route=>({route}));
+test('Task 49 six buses plus 48-car network and populated pedestrian routes avoid overlap for five simulated minutes',()=>{
+ const cars=[...fleetPlan(),...cityBusFleetPlan(),...articulatedBusFleetPlan()],c=createCrossingController(cars,rng()),random=rng(),trio=trioRoster(),street=cityRoster([],random),blocks=[...makeBlueWalkers(random),...makeAdditionalWalkers(random)],newChars=newCharacterRoster([],random),long=createLongWalker(random),kings=kingRoutes().map(route=>({route}));
  let waits=0,total=0,lowest=Infinity;const moved=cars.map(()=>0);
  for(let i=0;i<6000;i++){
   c.begin();
@@ -29,5 +29,5 @@ test('Task 49 two buses plus 48-car network and populated pedestrian routes avoi
   waits+=street.filter(a=>a.crossingState==='waiting').length+trio.filter(a=>a.crossingState==='waiting').length;
  }
  lowest=Math.min(...moved);console.log({waits,total,lowest});
- assert.ok(waits>0);assert.ok(lowest>100,'car stalled indefinitely');for(const d of moved.slice(-2))assert.ok(d>350,'bus stalled indefinitely');
+ assert.ok(waits>0);assert.ok(lowest>100,'car stalled indefinitely');for(const d of moved.slice(-6))assert.ok(d>350,'bus stalled indefinitely');
 });
