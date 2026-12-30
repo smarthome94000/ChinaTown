@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {fleetPlan,waymoLaneOffset,trafficPose} from '../public/traffic.js';
+import {fleetPlan,waymoLaneOffset,trafficPose,waymoRoad} from '../public/traffic.js';
 import {nsRules,roadAtRow} from '../public/road-rules.js';
 import {STEP_X,STEP_Z} from '../public/layout.js';
 test('Task 13 lane centers counted from the driver left for all road types',()=>{
@@ -11,12 +11,12 @@ test('Task 13 lane centers counted from the driver left for all road types',()=>
  assert.equal(waymoLaneOffset({half:8,lanes:4,directions:['north','south']}),2);
  assert.equal(waymoLaneOffset({half:8,lanes:4,directions:['east','west']}),2);
 });
-test('all straight legs of both Waymo routes follow the selected lane in world coordinates',()=>{
+test('all straight legs of all active Waymo routes follow the selected lane in world coordinates',()=>{
  const routes=[...new Set(fleetPlan().map(c=>c.route))];
  const seen=new Set();
  for(const route of routes){
   for(let i=0;i<route.legs.length;i++){
-   const leg=route.legs[i],road=leg.axis==='ns'?nsRules[leg.index]:roadAtRow(leg.index);
+   const leg=route.legs[i],road=waymoRoad(leg.axis,leg.index);
    const seg=route.segments[17*i+16];
    const p=trafficPose(route,seg.start+seg.l*.5);
    const lateral=leg.axis==='ns'?(p.x-leg.index*STEP_X)*(leg.direction==='north'?1:-1):(p.z+leg.index*STEP_Z)*(leg.direction==='east'?1:-1);

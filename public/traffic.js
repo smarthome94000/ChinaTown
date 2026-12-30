@@ -1,5 +1,5 @@
 import {BUSH_Z,STEP_X,STEP_Z,northSouth,eastWest} from './layout.js';
-import {nsRules,roadAtRow,allows} from './road-rules.js';
+import {nsRules,roadAtRow,allows,northSouthAlleys} from './road-rules.js';
 
 // Task 13: Waymo Long Route 2 (Kearny detour); world units are metres for route spacing.
 // Broadway and Jackson are joined by the legal southbound Stockton Street connector.
@@ -14,6 +14,17 @@ export const BLUE_WAYMO_WAYPOINTS=Object.freeze([
  [2,9],[2,4],[1,4],[1,1],[4,1],[4,9]
 ].map(p=>Object.freeze(p)));
 export const BLUE_WAYMO_COLOR='#a7cde2';
+export const PINK_WAYMO_COLOR='#ff4fa3';
+const walter=northSouthAlleys.find(a=>a.name==='Walter U Lum Place');
+const WALTER_COL=walter.x/STEP_X;
+// Route 1: three inner circuits. Route 2: four, reserved for future assignments.
+function pinkNodes(circuits){
+ const inner=[[4,6],[WALTER_COL,6],[WALTER_COL,5],[4,5],[4,6],[3,6],[3,7],[5,7],[5,4],[4,4]];
+ return Object.freeze([[1,1],[4,1],...Array.from({length:circuits},()=>inner).flat(),[4,6],[2,6],[2,4],[1,4]].map(p=>Object.freeze([...p])));
+}
+export const PINK_WAYMO_ROUTE_1=pinkNodes(3);
+export const PINK_WAYMO_ROUTE_2=pinkNodes(4);
+export function waymoRoad(axis,index){return axis==='ns'?(nsRules[index]??northSouthAlleys.find(a=>Math.abs(a.x-index*STEP_X)<1e-7)):roadAtRow(index);}
 export const METRES_PER_MILE=1609.344;
 const RADIUS=4,SPEED=8;
 // Alternate white with turquoise and blue, repeating the requested 20/10/10 mix.
@@ -37,9 +48,10 @@ export function waymoRoute(nodes=WAYMO_WAYPOINTS){
   if((c===nc)===(r===nr))throw Error('Disconnected Waymo route');
   const axis=c===nc?'ns':'ew',index=axis==='ns'?c:r;
   const direction=axis==='ns'?(nr>r?'north':'south'):(nc>c?'east':'west');
-  const road=axis==='ns'?nsRules[index]:roadAtRow(index);
-  if(!allows(road,direction))throw Error('Illegal Waymo route: '+(axis==='ns'?northSouth[index]:eastWest[index])+' '+direction);
-  return {axis,index,direction,laneOffset:waymoLaneOffset(road)};
+  const road=waymoRoad(axis,index);
+  const name=road?.name??(axis==='ns'?northSouth[index]:eastWest[index]);
+  if(!road||!allows(road,direction)||(axis==='ns'&&road.name&&(Math.min(r,nr)<road.southRow||Math.max(r,nr)>road.northRow)))throw Error('Illegal Waymo route: '+name+' '+direction);
+  return {axis,index,direction,name,laneOffset:waymoLaneOffset(road)};
  });
  const points=[];
  nodes.forEach(([c,r],i)=>{
@@ -60,10 +72,10 @@ export function waymoRoute(nodes=WAYMO_WAYPOINTS){
 }
 
 export function fleetPlan(){
- const route=waymoRoute(),blueRoute=waymoRoute(BLUE_WAYMO_WAYPOINTS);
+ const route=waymoRoute(),blueRoute=waymoRoute(BLUE_WAYMO_WAYPOINTS),pinkRoute=waymoRoute(PINK_WAYMO_ROUTE_1);
  // Pick physically separated mid-block starts even where routes share lanes.
  const placed=[],candidates=new Map();
- for(const path of [route,blueRoute]){
+ for(const path of [route,blueRoute,pinkRoute]){
   const slots=[];
   for(let distance=0;distance<path.length;distance+=4){
    const p=trafficPose(path,distance);
@@ -71,8 +83,8 @@ export function fleetPlan(){
   }
   candidates.set(path,slots);
  }
- return Array.from({length:40},(_,n)=>{
-  const color=paint[n%paint.length],path=color===BLUE_WAYMO_COLOR?blueRoute:route;
+ return Array.from({length:46},(_,n)=>{
+  const color=n<40?paint[n%paint.length]:n<44?PINK_WAYMO_COLOR:'#f4f4f1',path=n>=40?pinkRoute:color===BLUE_WAYMO_COLOR?blueRoute:route;
   let best=null,score=-1;
   for(const p of candidates.get(path)){
    let nearest=Infinity;
@@ -86,7 +98,7 @@ export function fleetPlan(){
 export function clearStart(p){
  const x=Math.abs(p.x-Math.round(p.x/STEP_X)*STEP_X);
  const z=Math.abs(p.z-Math.round(p.z/STEP_Z)*STEP_Z);
- return Math.abs(p.z-BUSH_Z)>20&&Math.max(x,z)>28;
+ return Math.abs(p.z-BUSH_Z)>20&&Math.max(x,z)>28&&!northSouthAlleys.some(a=>[a.southRow,a.northRow].some(r=>Math.abs(p.x-a.x)<16&&Math.abs(p.z+r*STEP_Z)<16));
 }
 export function trafficPose(route,distance){
  const s=((distance%route.length)+route.length)%route.length;

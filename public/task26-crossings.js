@@ -1,6 +1,6 @@
 import {trafficPose,clearStart} from './traffic.js';
 import {STEP_X,STEP_Z,COLS,ROWS} from './layout.js';
-import {nsRules,ewRules,commercial,alleyAtPosition} from './road-rules.js';
+import {nsRules,ewRules,commercial,alleyAtPosition,northSouthAlleys} from './road-rules.js';
 
 // Game-only collision footprint based on the existing 4.54m x 2.2m Waymo mesh.
 const L=2.32,W=1.15,P=.42;
@@ -26,20 +26,28 @@ export function inRoad(p,pad=.55){
 // Painted stripes extend 3.2 m beyond the curb. Reserve the front half
 // of the vehicle and six feet before the first stripe on each approach.
 const STOP_OFFSET=3.2+L+6*.3048;
+const alleysAtRow=r=>northSouthAlleys.filter(a=>r===a.northRow||r===a.southRow);
 function approachDistance(p){
  const c=Math.round(p.x/STEP_X),r=Math.round(-p.z/STEP_Z);
  if(c<0||c>COLS||r<0||r>ROWS)return Infinity;
  const x=p.x-c*STEP_X,z=p.z+r*STEP_Z;
  // Turns start inside the junction. Only brake on the inbound straight.
- if(Math.abs(Math.sin(p.yaw))>.9&&Math.abs(z)<=ewRules[r].half&&x*Math.sin(p.yaw)>0)
-  return Math.abs(x)-nsRules[c].half-STOP_OFFSET;
- if(Math.abs(Math.cos(p.yaw))>.9&&Math.abs(x)<=nsRules[c].half&&z*Math.cos(p.yaw)>0)
+ if(Math.abs(Math.sin(p.yaw))>.9&&Math.abs(z)<=ewRules[r].half){
+  const sign=Math.sin(p.yaw),gaps=[];
+  if(x*sign>0)gaps.push(Math.abs(x)-nsRules[c].half-STOP_OFFSET);
+  for(const a of alleysAtRow(r)){const ax=p.x-a.x;if(ax*sign>0&&Math.abs(ax)<40)gaps.push(Math.abs(ax)-a.half-STOP_OFFSET);}
+  // Do not brake for a stopped line already behind the front of this vehicle.
+  if(gaps.length)return Math.min(...gaps.filter(v=>v>=0),Infinity);
+ }
+ if(Math.abs(Math.cos(p.yaw))>.9&&z*Math.cos(p.yaw)>0&&(Math.abs(x)<=nsRules[c].half||alleysAtRow(r).some(a=>Math.abs(p.x-a.x)<=a.half)))
   return Math.abs(z)-ewRules[r].half-STOP_OFFSET;
  return Infinity;
 }
 function junction(p){
  const c=clamp(Math.round(p.x/STEP_X),0,COLS),r=clamp(Math.round(-p.z/STEP_Z),0,ROWS);
- return Math.abs(p.x-c*STEP_X)<nsRules[c].half+STOP_OFFSET&&Math.abs(p.z+r*STEP_Z)<ewRules[r].half+STOP_OFFSET?c+':'+r:null;
+ if(Math.abs(p.z+r*STEP_Z)>=ewRules[r].half+STOP_OFFSET)return null;
+ for(const a of alleysAtRow(r))if(Math.abs(p.x-a.x)<a.half+STOP_OFFSET)return a.x/STEP_X+':'+r;
+ return Math.abs(p.x-c*STEP_X)<nsRules[c].half+STOP_OFFSET?c+':'+r:null;
 }
 function pose(c,d=0){return trafficPose(c.route,c.distance+d);}
 const close=(a,b,r)=>Math.abs(a.x-b.x)<r&&Math.abs(a.z-b.z)<r;
