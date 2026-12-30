@@ -861,7 +861,7 @@ const crossingController=createCrossingController(cars);
  {
   const finish=color=>new T.MeshStandardMaterial({color,roughness:.76});
   const shell=finish('#242c36'),cloth=finish('#969da4'),pad=finish('#616b77'),
-   trim=finish('#d4d2c9'),belt=finish('#195dce'),rubber=finish('#151921'),release=finish('#dc4539');
+   trim=finish('#d4d2c9'),rubber=finish('#151921'),release=finish('#dc4539');
   const glass=new T.MeshBasicMaterial({color:'#abe1ec'});
   const shapes=new Map();
   // Project subdivided edges onto a rounded core, sharing geometry across seats.
@@ -914,7 +914,6 @@ const crossingController=createCrossingController(cars);
    part('Seat shell',shell,.60,.56,.135,x,.939,.294,.065,-.14);
    part('Seat pad',cloth,.56,.51,.135,x,.96,.222,.065,-.14);
    part('Headrest',cloth,.302,.249,.155,x,1.303,.344,.071,-.09);
-   part('Shoulder belt',belt,.042,.485,.023,x+s*.248,.96,.15,.009,-.14);
    display(s<0?1:2,x,1.013,.382,.337);
   }
   for(const s of [-1,0,1]){
@@ -924,7 +923,6 @@ const crossingController=createCrossingController(cars);
    part('Upholstered insert',cloth,.397,.444,.078,x,.973,1.249,.037,-.12);
    part('Headrest',pad,.292,s?.224:.161,.149,x,s?1.337:1.303,1.369,.064);
    if(s){
-    part('Blue webbing',belt,.041,.521,.017,x+s*.211,.994,1.207,.008,-.12);
     part('Buckle',rubber,.06,.066,.061,s*.30,.746,1.167);
     part('Release',release,.041,.011,.033,s*.30,.78,1.167);
    }
