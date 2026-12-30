@@ -1084,7 +1084,7 @@ $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('
 const dayNight=createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busCycleLights,on=>{
  night=on;setWindowLights(night);waymoLights.setNight(night);parkVRChess?.setNight(night);
 });
-$('light').title='Cycle automatic time, fixed daylight, fixed night';
+$('light').title='Cycle automatic time, fixed daylight lighting, fixed night lighting; sky always rotates';
 $('light').onclick=()=>dayNight.cycle();
 function showPanel(content){document.exitPointerLock?.();pressed.clear();$('panelContent').replaceChildren(content);$('panel').hidden=false;}
 function closePanel(){$('panel').hidden=true;}
@@ -1610,9 +1610,11 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  clayTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  waymoTV.update(camera,!!riding&&riding.kind!=='bus'&&!renderer.xr.isPresenting);
  if(parkChessHold?.controller)parkChessDrag(null,parkChessHold.controller);
- const cycleState=dayNight.update(performance.now(),viewCamera,mode==='orbit'?cityCenter:pos);
+ const cycleState=dayNight.update(performance.now(),viewCamera,mode==='orbit'?cityCenter:pos,{cityView:mode==='orbit'});
  parkPigeons.update(dt,mode==='orbit'?null:pos,cycleState.night);
  if($('light').textContent!==cycleState.label)$('light').textContent=cycleState.label;
+ const skyAngle=cycleState.skyAngleDegrees.toFixed(1),skyTitle='Sky rotation: '+skyAngle+'° · Cycle automatic time, fixed daylight lighting, fixed night lighting';
+ if($('light').title!==skyTitle)$('light').title=skyTitle;
  if(riding?.kind==='bus')waymoLights.update(viewCamera,crossingController.people(),null,streetTime);
  else waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
