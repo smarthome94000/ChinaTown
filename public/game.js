@@ -34,8 +34,8 @@ import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,facadeSetback,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH,commercialGapFootprint} from './road-rules.js';
-import {fleetPlan,cityBusFleetPlan,trafficPose} from './traffic.js';
-import {loadCityBus,BUS_SEATS,busCurbPoint,canBoardBus} from './city-bus.js';
+import {fleetPlan,cityBusFleetPlan,articulatedBusFleetPlan,trafficPose} from './traffic.js';
+import {loadCityBus,loadArticulatedBus,BUS_SEATS,ARTICULATED_BUS_SEATS,busCurbPoint,canBoardBus} from './city-bus.js';
 import {createCrossingController,carHitsPerson,inRoad} from './task26-crossings.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LION_Z,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
@@ -836,8 +836,8 @@ const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name,spec.wrap),p=
 // Load failure must never interrupt the existing neighborhood.
 const busCycleLights=[];
 try{
- for(const spec of cityBusFleetPlan()){
-  const g=await loadCityBus(),p=trafficPose(spec.route,spec.distance);
+ for(const spec of [...cityBusFleetPlan(),...articulatedBusFleetPlan()]){
+  const g=await (spec.variant==='articulated'?loadArticulatedBus():loadCityBus()),p=trafficPose(spec.route,spec.distance);
   busCycleLights.push(...addBusCycleLights(T,g));
   g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;scene.add(g);cars.push({...spec,g});
  }
@@ -983,7 +983,7 @@ const crossingController=createCrossingController(cars);
   if(exitRequested){const p=pickRideExit(c);if(p){c.g.visible=true;rideCabin.visible=false;busSeatPanel.hidden=true;riding=null;exitRequested=false;pos.set(p.x,0,p.z);yaw=c.g.rotation.y;pitch=0;pressed.clear();touch.clear();mode='first';setView();updateVRButton();return;}}
   const a=c.g.rotation.y+rideYaw;
   const isBus=c.kind==='bus';
-  const [seatLabel,sx,sy,sz]=(isBus?BUS_SEATS:rideSeats)[rideSeat];
+  const [seatLabel,sx,sy,sz]=(isBus?(c.variant==='articulated'?ARTICULATED_BUS_SEATS:BUS_SEATS):rideSeats)[rideSeat];
   busSeatPanel.hidden=!isBus||!$('panel').hidden;
   if(isBus)busSeatButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===rideSeat)));
   const seat=new T.Vector3(sx,sy,sz).applyAxisAngle(new T.Vector3(0,1,0),c.g.rotation.y).add(c.g.position);
@@ -1586,7 +1586,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  futureMen?.update(dt,viewCamera,crossingController);
  updateKings?.(dt,viewCamera,crossingController);
  crossingController.advance(dt);
- for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;if(c.kind==='bus')c.g.visible=c===riding||!(c.warpRemaining>0);}
+ for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;if(c.kind==='bus')c.g.visible=c===riding||!(c.warpRemaining>0||c.warpTargetDistance!=null);}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(riding){near=null;updateRide();}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back'))-(padEnabled?pad.moveY:0),s=Number(active('right'))-Number(active('left'))+(padEnabled?pad.moveX:0),spd=(active('run')||(padEnabled&&pad.run)?7:3.7)*dt/Math.max(1,Math.hypot(f,s));let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
