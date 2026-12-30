@@ -24,9 +24,16 @@ export function sampleTime(t){
  const a=KEYFRAMES[i],b=KEYFRAMES[i+1],u=(t-a[0])/(b[0]-a[0]),w=u*u*(3-2*u);
  return {a,b,w,night:isNight(t),ambient:a[4]+(b[4]-a[4])*w,direct:a[5]+(b[5]-a[5])*w,exposure:a[6]+(b[6]-a[6])*w,lamps:a[7]+(b[7]-a[7])*w};
 }
-export function solarDirection(t){
- const angle=(wrapTime(t)-.25)*Math.PI*2;
- return {x:Math.cos(angle),y:Math.sin(angle)*.88,z:Math.sin(angle)*.475};
+// World axes: east +X, north -Z. Tilt the noon orbit 30 degrees toward NE.
+export const SKY_TILT=Math.PI/6;
+export const SKY_TILT_VARIATION=4*Math.PI/180;
+// Smoothly alternate between 26 and 34 degrees every two-hour revolution.
+export const skyTiltAt=elapsed=>SKY_TILT-SKY_TILT_VARIATION*Math.cos(Math.PI*elapsed/DAY_LENGTH_SECONDS);
+const NE=Math.SQRT1_2;
+export const skyRotation=t=>(wrapTime(t)-.25)*Math.PI*2;
+export function solarDirection(t,tilt=SKY_TILT){
+ const angle=skyRotation(t),h=Math.cos(angle),v=Math.sin(angle),side=Math.sin(tilt);
+ return {x:NE*(h+side*v),y:Math.cos(tilt)*v,z:NE*(h-side*v)};
 }
 // Sky geometry follows the observer and lives inside the camera far plane;
 // it is world-space 3D geometry, not a screen overlay, including in WebXR.
@@ -36,24 +43,31 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  const disk=(color,r)=>{const m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshBasicMaterial({color,fog:false,toneMapped:false,depthWrite:false,transparent:true}));m.renderOrder=2;sky.add(m);return m;};
  const sunDisk=disk(0xffe2a5,11),moonDisk=disk(0xe2edff,9);
  const xyz=[];let seed=162;const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
- for(let i=0;i<650;i++){const y=random(),a=random()*Math.PI*2,r=Math.sqrt(1-y*y);xyz.push(1800*r*Math.cos(a),1800*y,1800*r*Math.sin(a));}
+ for(let i=0;i<1300;i++){const y=random()*2-1,a=random()*Math.PI*2,r=Math.sqrt(1-y*y);xyz.push(1800*r*Math.cos(a),1800*y,1800*r*Math.sin(a));}
  const starGeo=new T.BufferGeometry();starGeo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
  const stars=new T.Points(starGeo,new T.PointsMaterial({color:0xd8e4ff,size:2.5,transparent:true,opacity:0,depthWrite:false,fog:false,toneMapped:false}));sky.add(stars);
  const c0=new T.Color(),c1=new T.Color(),dir=new T.Vector3(),eye=new T.Vector3();
+ // Normal of the same tilted celestial orbit; rotate the star sphere as one rig.
+ const skyAxis=new T.Vector3(),tiltAxis=new T.Vector3(NE,0,NE),tiltAdjustment=new T.Quaternion();
  const blend=(dst,a,b,w)=>dst.copy(c0.setHex(a)).lerp(c1.setHex(b),w);
  const epoch=performance.now();let mode='auto',prevNight=null;
  function update(now,camera,focus){
-  const t=effectiveTime(mode,Math.max(0,(now-epoch)/1000)),s=sampleTime(t),{a,b,w}=s;
+  const elapsed=Math.max(0,(now-epoch)/1000),t=effectiveTime(mode,elapsed),s=sampleTime(t),{a,b,w}=s;
+  const tilt=mode==='auto'?skyTiltAt(elapsed):SKY_TILT;
   blend(scene.background,a[1],b[1],w);scene.fog.color.copy(scene.background);
   blend(hemi.color,a[2],b[2],w);blend(sun.color,a[3],b[3],w);
   hemi.intensity=s.ambient;sun.intensity=s.direct;renderer.toneMappingExposure=s.exposure;
-  const d=solarDirection(t);dir.set(d.x,d.y,d.z).normalize();
+  const d=solarDirection(t,tilt);dir.set(d.x,d.y,d.z).normalize();
   sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(dir,s.night?-360:360);
   camera.getWorldPosition(eye);sky.position.copy(eye);
   sunDisk.position.copy(dir).multiplyScalar(1600);moonDisk.position.copy(dir).multiplyScalar(-1600);
   sunDisk.visible=d.y>=0;moonDisk.visible=d.y<0;
   stars.material.opacity=s.lamps*Math.max(0,Math.min(1,-d.y*5));stars.visible=stars.material.opacity>.01;
   galaxy.material.opacity=stars.material.opacity;galaxy.visible=stars.visible;
+  skyAxis.set(-NE*Math.cos(tilt),Math.sin(tilt),NE*Math.cos(tilt));
+  tiltAdjustment.setFromAxisAngle(tiltAxis,SKY_TILT-tilt);
+  galaxy.quaternion.setFromAxisAngle(skyAxis,skyRotation(t)).multiply(tiltAdjustment);
+  stars.quaternion.copy(galaxy.quaternion);
   gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
   for(const mat of busLights)mat.emissiveIntensity=3*s.lamps;
   if(s.night!==prevNight){prevNight=s.night;onNight(s.night);}
