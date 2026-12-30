@@ -113,7 +113,7 @@ test('AI winner and draw restart, and new matches restore all four teams and cho
 
 test('AI keeps running after leaving the chess view until paused or player mode changes',()=>{
  const table=readFileSync('public/park-vr-chess-table.js','utf8');
- assert.match(table,/setActive\(on\)\{if\(on\|\|humans===0\)schedule\(\);else clearTimeout\(timer\)\}/);
+ assert.match(table,/setActive\(on\)\{if\(humans===0\)return;if\(on\)schedule\(\);else\{clearTimeout\(timer\);timer=null;\}\}/);
  assert.doesNotMatch(table,/!viewActive/);
 });
 test('mouse drag on empty space and right stick look remain available in park chess',()=>{
