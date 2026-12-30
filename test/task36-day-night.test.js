@@ -1,0 +1,7 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DAY_LENGTH_SECONDS,timeAt,formatClock,isNight,effectiveTime,nextMode,sampleTime,solarDirection} from '../public/day-night-cycle.js';
+test('two real hours equal one game day',()=>{assert.equal(DAY_LENGTH_SECONDS,7200);assert.equal(formatClock(timeAt(0)),'06:00');assert.equal(formatClock(timeAt(1800)),'12:00');assert.equal(formatClock(timeAt(3600)),'18:00');assert.equal(formatClock(timeAt(5400)),'00:00');assert.equal(formatClock(timeAt(7200)),'06:00');});
+test('night and manual overrides are consistent',()=>{assert.equal(isNight(.25),false);assert.equal(isNight(.75),true);assert.equal(isNight(0),true);assert.equal(nextMode('auto'),'day');assert.equal(nextMode('day'),'night');assert.equal(nextMode('night'),'auto');assert.equal(effectiveTime('night',1800),0);assert.equal(effectiveTime('day',7200),.5);});
+test('lighting interpolates continuously at midnight',()=>{const a=sampleTime(1-1e-8),b=sampleTime(0);assert.ok(Math.abs(a.ambient-b.ambient)<1e-5);assert.ok(Math.abs(a.exposure-b.exposure)<1e-5);assert.ok(sampleTime(.5).direct>sampleTime(0).direct);assert.equal(sampleTime(.5).lamps,0);assert.equal(sampleTime(0).lamps,1);});
+test('solar arc rises east, culminates and sets west',()=>{assert.ok(solarDirection(.25).x>.99);assert.ok(solarDirection(.5).y>.8);assert.ok(solarDirection(.75).x<-.99);assert.ok(solarDirection(0).y<-.8);});
