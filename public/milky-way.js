@@ -9,8 +9,13 @@ export function makeMilkyWayPixels(width=GALAXY_WIDTH,height=GALAXY_HEIGHT){
  const nx=.88,ny=.22,nz=.42,ln=Math.hypot(nx,ny,nz);
  const warp=(x,y,z,k)=>Math.sin(k*(x*1.7+y*2.3-z*1.1)+.7*Math.sin(k*(z+y)))*
  Math.sin(k*(z*2.7+x*.8+y*.6)+1.3)*.5+.5;
- for(let v=0;v<height;v++){
-  const alt=(v/(height-1)-.5)*Math.PI,y=Math.sin(alt),r=Math.cos(alt);
+ // Generate the original upper hemisphere first (same seed, sample order and pixels).
+ // Then extend the sphere below the horizon without altering the established panorama.
+ const lower=Math.floor(height/2),upper=height-lower;
+ for(let row=0;row<height;row++){
+  const above=row<upper,v=above?lower+row:height-1-row;
+  const alt=above?row/Math.max(1,upper-1)*Math.PI/2:-(row-upper)/Math.max(1,lower-1)*Math.PI/2;
+  const y=Math.sin(alt),r=Math.cos(alt);
   for(let u=0;u<width;u++){
    const a=u/width*tau,x=r*Math.cos(a),z=r*Math.sin(a),i=(v*width+u)*4;
    const lat=(nx*x+ny*y+nz*z)/ln,d=Math.abs(lat);
