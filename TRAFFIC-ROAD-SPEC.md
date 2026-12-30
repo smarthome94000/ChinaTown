@@ -51,3 +51,6 @@ Six additional Waymos circulate exclusively on Pink Route 1: four bright candy p
 
 ### Candy-festival wrap pair
 Two additional candy-pink vehicles (Waymo 47–48) join Route 1, with original smiling wrapped-candy characters, stars, dots, lollipop swirls and pastel ribbon graphics applied directly to the existing body sides. Four solid bright candy-pink and two additional white Waymos remain on Route 1. Total fleet: 48 (22 white, 10 turquoise, 10 light blue, 6 pink including 2 wrapped). Route 2 is still reserved. No third-party character artwork or altered collision body.
+
+### Task 13 checkpoint — December 29, 2026
+The final 48-car configuration was published in commit `db2b9067d6bfc4a412c4c851c6d608cc88bc4a24`. The five-minute shared-traffic simulation reported no detected collisions and the deployment test run reported 162 passing tests. Pink Route 1 carries exactly eight cars (four solid bright candy-pink, two white, two candy-wrap pink); Pink Route 2 remains intentionally unassigned. The original 40 vehicles and their established routes are unchanged. See `public/traffic.js` and `public/candy-waymo-wrap.js` for current implementation.

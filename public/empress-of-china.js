@@ -18,8 +18,11 @@ export function modelEmpressOfChina(T,{box,rect,mesh,label,marketGlass},x,z,w,d)
   m.rotation.y=side*Math.PI/2;return m;
  };
  const circle=(radius)=>{const s=new T.Shape();s.absarc(0,0,radius,0,2*Math.PI,false);return s};
- const arch=(width,height)=>{const s=new T.Shape(),a=width/2,b=height/2;
-  s.moveTo(-a,-b);s.lineTo(a,-b);s.lineTo(a,b-a*.7);s.quadraticCurveTo(a,b,0,b);s.quadraticCurveTo(-a,b,-a,b-a*.7);s.closePath();return s;};
+ const archInto=(s,u,y,width,height)=>{const a=width/2,b=height/2;
+  s.moveTo(u-a,y-b);s.lineTo(u+a,y-b);s.lineTo(u+a,y+b-a*.7);s.quadraticCurveTo(u+a,y+b,u,y+b);s.quadraticCurveTo(u-a,y+b,u-a,y+b-a*.7);s.closePath();return s;};
+ const arch=(width,height)=>archInto(new T.Shape(),0,0,width,height);
+ const rectangleInto=(s,u,y,width,height)=>{const a=width/2,b=height/2;
+  s.moveTo(u-a,y-b);s.lineTo(u+a,y-b);s.lineTo(u+a,y+b);s.lineTo(u-a,y+b);s.closePath();return s;};
  const glazing=(side,u,y,width,height,off=.035,cols=8,rows=2)=>{
   face(side,u,y,width,height,.08,dark,off);
   face(side,u,y,width-.13,height-.13,.045,glass,off+.055);
@@ -76,7 +79,7 @@ export function modelEmpressOfChina(T,{box,rect,mesh,label,marketGlass},x,z,w,d)
  // Walter U Lum Place: circular openings in the two cream side towers.
  const rear=1,rad=Math.min(d*.075,1.28),ys=[5.6,9.0,12.4,15.8,19.2,22.6,25.7];
  const centers=[-d*.386,d*.386],wall=new T.Shape();
- wall.moveTo(-d/2,0);wall.lineTo(-doors.walter/2,0);wall.lineTo(-doors.walter/2,3.235);wall.lineTo(doors.walter/2,3.235);wall.lineTo(doors.walter/2,0);wall.lineTo(d/2,0);wall.lineTo(d/2,H);wall.lineTo(-d/2,H);wall.closePath();
+ wall.moveTo(-d/2,ceiling);wall.lineTo(d/2,ceiling);wall.lineTo(d/2,H);wall.lineTo(-d/2,H);wall.closePath();
  for(const u of centers)for(const y of ys){
   const hole=new T.Path();hole.absarc(u,y,rad,0,2*Math.PI,true);wall.holes.push(hole);
  }
@@ -103,18 +106,31 @@ export function modelEmpressOfChina(T,{box,rect,mesh,label,marketGlass},x,z,w,d)
   face(rear,u,by-1.29,bw+.16,.44,1.16,light,.49);
   for(const q of [-1,1])box(x+w/2+.43,by+.15,z-u+q*bw/2,.87,1.67,.06,glass);
  }
+ // Ground-floor rear glazing: keep the original arch architecture, but replace the
+ // former shutters and dense security grilles with the same tinted framed glass as Grant.
+ const rearDoorTop=3.235,rearWindowBottom=.36,archW=d*.163,archH=3.28,archY=2.0,
+  innerStart=doors.walter/2+.12,innerEnd=d*.29-.12,innerW=innerEnd-innerStart,
+  innerU=(innerStart+innerEnd)/2,innerH=rearDoorTop-rearWindowBottom,
+  innerY=rearWindowBottom+innerH/2;
+ const ground=new T.Shape();
+ ground.moveTo(-d/2,0);ground.lineTo(-doors.walter/2,0);ground.lineTo(-doors.walter/2,rearDoorTop);ground.lineTo(doors.walter/2,rearDoorTop);ground.lineTo(doors.walter/2,0);ground.lineTo(d/2,0);ground.lineTo(d/2,ceiling);ground.lineTo(-d/2,ceiling);ground.closePath();
+ for(const u of centers)ground.holes.push(archInto(new T.Path(),u,archY,archW,archH));
+ for(const s of [-1,1])ground.holes.push(rectangleInto(new T.Path(),s*innerU,innerY,innerW,innerH));
+ const groundPanel=plane(rear,ground,0,0,-.06,cream);
+ groundPanel.name='Empress rear ground-floor glazed openings';
  for(const u of centers){
-  plane(rear,arch(d*.185,3.9),u,1.95,-.045,shadow);
-  plane(rear,arch(d*.163,3.64),u,1.83,-.01,black);
-  for(let y=.35;y<3.43;y+=.15)face(rear,u,y,d*.15,.026,.045,steel,.025);
+  const trim=arch(d*.185,3.72);
+  trim.holes.push(archInto(new T.Path(),0,0,archW,archH));
+  plane(rear,trim,u,archY,-.045,shadow);
+  if(marketGlass)marketGlass(x+w/2-.16,archY,z-u,.20,archH+.10,archW+.10,{empress:true,frame:steel,bays:2,crossbar:1.45-archY});
+  else glazing(rear,u,archY,archW,archH,-.18,2,2);
  }
- // Existing central Walter doorway is permanently open; retain jambs outside the opening.
- for(const s of [-1,1])face(rear,s*(doors.walter/2+.06),1.65,.12,2.96,.16,steel,.025);
  for(const s of [-1,1]){
-  const u=s*d*.222,width=d*.195;
-  face(rear,u,1.56,width,3.04,.09,dark,.015);
-  for(let k=0;k<=12;k++)face(rear,u-width/2+k*width/12,1.56,.055,2.95,.06,steel,.075);
-  for(const y of [.20,1.35,2.95])face(rear,u,y,width,.07,.06,steel,.08);
+  const u=s*innerU;
+  if(marketGlass)marketGlass(x+w/2+.03,innerY,z-u,.20,innerH+.10,innerW+.10,{empress:true,frame:steel,bays:2,crossbar:1.45-innerY});
+  else glazing(rear,u,innerY,innerW,innerH,.01,2,2);
+  // Original central doorway dimensions and clear passage.
+  face(rear,s*(doors.walter/2+.06),1.65,.12,2.96,.16,steel,.025);
  }
  // Walter U Lum restaurant sign and its green backing removed for future replacement.
  cornice(rear,H-.12,d*.65,1.03);

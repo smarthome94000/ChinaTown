@@ -26,6 +26,8 @@ test('rear panel has fourteen circular cutouts, and all geometry is finite',()=>
  const {meshes,boxes,h}=build();
  const panel=meshes.find(m=>m.name.includes('circular-opening'));
  assert.ok(panel);assert.equal(panel.geometry.parameters.shapes.holes.length,14);
+ const ground=meshes.find(m=>m.name==='Empress rear ground-floor glazed openings');
+ assert.ok(ground);assert.equal(ground.geometry.parameters.shapes.holes.length,4);
  assert.equal(h,EMPRESS_HEIGHT);
  for(const m of meshes)for(const n of m.geometry.attributes.position.array)assert.ok(Number.isFinite(n));
  for(const b of boxes){assert.ok(b.slice(0,6).every(Number.isFinite));assert.ok(b.slice(3,6).every(n=>n>0));}
@@ -50,10 +52,12 @@ test('no green restaurant sign backing remains on Walter U Lum facade',()=>{
 test('the actual Task 39 B3 passage opens both small doorways and retains solid walls and framed tinted storefront panes',()=>{
  const plan=task39Plan(x,w,z-d/2,-5*80-11),b=plan.find(b=>b.id==='B3'),boxes=[],rects=[],panes=[];
  buildTask39(T,{box:(...p)=>boxes.push(p),rect:(X,Z,W,D)=>rects.push({x:X,z:Z,w:W,d:D}),mesh:(g,c,X,Y,Z)=>{const m=new T.Mesh(g);m.position.set(X,Y,Z);return m},label(){},pagodaTier(){},modelEmpressOfChina,marketGlass:(...p)=>panes.push(p)},plan);
- assert.equal(panes.length,2);
+ assert.equal(panes.length,6);
+ const frontPanes=panes.filter(p=>p[0]<b.x),rearPanes=panes.filter(p=>p[0]>b.x);
+ assert.equal(frontPanes.length,2);assert.equal(rearPanes.length,4);
  const posts=boxes.filter(p=>p[0]<b.x-b.w/2&&Math.abs(p[1]-(2.78+4.15)/2)<1e-8&&Math.abs(p[4]-(4.15-2.78))<1e-8&&p[6]==='#a1a6a2');
  assert.equal(new Set(posts.map(p=>p[2].toFixed(6))).size,13); // 12 upper panes
- for(const p of panes){assert.equal(p[6].empress,true);assert.equal(p[6].frame,'#a1a6a2');assert.equal(p[6].bays,4);assert.ok(Math.abs(p[1]+p[6].crossbar-1.45)<1e-8);}
+ for(const p of panes){assert.equal(p[6].empress,true);assert.equal(p[6].frame,'#a1a6a2');assert.equal(p[6].bays,p[0]<b.x?4:2);assert.ok(Math.abs(p[1]+p[6].crossbar-1.45)<1e-8);}
  for(let X=b.x-b.w/2-2;X<=b.x+b.w/2+2;X+=.1)assert.ok(!blocked(X,b.z,rects),String(X));
  for(const s of [-1,1]){
   assert.ok(blocked(b.x,b.z+s*(b.d/2-.1),rects));

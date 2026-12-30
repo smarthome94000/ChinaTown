@@ -86,3 +86,7 @@ The earlier ten-car/six-circuit configuration is superseded by the user-approved
 
 ### Additional block-style pedestrians — December 26, 2026
 The existing 90 walking pedestrians and eight shop clerks are retained. Added 30 more pedestrians: three instances of each of the ten saved GLB designs, with randomized sidewalk routes, starting positions, and walking speeds. Seven additional copies of the blue-jacket reference walk individually along the seven north–south streets, from the Sutter curb to the Vallejo curb and back without teleporting. Their starting positions and pace are staggered. Total: 127 walking pedestrians and eight clerks. The blue character uses the existing articulated block geometry and a pixel texture sampled from the provided turnaround; the original skin was not supplied in this session. All new figures use animated shoulder and hip pivots and shared instancing. No changes to traffic, shops, city geometry, player movement or VR controls.
+
+## December 29, 2026 — current task checkpoints
+- **Task 13 — Traffic / Waymos:** 48 autonomous cars; eight on Pink Route 1 (four bright candy-pink, two white, two original candy-themed wraps). Route 2 reserved. [Traffic specification](TRAFFIC-ROAD-SPEC.md).
+- **Task 39 — Empress Building (B3):** empty ground-floor passage Grant Avenue ↔ Walter U Lum Place, rebuilt medium-dark tinted storefront glazing on both sides, original small door openings and upper architecture, both restaurant names removed. [Task 39 implementation and follow-up](docs/task-39-empress-walkthrough-2026-12-29.md).
