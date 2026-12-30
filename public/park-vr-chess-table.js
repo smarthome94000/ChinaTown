@@ -120,10 +120,10 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
    else if(humans===0)state.draw=true;
    selected=null;legalIds=[];refresh();
    if(m||humans===0)schedule();
-  },400);
+  },3000+Math.floor(Math.random()*3001));
  }
- function choose(id){if(!id||state.winner!==null||state.draw)return;if(!started)started=true;if(!isHuman(state.turn)){schedule();return}if(selected&&legalIds.includes(id)){play(state,selected,id);selected=null;legalIds=[];refresh();schedule();return}selected=state.board[id]?.seat===state.turn?id:null;legalIds=selected?targets(state.board,selected):[];refresh()}
- refresh();schedule();return {panel,hud,name:'Park VR Chess',choose,setNight:glow.setNight,setViewAction(fn){viewAction=fn},setActive(on){if(on||humans===0)schedule();else clearTimeout(timer)},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
+ function choose(id){if(!id||state.winner!==null||state.draw)return;if(!started)started=true;if(!isHuman(state.turn))return;if(selected&&legalIds.includes(id)){play(state,selected,id);selected=null;legalIds=[];refresh();schedule();return}selected=state.board[id]?.seat===state.turn?id:null;legalIds=selected?targets(state.board,selected):[];refresh()}
+ refresh();schedule();return {panel,hud,name:'Park VR Chess',choose,setNight:glow.setNight,setViewAction(fn){viewAction=fn},setActive(on){if(humans===0)return;if(on)schedule();else{clearTimeout(timer);timer=null;}},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
   const objects=[surface,rugSurface,...Array.from(discs.values(),g=>g.children[0]),...Array.from(rugDiscs.values(),g=>g.children[0])];
   for(const hit of ray.intersectObjects(objects,false)){if(hit.object.userData.pointId)return {id:hit.object.userData.pointId,carpet:hit.object.parent.parent===rug};
    const carpet=hit.object===rugSurface;if(carpet&&hit.face?.normal.y<.99)continue;const local=(carpet?rug:root).worldToLocal(hit.point.clone());const id=boardPointAt(local.x,local.z,span);if(id)return {id,carpet};
