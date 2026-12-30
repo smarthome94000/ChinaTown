@@ -1,3 +1,4 @@
+import {makeMilkyWayDome} from './milky-way.js';
 // Task 36: one continuously advancing two-hour day, independent of physics dt.
 export const DAY_LENGTH_SECONDS=7200;
 export const wrapTime=t=>((t%1)+1)%1;
@@ -31,7 +32,8 @@ export function solarDirection(t){
 // it is world-space 3D geometry, not a screen overlay, including in WebXR.
 export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busLights,onNight){
  const sky=new T.Group();sky.name='Task 36 celestial sky';scene.add(sky);
- const disk=(color,r)=>{const m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshBasicMaterial({color,fog:false,toneMapped:false,depthWrite:false}));sky.add(m);return m;};
+ const galaxy=makeMilkyWayDome(T);sky.add(galaxy);
+ const disk=(color,r)=>{const m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshBasicMaterial({color,fog:false,toneMapped:false,depthWrite:false,transparent:true}));m.renderOrder=2;sky.add(m);return m;};
  const sunDisk=disk(0xffe2a5,11),moonDisk=disk(0xe2edff,9);
  const xyz=[];let seed=162;const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
  for(let i=0;i<650;i++){const y=random(),a=random()*Math.PI*2,r=Math.sqrt(1-y*y);xyz.push(1800*r*Math.cos(a),1800*y,1800*r*Math.sin(a));}
@@ -51,6 +53,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   sunDisk.position.copy(dir).multiplyScalar(1600);moonDisk.position.copy(dir).multiplyScalar(-1600);
   sunDisk.visible=d.y>=0;moonDisk.visible=d.y<0;
   stars.material.opacity=s.lamps*Math.max(0,Math.min(1,-d.y*5));stars.visible=stars.material.opacity>.01;
+  galaxy.material.opacity=stars.material.opacity;galaxy.visible=stars.visible;
   gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
   for(const mat of busLights)mat.emissiveIntensity=3*s.lamps;
   if(s.night!==prevNight){prevNight=s.night;onNight(s.night);}
