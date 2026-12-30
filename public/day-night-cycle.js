@@ -54,7 +54,8 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  const sky=new T.Group();sky.name='Task 36 celestial sky';scene.add(sky);
  const galaxy=makeMilkyWayDome(T);sky.add(galaxy);
  const disk=(color,r)=>{const m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshBasicMaterial({color,fog:false,toneMapped:false,depthWrite:false,transparent:true}));m.renderOrder=2;sky.add(m);return m;};
- const sunDisk=disk(0xffe2a5,11),moonDisk=disk(0xe2edff,9);
+ const sunDisk=disk(0xffe2a5,28),moonDisk=disk(0xe2edff,9);
+ sunDisk.name='Task 36 sun';moonDisk.name='Task 36 moon';
  const xyz=[];let seed=162;const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
  for(let i=0;i<1300;i++){const y=random()*(i<650?1:-1),a=random()*Math.PI*2,r=Math.sqrt(1-y*y);xyz.push(1800*r*Math.cos(a),1800*y,1800*r*Math.sin(a));}
  const starGeo=new T.BufferGeometry();starGeo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
@@ -64,29 +65,34 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  const skyAxis=new T.Vector3(),tiltAxis=new T.Vector3(NE,0,NE),tiltAdjustment=new T.Quaternion();
  const blend=(dst,a,b,w)=>dst.copy(c0.setHex(a)).lerp(c1.setHex(b),w);
  const epoch=performance.now(),orbitClock=createOrbitClock();let mode='auto',prevNight=null;
- function update(now,camera,focus){
+ function update(now,camera,focus,{cityView=false}={}){
   const elapsed=Math.max(0,(now-epoch)/1000),orbit=orbitClock.sample(elapsed);
   const t=mode==='day'?.5:mode==='night'?0:orbit.time,s=sampleTime(t),{a,b,w}=s;
   const tilt=mode==='auto'?skyTiltAt(orbit.progress*DAY_LENGTH_SECONDS):SKY_TILT;
   blend(scene.background,a[1],b[1],w);scene.fog.color.copy(scene.background);
   blend(hemi.color,a[2],b[2],w);blend(sun.color,a[3],b[3],w);
   hemi.intensity=s.ambient;sun.intensity=s.direct;renderer.toneMappingExposure=s.exposure;
+  const starPose=starOrientation(orbit),starTilt=starPose.tilt;
+  // Manual modes hold illumination only, never the celestial orbit.
   const d=solarDirection(t,tilt);dir.set(d.x,d.y,d.z).normalize();
   sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(dir,s.night?-360:360);
   camera.getWorldPosition(eye);sky.position.copy(eye);
+  const celestial=solarDirection(orbit.time,starTilt);dir.set(celestial.x,celestial.y,celestial.z).normalize();
   sunDisk.position.copy(dir).multiplyScalar(1600);moonDisk.position.copy(dir).multiplyScalar(-1600);
-  sunDisk.visible=d.y>=0;moonDisk.visible=d.y<0;
+  // Aerial view shows the full sphere; street view hides the disk below the horizon.
+  sunDisk.visible=cityView||celestial.y>=-0.018;moonDisk.visible=cityView||celestial.y<=0.006;
   stars.material.opacity=s.lamps*Math.max(0,Math.min(1,-d.y*5));stars.visible=stars.material.opacity>.01;
   galaxy.material.opacity=stars.material.opacity;galaxy.visible=stars.visible;
-  const starPose=starOrientation(orbit),starTilt=starPose.tilt;
   skyAxis.set(-NE*Math.cos(starTilt),Math.sin(starTilt),NE*Math.cos(starTilt));
   tiltAdjustment.setFromAxisAngle(tiltAxis,SKY_TILT-starTilt);
   galaxy.quaternion.setFromAxisAngle(skyAxis,starPose.angle).multiply(tiltAdjustment);
   stars.quaternion.copy(galaxy.quaternion);
+  // Force fresh world matrices for the small celestial rig on every rendered frame.
+  sky.updateMatrixWorld(true);
   gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
   for(const mat of busLights)mat.emissiveIntensity=3*s.lamps;
   if(s.night!==prevNight){prevNight=s.night;onNight(s.night);}
-  return {mode,time:t,night:s.night,label:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
+  return {mode,time:t,night:s.night,skyAngleDegrees:(orbit.progress%1)*360,label:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
  }
  scene.add(sun.target);
  return {update,cycle(){mode=nextMode(mode);return mode;},get mode(){return mode;}};
