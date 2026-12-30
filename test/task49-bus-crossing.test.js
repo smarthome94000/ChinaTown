@@ -12,14 +12,14 @@ test('bus disappears at the terminal, holds its safety footprint, then returns i
  }
  assert.ok(seen&&hidden>=15);assert.ok(bus.pose.x>0&&bus.actualSpeed>0);
 });
-test('two buses plus 48 Waymos complete a five-minute no-pedestrian simulation',()=>{
+test('four buses plus 48 Waymos complete a five-minute no-pedestrian simulation',()=>{
  const buses=cityBusFleetPlan(),bus=buses[0],cars=[...fleetPlan(),...buses],controller=createCrossingController(cars,seeded());
- let moved=0,secondMoved=0;const gaps=new Set();
+ const moved=buses.map(()=>0);const gaps=new Set();
  for(let i=0;i<6000;i++){
-  controller.begin();controller.advance(.05);moved+=bus.moved;secondMoved+=buses[1].moved;gaps.add(bus.stopGap);
+  controller.begin();controller.advance(.05);buses.forEach((b,i)=>moved[i]+=b.moved);gaps.add(bus.stopGap);
   for(const b of buses)assert.ok(cars.every(c=>c===b||!carsOverlap(c.pose,b.pose,0)));
  }
- assert.ok(moved>bus.route.length/2);assert.ok(secondMoved>bus.route.length/2);
+ assert.ok(moved.every(d=>d>bus.route.length/2),JSON.stringify(moved));
  assert.ok(gaps.size>1);
  assert.ok([...gaps].every(x=>x>=8*.3048&&x<=10*.3048));
 });
