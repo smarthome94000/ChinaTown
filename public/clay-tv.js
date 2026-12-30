@@ -1,3 +1,4 @@
+import {createWorldTVPublisher,worldYoutubeURL} from './world-media.js';
 import {youtubeId,screenTransform} from './market-tv.js';
 // South side of Clay, immediately west of Kearny: north-facing facade.
 export const isClayTVLot=(row,col,half,slot)=>row===4&&col===3&&half===1&&slot===2;
@@ -36,7 +37,8 @@ export function createClayTV(T,scene,renderer,mount){
  const media=new T.Mesh(new T.PlaneGeometry(mediaWidth,mediaHeight),new T.MeshBasicMaterial({color:0x050709,toneMapped:false}));media.position.z=.065;group.add(media);
  const video=document.createElement('video');video.playsInline=true;video.preload='metadata';video.style.cssText='position:fixed;left:-10000px;width:480px;height:270px';document.body.append(video);
  const tex=new T.VideoTexture(video);tex.colorSpace=T.SRGBColorSpace;
- const iframe=document.createElement('iframe');iframe.title='Clay Street YouTube TV';iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';
+ const publisher=createWorldTVPublisher('Clay Street TV');
+ let iframe=document.createElement('iframe');iframe.title='Clay Street YouTube TV';iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';
  iframe.style.cssText='position:absolute;left:0;top:0;width:640px;height:360px;border:0;transform-origin:0 0;visibility:hidden;pointer-events:none';renderer.domElement.parentElement.append(iframe);
  const controls=document.createElement('div');controls.className='clay-tv-controls';
  controls.innerHTML=`<style>
@@ -75,16 +77,16 @@ export function createClayTV(T,scene,renderer,mount){
   if(kind==='local'&&index>=0){const top=index*36,bottom=top+36;if(top<list.scrollTop)list.scrollTop=top;else if(bottom>list.scrollTop+CLAY_PC_VISIBLE_ROWS*36)list.scrollTop=bottom-CLAY_PC_VISIBLE_ROWS*36;}
   for(const s of ['[data-prev]','[data-next]','[data-pause]'])q(s).disabled=kind!=='local';
  }
- function stopPlayback(){attempt++;kind='off';iframe.removeAttribute('src');iframe.style.visibility='hidden';video.pause();video.removeAttribute('src');video.load();map(null);highlight();}
+ function stopPlayback(){attempt++;kind='off';iframe=publisher.detach(iframe);iframe.removeAttribute('src');iframe.style.visibility='hidden';video.pause();video.removeAttribute('src');video.load();map(null);highlight();}
  function off(){stopPlayback();status('TV off');}
  function local(i){
   if(i<0||i>=files.length)return;
-  if(kind==='youtube'){iframe.removeAttribute('src');iframe.style.visibility='hidden';}
-  index=i;kind='local';const token=++attempt;video.src=urls[i];map(tex);highlight();
+  if(kind==='youtube'){iframe=publisher.detach(iframe);iframe.removeAttribute('src');iframe.style.visibility='hidden';}
+  index=i;kind='local';const token=++attempt;video.src=urls[i];map(tex);publisher.local(tex,video);highlight();
   status('Playing '+files[i].name+' ('+(i+1)+'/'+files.length+')');video.play().catch(()=>{if(token===attempt)status('Playback could not start. Try browser-supported MP4 or WebM.');});
  }
  function step(n){if(kind!=='local'||!files.length)return;const next=pcPlaylistStep(index,files.length,n,q('[data-repeat]').checked);if(next!==null)local(next);else status(n<0?'Start of PC playlist':'End of PC playlist');}
- q('[data-youtube]').onclick=()=>{const src=youtubeVideo(q('[data-links]').value);if(!src){status('Enter one valid YouTube video link. Playlist links are not supported.');return;}stopPlayback();kind='youtube';iframe.src=src;status('YouTube video loaded. Some videos disallow embeds.');};
+ q('[data-youtube]').onclick=()=>{const src=youtubeVideo(q('[data-links]').value);if(!src){status('Enter one valid YouTube video link. Playlist links are not supported.');return;}stopPlayback();kind='youtube';iframe.src=worldYoutubeURL(src,location.origin);publisher.youtube(iframe,youtubeId(q('[data-links]').value));status('YouTube video loaded. Some videos disallow embeds.');};
  q('[data-pick]').onclick=()=>q('[data-files]').click();
  q('[data-files]').onchange=e=>{const selected=Array.from(e.target.files||[]);e.target.value='';if(!selected.length)return;stopPlayback();urls.forEach(u=>URL.revokeObjectURL(u));files=pcPlaylistFiles(selected);urls=files.map(f=>URL.createObjectURL(f));index=-1;renderPlaylist();local(0);if(selected.length>CLAY_PC_LIMIT)status('Loaded the first '+CLAY_PC_LIMIT+' videos. Playing '+files[0].name+' (1/'+files.length+').');};
  q('[data-prev]').onclick=()=>step(-1);q('[data-next]').onclick=()=>step(1);
