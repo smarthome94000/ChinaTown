@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {PYRAMID,isPyramidLot,buildTransamericaPyramid} from '../public/transamerica-pyramid.js';
+import {PYRAMID,PYRAMID_EFFECT_MOUNTS,isPyramidLot,buildTransamericaPyramid} from '../public/transamerica-pyramid.js';
 
 test('Transamerica occupies only the Montgomery/Sansome, Clay/Washington block',()=>{
  for(let r=0;r<10;r++)for(let c=0;c<6;c++)assert.equal(isPyramidLot(r,c),r===5&&c===5);
@@ -23,4 +23,22 @@ test('Pyramid reserves its block and follows night lighting without disrupting e
  assert.ok(g.includes('if(parkLot(row,col,k)||isPyramidLot(row,col))'));
  assert.ok(g.includes('const pyramid=buildTransamericaPyramid(T,scene,rect);'));
  assert.ok(g.includes('night=on;setWindowLights(night);waymoLights.setNight(night);parkVRChess?.setNight(night);pyramid.setNight(night);'));
+});
+
+test('editable Pyramid sections and five unlit effect mounts preserve its shape and local orientation',()=>{
+ const scene=new T.Scene(),p=buildTransamericaPyramid(T,scene);
+ assert.deepEqual(Object.keys(p.sections),['plaza','podium','body','facade','wings','spire','crown']);
+ for(const group of Object.values(p.sections))assert.equal(group.parent,p.root);
+ assert.equal(p.effectRig.parent,p.root);assert.equal(p.effectRig.visible,false);
+ assert.equal(Object.keys(p.mounts).length,5);
+ for(const spec of PYRAMID_EFFECT_MOUNTS){
+  const anchor=p.mounts[spec.name];
+  assert.equal(anchor.parent,p.effectRig);assert.equal(anchor.children.length,0);
+  assert.deepEqual(anchor.position.toArray(),spec.position);
+  assert.ok(new T.Vector3(0,0,1).applyQuaternion(anchor.quaternion).distanceTo(new T.Vector3(...spec.direction))<1e-8);
+ }
+ scene.updateMatrixWorld(true);
+ assert.ok(p.mounts['Spire tip'].getWorldPosition(new T.Vector3()).distanceTo(new T.Vector3(PYRAMID.x,PYRAMID.plinth+PYRAMID.height,PYRAMID.z))<1e-8);
+ p.setNight(true);assert.equal(p.effectRig.visible,false);
+ assert.equal(p.windowCount,2336);
 });
