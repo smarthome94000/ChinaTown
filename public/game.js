@@ -1,4 +1,5 @@
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
+import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {readDesktopPad} from './gamepad-input.js';
 import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer} from './player-stance.js';
@@ -696,6 +697,7 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  if(!revised&&(row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-ewRules[row].half-2.5);placeAsset(imported,'bin',scene,cx+2,-row*80-ewRules[row].half-2.5);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-ewRules[row].half-1);}
 }
 const pyramid=buildTransamericaPyramid(T,scene,rect);
+const pyramidPlayground=buildPyramidPark(T,scene,rect);
 addPark(T,scene);
 const parkPigeons=createParkPigeons(T,scene,park);
 const updateGarden=teaGarden(T,scene,rect);
@@ -997,7 +999,7 @@ const crossingController=createCrossingController(cars);
 const player=person('#4f7b77');scene.add(player);
 let playerStance='stand',jumpTime=JUMP_DURATION;
 function setPlayerStance(stance){playerStance=stance;applyPlayerPose(player,stance);}
-function playerFloor(){return floorForPlayer(pos.x,pos.z,batches.get(sidewalk)||[],park,gardenLift(pos.x,pos.z),CARPET_OFFSET,CARPET_SPAN);}
+function playerFloor(){const y=floorForPlayer(pos.x,pos.z,batches.get(sidewalk)||[],park,gardenLift(pos.x,pos.z),CARPET_OFFSET,CARPET_SPAN);return inPyramidPark(pos.x,pos.z)?Math.max(y,pyramidPark.ground):y;}
 function playerStanceKey(code){
  if(!started||mode==='orbit'||riding||xrBusy||renderer.xr.isPresenting)return false;
  if(!RESERVED_PLAYER_KEYS.includes(code))return false;
@@ -1092,7 +1094,7 @@ function showPanel(content){document.exitPointerLock?.();pressed.clear();$('pane
 function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;
 function el(tag,txt){const n=document.createElement(tag);if(txt)n.textContent=txt;return n;}
-function drawMap(cv,big=false){const c=cv.getContext('2d'),w=cv.width,h=cv.height,pad=big?80:10,py=big?38:10,xx=x=>pad+x/CITY_WIDTH*(w-pad-(big?28:10)),zz=z=>h-py+z/CITY_DEPTH*(h-py*2);c.fillStyle='#202e2e';c.fillRect(0,0,w,h);for(let i=0;i<COLS;i++)for(let j=0;j<ROWS;j++){c.fillStyle=(i+j)%2?'#686b5a':'#52665c';c.fillRect(xx(i*STEP_X)+3,zz(-(j+1)*STEP_Z)+3,xx(STEP_X)-xx(0)-6,zz(0)-zz(-STEP_Z)-6);}c.fillStyle='#69a650';c.fillRect(xx(park.x-park.width/2),zz(park.z-park.depth/2),xx(park.width)-xx(0),zz(0)-zz(-park.depth));c.strokeStyle='#b8b1a1';c.lineWidth=big?1.5:1;for(let i=0;i<=COLS;i++){c.beginPath();c.moveTo(xx(i*STEP_X),zz(0));c.lineTo(xx(i*STEP_X),zz(-CITY_DEPTH));c.stroke();}for(let j=0;j<=ROWS;j++){c.beginPath();c.moveTo(xx(0),zz(-j*STEP_Z));c.lineTo(xx(CITY_WIDTH),zz(-j*STEP_Z));c.stroke();}
+function drawMap(cv,big=false){const c=cv.getContext('2d'),w=cv.width,h=cv.height,pad=big?80:10,py=big?38:10,xx=x=>pad+x/CITY_WIDTH*(w-pad-(big?28:10)),zz=z=>h-py+z/CITY_DEPTH*(h-py*2);c.fillStyle='#202e2e';c.fillRect(0,0,w,h);for(let i=0;i<COLS;i++)for(let j=0;j<ROWS;j++){c.fillStyle=(i+j)%2?'#686b5a':'#52665c';c.fillRect(xx(i*STEP_X)+3,zz(-(j+1)*STEP_Z)+3,xx(STEP_X)-xx(0)-6,zz(0)-zz(-STEP_Z)-6);}c.fillStyle='#69a650';c.fillRect(xx(park.x-park.width/2),zz(park.z-park.depth/2),xx(park.width)-xx(0),zz(0)-zz(-park.depth));c.fillRect(xx(pyramidPark.x-pyramidPark.width/2),zz(pyramidPark.z-pyramidPark.depth/2),xx(pyramidPark.width)-xx(0),zz(0)-zz(-pyramidPark.depth));c.strokeStyle='#b8b1a1';c.lineWidth=big?1.5:1;for(let i=0;i<=COLS;i++){c.beginPath();c.moveTo(xx(i*STEP_X),zz(0));c.lineTo(xx(i*STEP_X),zz(-CITY_DEPTH));c.stroke();}for(let j=0;j<=ROWS;j++){c.beginPath();c.moveTo(xx(0),zz(-j*STEP_Z));c.lineTo(xx(CITY_WIDTH),zz(-j*STEP_Z));c.stroke();}
  c.beginPath();c.moveTo(xx(commercial.westCol*STEP_X),zz(-commercial.row*STEP_Z));c.lineTo(xx(commercial.eastCol*STEP_X),zz(-commercial.row*STEP_Z));c.stroke();for(const a of [...northSouthAlleys,...task39Walks]){c.beginPath();c.moveTo(xx(a.x),zz(-a.northRow*STEP_Z));c.lineTo(xx(a.x),zz(-a.southRow*STEP_Z));c.stroke();if(big){c.save();c.translate(xx(a.x)+4,zz(-(a.northRow+a.southRow)*STEP_Z/2));c.rotate(-Math.PI/2);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#e9e3d5';c.fillText(a.name,0,0);c.restore();}}if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}if(big)for(const p of realLocations){c.fillStyle='#67d9f0';c.beginPath();c.arc(xx(p.mapX),zz(p.mapZ),5,0,Math.PI*2);c.fill();}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
 function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Cyan: real-world address · Gold: walkable shops · Red: Dragon Gate · Cream: your position.'));for(const p of realLocations){const b=el('button',p.name+' · '+p.address.split(',')[0]);b.onclick=()=>showRealLocation(p);wrap.append(b);}showPanel(wrap);drawMap(cv,true);}
 $('map').onclick=map;
@@ -1614,6 +1616,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  if(parkChessHold?.controller)parkChessDrag(null,parkChessHold.controller);
  const cycleState=dayNight.update(performance.now(),viewCamera,mode==='orbit'?cityCenter:pos,{cityView:mode==='orbit'});
  parkPigeons.update(dt,mode==='orbit'?null:pos,cycleState.night);
+ pyramidPlayground.pigeons.update(dt,mode==='orbit'?null:pos,cycleState.night);
  if($('light').textContent!==cycleState.label)$('light').textContent=cycleState.label;
  const skyAngle=cycleState.skyAngleDegrees.toFixed(1),skyTitle='Sky rotation: '+skyAngle+'° · Cycle automatic time, fixed daylight lighting, fixed night lighting';
  if($('light').title!==skyTitle)$('light').title=skyTitle;

@@ -28,9 +28,9 @@ export function advancePigeon(b,dt,player){
  if(!b.flight&&!b.cooldown&&player&&Math.hypot(player.x-b.x,player.z-b.z)<2.6)b.flight=.001;
  if(b.flight){b.flight+=dt;if(b.flight>=5.4){b.flight=0;b.cooldown=2.5;}}
 }
-export function createParkPigeons(T,scene,park){
- const birds=parkPigeonPlan(park),mesh=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.82}),birds.length*PIGEON_PARTS);
- mesh.name='Project 3 · Clay Street Park pigeons';mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
+export function createParkPigeons(T,scene,park,birds=parkPigeonPlan(park),name='Project 3 · Clay Street Park pigeons'){
+ const mesh=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.82}),birds.length*PIGEON_PARTS);
+ mesh.name=name;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
  const partObj=new T.Object3D(),root=new T.Object3D(),color=new T.Color();let count=0,elapsed=0;
  function part(c,x,y,z,w,h,d,roll=0,pitch=0){
   partObj.position.set(x,y,z);partObj.rotation.set(pitch,0,roll);partObj.scale.set(w,h,d);partObj.updateMatrix();partObj.matrix.premultiply(root.matrix);

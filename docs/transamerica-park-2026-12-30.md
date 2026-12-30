@@ -1,0 +1,2 @@
+# Transamerica rear park — December 30, 2026
+The open strip on the Sansome (east) side of the Pyramid is now a 15 × 58 metre green lawn. A children's climbing gym with slide, four benches, and 20 dispersed animated pigeons are placed inside it. The park is walkable outside equipment footprints and shown in green on the maps. This is separate from the Clay Street chess park; the tower, roads, chess and traffic are unchanged. Pigeons reuse the existing daytime animation and hide at night.
