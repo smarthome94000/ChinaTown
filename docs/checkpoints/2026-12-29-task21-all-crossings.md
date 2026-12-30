@@ -1,0 +1,5 @@
+# Task 21 — group crossing priority throughout Chinatown C.0.1
+
+User request: extend the existing pedestrian group turn from Bush, Sacramento and Powell to every managed crossing. When cars already occupying the crossing clear, admit the queued group plus trailing pedestrians during the existing five-second join window; let the admitted group finish, then grant one approaching vehicle before the next queued group. Keep the existing 2–3 ft stable pedestrian spacing and collision safeguards. Applies to all 77 main junctions, marked alley mouths (including intermediate Waverly/Clay) and both Commercial Street mouths. No vehicle fleet, route, bus passenger or interior changes.
+
+Local production build succeeded. Full existing 185-test suite passed after the controller change, including the five-minute populated 48-Waymo and bus-plus-Waymo scenarios with no detected overlaps; updated Pine/Grant two-group ordering and new alley/Commercial occupied-then-group test passed separately. Expected deployment suite: 186 tests. Unmarked midblock crossings retain existing collision-prediction fallback; no new crosswalk markings added.

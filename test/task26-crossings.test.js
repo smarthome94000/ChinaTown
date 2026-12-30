@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fleetPlan,trafficPose} from '../public/traffic.js';
-import {createCrossingController,carsOverlap,carHitsPerson,NPC_GAPS_FT,priorityPedestrianCrossing} from '../public/task26-crossings.js';
+import {createCrossingController,carsOverlap,carHitsPerson,NPC_GAPS_FT,priorityPedestrianCrossing,crossingKey} from '../public/task26-crossings.js';
 import {trioRoster,trioPose} from '../public/task21-cyber-trio.js';
 import {cityRoster,advanceStreetWalkers} from '../public/task21-pedestrian-roster.js';
 import {makeBlueWalkers,makeAdditionalWalkers,advanceBlockWalker} from '../public/block-walker-routes.js';
@@ -79,15 +79,16 @@ test('Bush and Grant: twelve queued Waymos alternate with two groups of waiting 
  assert.equal(finished.size,8);
 });
 
-test('Pine and Grant (ordinary crossing): twelve queued Waymos alternate with waiting pedestrians, with no collisions or deadlock',()=>{
+test('Pine and Grant: twelve queued Waymos alternate with pedestrian groups, with no collisions or deadlock',()=>{
  const route={length:1000,segments:[{a:[-100,-158],dx:1000,dz:0,start:0,l:1000}]};
  const cars=Array.from({length:12},(_,i)=>({route,distance:355-i*5.5,speed:8}));
- const c=createCrossingController(cars),peds=Array.from({length:4},()=>({}));
+ const c=createCrossingController(cars),peds=Array.from({length:8},()=>({}));
  const order=[],passed=new Set(),finished=new Set();let elapsed=0;
  for(let i=0;i<4000;i++){
   c.begin();
   for(let k=0;k<peds.length;k++){
-   const a=peds[k],p=c.clock(a,.05,t=>({x:276,z:Math.max(-174-k*.9,-151.44+k*1.2-t*1.5)}));
+   if(k>=4&&i<200)continue;
+   const a=peds[k],p=c.clock(a,.05,t=>({x:276,z:Math.max(-174-(k%4)*.9,-151.44+(k%4)*1.2-t*1.5)}));
    if(p.z<-168.55&&!finished.has(a)){finished.add(a);order.push('ped'+k);}
   }
   c.advance(.05);
@@ -97,17 +98,21 @@ test('Pine and Grant (ordinary crossing): twelve queued Waymos alternate with wa
    for(let k=j+1;k<cars.length;k++)assert.ok(!carsOverlap(car.pose,cars[k].pose,0));
    for(const p of c.people())assert.ok(!carHitsPerson(car.pose,p));
   }
-  if(passed.size===12&&finished.size===4){elapsed=(i+1)*.05;break;}
+  if(passed.size===12&&finished.size===8){elapsed=(i+1)*.05;break;}
  }
  console.log('Pine/Grant crossing order',order,'seconds',elapsed);
- assert.deepEqual(order.slice(0,8),['ped0','car0','ped1','car1','ped2','car2','ped3','car3']);
+ assert.deepEqual(order.slice(0,10),['ped0','ped1','ped2','ped3','car0','ped4','ped5','ped6','ped7','car1']);
  assert.equal(passed.size,12);
- assert.equal(finished.size,4);
+ assert.equal(finished.size,8);
 });
 
-test('Task 21 priority junctions: all Powell, Sacramento and Bush crossings only',()=>{
- for(let col=0;col<=6;col++)for(let row=0;row<=10;row++)assert.equal(priorityPedestrianCrossing(col+':'+row),col===1||row===1||row===4);
- assert.equal(priorityPedestrianCrossing('3.4:4'),true);assert.equal(priorityPedestrianCrossing('3.4:5'),false);
+test('Task 21 priority applies at every main junction, alley and Commercial Street mouth',()=>{
+ for(let col=0;col<=6;col++)for(let row=0;row<=10;row++)assert.equal(priorityPedestrianCrossing(col+':'+row),true);
+ for(const key of ['2.6:4','2.6:5','2.6:6',304/90+':5',304/90+':6',304/90+':7','3:4.5','4:4.5'])assert.equal(priorityPedestrianCrossing(key),true);
+ assert.equal(crossingKey({x:229.44,z:-394},{x:229.5,z:-394}),'2.6:5');
+ assert.equal(crossingKey({x:299.44,z:-474},{x:299.5,z:-474}),304/90+':6');
+ assert.equal(crossingKey({x:275.6,z:-355.44},{x:275.6,z:-355.5}),'3:4.5');
+ assert.equal(crossingKey({x:350.4,z:-364.56},{x:350.4,z:-364.5}),'4:4.5');
 });
 
 test('NPC queue uses eight stable randomized 2–3 ft spacing variants along the approach',()=>{
@@ -188,4 +193,23 @@ test('Year One Pedestrians has 366 walkers and fresh regular sidewalk starts',()
   starts.add(positions.join('|'));
  }
  assert.equal(starts.size,20);
+});
+
+test('Waverly/Clay and Commercial/Grant wait for occupied crossings, then release the queued walkers as a group',()=>{
+ const cases=[
+  {route:{length:100,segments:[{a:[200,-398],dx:100,dz:0,start:0,l:100}]},distance:34,
+   walker:(i,t)=>({x:229.44+t,z:-393.8+i*.65})},
+  {route:{length:90,segments:[{a:[360,-358],dx:-90,dz:0,start:0,l:90}]},distance:82,
+   walker:(i,t)=>({x:275.7+i*.8,z:-355.44-t})}
+ ];
+ for(const {route,distance,walker} of cases){
+  const car={route,distance,speed:0},pedestrians=[{},{},{}],controller=createCrossingController([car],()=>.5);
+  controller.begin();
+  for(let i=0;i<3;i++)controller.clock(pedestrians[i],.05,t=>walker(i,t));
+  assert.ok(pedestrians.every(p=>p.crossingState==='waiting'));
+  // Move the test vehicle out of the junction to simulate the previous turn clearing.
+  car.distance=0;controller.begin();
+  for(let i=0;i<3;i++)controller.clock(pedestrians[i],.05,t=>walker(i,t));
+  assert.ok(pedestrians.every(p=>p.crossingState==='crossing'));
+ }
 });

@@ -1,5 +1,5 @@
 import {trafficPose,clearStart} from './traffic.js';
-import {STEP_X,STEP_Z,COLS,ROWS,northSouth,eastWest} from './layout.js';
+import {STEP_X,STEP_Z,COLS,ROWS} from './layout.js';
 import {nsRules,ewRules,commercial,alleyAtPosition,northSouthAlleys} from './road-rules.js';
 
 // Game-only collision footprint based on the existing 4.54m x 2.2m Waymo mesh.
@@ -28,7 +28,7 @@ export function inRoad(p,pad=.55){
 // of the vehicle and six feet before the first stripe on each approach.
 const STOP_OFFSET=3.2+L+6*.3048;
 const stopOffset=p=>p.halfLength===undefined?STOP_OFFSET:3.2+length(p)+(p.stopGap??8*.3048);
-const alleysAtRow=r=>northSouthAlleys.filter(a=>r===a.northRow||r===a.southRow);
+const alleysAtRow=r=>northSouthAlleys.filter(a=>r>=a.southRow&&r<=a.northRow);
 function approachDistance(p){
  const c=Math.round(p.x/STEP_X),r=Math.round(-p.z/STEP_Z);
  if(c<0||c>COLS||r<0||r>ROWS)return Infinity;
@@ -47,6 +47,10 @@ function approachDistance(p){
 }
 function junction(p){
  const c=clamp(Math.round(p.x/STEP_X),0,COLS),r=clamp(Math.round(-p.z/STEP_Z),0,ROWS);
+ const cz=p.z+commercial.row*STEP_Z;
+ if((c===commercial.westCol||c===commercial.eastCol)&&Math.abs(cz)<=commercial.half&&
+    Math.abs(Math.sin(p.yaw))>.9&&Math.abs(p.x-c*STEP_X)<nsRules[c].half+stopOffset(p)&&
+    p.x>=commercial.westCol*STEP_X&&p.x<=commercial.eastCol*STEP_X)return c+':'+commercial.row;
  if(Math.abs(p.z+r*STEP_Z)>=ewRules[r].half+stopOffset(p))return null;
  for(const a of alleysAtRow(r))if(Math.abs(p.x-a.x)<a.half+stopOffset(p))return a.x/STEP_X+':'+r;
  return Math.abs(p.x-c*STEP_X)<nsRules[c].half+stopOffset(p)?c+':'+r:null;
@@ -62,22 +66,29 @@ function crossingThreat(cars,p){
  });
 }
 // The road being crossed is selected from the travel axis, not the curb height.
-function crossingKey(p,next){
+export function crossingKey(p,next){
  const dx=next.x-p.x,dz=next.z-p.z;
  const c=clamp(Math.round(p.x/STEP_X),0,COLS),r=clamp(Math.round(-p.z/STEP_Z),0,ROWS);
  if(Math.abs(dx)>Math.abs(dz)){
   if(Math.abs(p.z+r*STEP_Z)>ewRules[r].half+6)return null;
+  // Marked crossings at alley mouths use the same fractional-column key as traffic.
+  const alley=alleysAtRow(r).find(a=>Math.abs(next.x-a.x)<=a.half+.55);
+  if(alley)return alley.x/STEP_X+':'+r;
   if(Math.abs(next.x-c*STEP_X)>nsRules[c].half+.55)return null;
  }else{
+  // Commercial Street has marked crossings at its two mouths, midway between rows.
+  if((c===commercial.westCol||c===commercial.eastCol)&&
+     next.x>=commercial.westCol*STEP_X&&next.x<=commercial.eastCol*STEP_X&&
+     Math.abs(p.x-c*STEP_X)<=nsRules[c].half+6&&
+     Math.abs(next.z+commercial.row*STEP_Z)<=commercial.half+.55)return c+':'+commercial.row;
   if(Math.abs(p.x-c*STEP_X)>nsRules[c].half+6)return null;
   if(Math.abs(next.z+r*STEP_Z)>ewRules[r].half+.55)return null;
  }
  return c+':'+r;
 }
-// Task 21: pedestrian group priority at every junction on these three streets.
+// Task 21: every managed crossing uses the same pedestrian group turn.
 export function priorityPedestrianCrossing(key){
- const [col,row]=String(key).split(':').map(Number);
- return northSouth[col]==='Powell St'||eastWest[row]==='Sacramento St'||eastWest[row]==='Bush St';
+ return key!==null&&key!==undefined;
 }
 // The opening admits the waiting queue and its trailing walkers; later arrivals
 // wait for the next group so a continuous pedestrian stream cannot starve cars.
@@ -194,7 +205,7 @@ export function createCrossingController(cars,random=Math.random){
     else if(g.peds.has(agent)){g.peds.set(agent,frame);}
     else{
      g.queue.set(agent,frame);
-     // Let cars already on the crosswalk clear, then grant the oldest pedestrian.
+     // Let cars already on the crosswalk clear, then grant the waiting group.
      schedule(key,g);
      if(g.ped===agent)g.lastPedFrame=frame;
      else if(g.peds.has(agent))g.peds.set(agent,frame);
