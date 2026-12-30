@@ -11,5 +11,5 @@ The original procedural Three.js model is in `public/transamerica-pyramid.js`. I
 
 To add a future game-only beam mesh, attach it to `pyramid.mounts['Spire tip']` (or another mount), and set `pyramid.effectRig.visible = true` when intended. The existing window and crown illumination continue to use the day/night controller. Keep traffic, sky, building placement, and collision unchanged.
 
-## North-facing window lasers — December 30, 2026
-Exactly four nighttime-only game visual beams point north (-Z), each from one window in the second row below the spire (floor 42 of 44). The north-facing row is adjusted to four evenly spaced windows. The other faces, spire, warm windows, future mounts and park stay unchanged. Four colors: violet, blue, green and yellow. The rig is editable via `pyramid.lasers.rig`; no physical lights or hardware are controlled.
+## North- and south-facing window lasers — December 30, 2026
+Two matching banks of four nighttime-only game visual beams point north (-Z) and south (+Z), eight total, each from one window in the second row below the spire (floor 42 of 44). Both north and south facing rows have four evenly spaced windows. The east and west faces do not emit beams; the other window rows, spire, future mounts and park stay unchanged. Four colors per bank: violet, blue, green and yellow. The rig is editable via `pyramid.lasers.rig`; no physical lights or hardware are controlled.

@@ -64,7 +64,7 @@ export function buildTransamericaPyramid(T,scene,rect=()=>{}){
   const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,normal));
   for(let floor=0;floor<44;floor++){
    const y=podiumTop+(floor+.5)*(p.bodyTop-podiumTop)/44,r=half(y);
-   const count=nz===-1&&floor===LASER_FLOOR?4:Math.max(3,Math.floor((2*r-2.6)/1.86));
+   const count=nx===0&&floor===LASER_FLOOR?4:Math.max(3,Math.floor((2*r-2.6)/1.86));
    for(let j=0;j<count;j++){
     const u=(j-(count-1)/2)*1.86;
     scratch.position.set(nx*r+nz*u,y,nz*r-nx*u).addScaledVector(normal,.055);

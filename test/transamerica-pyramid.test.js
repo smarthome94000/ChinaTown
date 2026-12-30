@@ -40,5 +40,5 @@ test('editable Pyramid sections and five unlit effect mounts preserve its shape 
  scene.updateMatrixWorld(true);
  assert.ok(p.mounts['Spire tip'].getWorldPosition(new T.Vector3()).distanceTo(new T.Vector3(PYRAMID.x,PYRAMID.plinth+PYRAMID.height,PYRAMID.z))<1e-8);
  p.setNight(true);assert.equal(p.effectRig.visible,false);
- assert.equal(p.windowCount,2335);
+ assert.equal(p.windowCount,2334);
 });
