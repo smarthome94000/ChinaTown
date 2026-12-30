@@ -55,7 +55,15 @@ function junction(p){
  for(const a of alleysAtRow(r))if(Math.abs(p.x-a.x)<a.half+stopOffset(p))return a.x/STEP_X+':'+r;
  return Math.abs(p.x-c*STEP_X)<nsRules[c].half+stopOffset(p)?c+':'+r:null;
 }
-function pose(c,d=0){const p=trafficPose(c.route,c.distance+d);return c.halfLength===undefined?p:{...p,halfLength:c.halfLength,halfWidth:c.halfWidth,stopGap:c.stopGap};}
+function warpRoom(c){return Math.min(Infinity,...(c.route.warpPoints??[]).map(p=>(p-c.distance+c.route.length)%c.route.length).filter(d=>d>1e-7));}
+function withFootprint(c,p){return c.halfLength===undefined?p:{...p,halfLength:c.halfLength,halfWidth:c.halfWidth,stopGap:c.stopGap};}
+function pose(c,d=0){
+ // Transfer routes are discontinuous: never predict a phantom movement
+ // across the city, or check a destination before the bus has vanished.
+ if(c.route.transferWarp)d=c.warpTargetDistance!=null?0:Math.min(d,Math.max(0,warpRoom(c)-.001));
+ return withFootprint(c,trafficPose(c.route,c.distance+d));
+}
+function warpDestination(c){return withFootprint(c,trafficPose(c.route,c.warpTargetDistance));}
 const close=(a,b,r)=>Math.abs(a.x-b.x)<r&&Math.abs(a.z-b.z)<r;
 function crossingThreat(cars,p){
  return cars.some(c=>{
@@ -143,6 +151,9 @@ export function createCrossingController(cars,random=Math.random){
  function approaching(key){
   let best=null,dist=Infinity,oldest=Infinity;
   for(const c of cars){
+   if(c.warpTargetDistance!=null&&junction(warpDestination(c))===key){
+    const since=c.warpWaitSince??elapsed;if(since<oldest||(since===oldest&&dist>0)){best=c;dist=0;oldest=since;}continue;
+   }
    if(!close(c.pose,{x:Number(key.split(':')[0])*STEP_X,z:-Number(key.split(':')[1])*STEP_Z},48))continue;
    for(let d=0;d<=30;d+=1){
     if(junction(pose(c,d))!==key)continue;
@@ -280,6 +291,20 @@ export function createCrossingController(cars,random=Math.random){
   for(const c of ordered){
    // A shuttle keeps its safety footprint reserved during the brief
    // invisible reset, so pedestrians and cars cannot occupy its re-entry.
+   if(c.warpTargetDistance!=null){
+    c.warpRemaining=Math.max(0,c.warpRemaining-dt);c.atPassengerStop=false;c.actualSpeed=0;c.moved=0;
+    if(c.warpRemaining===0){
+     const target=warpDestination(c),key=junction(target),g=key===null?null:crossings.get(key);
+     const held=g&&(g.ped||g.batch||(g.car&&g.car!==c)||(!g.car&&g.queue.size));
+     const occupied=key!==null&&locks.has(key)&&locks.get(key)!==c;
+     if(!held&&!occupied&&!cars.some(o=>o!==c&&tooClose(c,target,o))&&!people.some(p=>carHitsPerson(target,p,.35))){
+      const oldKey=junction(c.pose);if(oldKey!==null&&locks.get(oldKey)===c)locks.delete(oldKey);
+      c.distance=c.warpTargetDistance;c.warpTargetDistance=null;c.pose=pose(c);c.resampleStopGap=true;
+      if(key!==null)locks.set(key,c);
+     }
+    }
+    continue;
+   }
    if(c.warpRemaining>0){
     c.warpRemaining=Math.max(0,c.warpRemaining-dt);c.atPassengerStop=false;c.actualSpeed=0;c.moved=0;continue;
    }
@@ -330,8 +355,8 @@ export function createCrossingController(cars,random=Math.random){
      }
     }
    }
-   const warpRoom=Math.min(Infinity,...(c.route.warpPoints??[]).map(p=>(p-c.distance+c.route.length)%c.route.length).filter(d=>d>1e-7));
-   const step=Math.min(speed*dt,warpRoom);
+   const roomToWarp=warpRoom(c);
+   const step=Math.min(speed*dt,roomToWarp);
    const old=c.pose;
    if(c.kind==='bus'&&c.resampleStopGap&&junction({...old,stopGap:10*.3048})===null){c.stopGap=(8+2*random())*.3048;c.resampleStopGap=false;}
    let moved=step;
@@ -348,9 +373,10 @@ export function createCrossingController(cars,random=Math.random){
    if(blocked(step))moved=0;
    else if(blocked(step+Math.max(.1,speed*.3)))moved=Math.min(step,dt*1.6);
    c.distance=(c.distance+moved)%c.route.length;
-   if(Number.isFinite(warpRoom)&&moved>0&&Math.abs(moved-warpRoom)<1e-7){
+   if(Number.isFinite(roomToWarp)&&moved>0&&Math.abs(moved-roomToWarp)<1e-7){
     const endpoint=(oldDistance=> (c.route.warpPoints??[]).map(p=>p%c.route.length).find(p=>Math.abs(p-oldDistance)<1e-6||Math.abs(p-oldDistance-c.route.length)<1e-6))(c.distance);
     if(endpoint!==undefined)c.distance=endpoint;
+    if(c.route.transferWarp){c.warpTargetDistance=c.distance;c.warpWaitSince=elapsed;c.distance=(c.distance+c.route.length-.001)%c.route.length;}
     c.warpRemaining=c.route.warpPause??.8;c.atPassengerStop=false;c.actualSpeed=0;
    }else c.actualSpeed=dt?moved/dt:0;
    c.pose=pose(c);c.moved=moved;
