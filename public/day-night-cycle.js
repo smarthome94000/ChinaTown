@@ -37,6 +37,11 @@ export function sampleTime(t){
 }
 // World axes: east +X, north -Z. Tilt the noon orbit 30 degrees toward NE.
 export const SKY_TILT=Math.PI/6;
+export const CELESTIAL_SIZE_MULTIPLIER=6.5;
+export const CELESTIAL_DISTANCE=1600;
+export const CELESTIAL_TEXTURES={sun:'./assets/sky/sun-sunglasses.webp',moon:'./assets/sky/moon-mineral.webp'};
+// The automatic orbit retains its daytime tilt; the nighttime arc culminates at zenith.
+export const celestialTilt=(time,tilt)=>isNight(time)?tilt*Math.abs(Math.sin(wrapTime(time)*2*Math.PI)):tilt;
 export const SKY_TILT_VARIATION=4*Math.PI/180;
 // Smoothly alternate between 26 and 34 degrees every two-hour revolution.
 export const skyTiltAt=elapsed=>SKY_TILT-SKY_TILT_VARIATION*Math.cos(Math.PI*elapsed/DAY_LENGTH_SECONDS);
@@ -53,15 +58,37 @@ export function solarDirection(t,tilt=SKY_TILT){
 export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busLights,onNight){
  const sky=new T.Group();sky.name='Task 36 celestial sky';scene.add(sky);
  const galaxy=makeMilkyWayDome(T);sky.add(galaxy);
- const disk=(color,r)=>{const m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshBasicMaterial({color,fog:false,toneMapped:false,depthWrite:false,transparent:true}));m.renderOrder=2;sky.add(m);return m;};
- const sunDisk=disk(0xffe2a5,28),moonDisk=disk(0xe2edff,9);
+ const disk=(kind,color,r)=>{
+  // Transparent billboards stay upright in the game and in VR; keep a round fallback
+  // until the replacement art loads, including offline or failed texture loading.
+  const size=32,pixels=new Uint8Array(size*size*4);
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+   const i=4*(y*size+x),a=Math.max(0,Math.min(1,16-Math.hypot(x-15.5,y-15.5)));
+   pixels[i]=pixels[i+1]=pixels[i+2]=255;pixels[i+3]=Math.round(a*255);
+  }
+  const fallback=new T.DataTexture(pixels,size,size,T.RGBAFormat);fallback.needsUpdate=true;fallback.magFilter=T.LinearFilter;
+  const mat=new T.SpriteMaterial({map:fallback,color,fog:false,toneMapped:false,depthWrite:false,transparent:true,alphaTest:.015});
+  const m=new T.Sprite(mat),diameter=2*r*CELESTIAL_SIZE_MULTIPLIER;
+  m.scale.set(diameter,diameter,1);m.renderOrder=2;m.userData.texture=CELESTIAL_TEXTURES[kind];sky.add(m);
+  if(typeof document!=='undefined')new T.TextureLoader().load(new URL(CELESTIAL_TEXTURES[kind],import.meta.url).href,texture=>{
+   texture.colorSpace=T.SRGBColorSpace;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;
+   mat.map=texture;mat.color.setHex(0xffffff);mat.needsUpdate=true;fallback.dispose();
+  },undefined,error=>console.warn('Task 36 sky artwork unavailable; retaining circular fallback',error));
+  return m;
+ };
+ const sunDisk=disk('sun',0xffe2a5,28),moonDisk=disk('moon',0xe2edff,9);
  sunDisk.name='Task 36 sun';moonDisk.name='Task 36 moon';
  const stars=makeStarField(T);sky.add(stars);
  const c0=new T.Color(),c1=new T.Color(),dir=new T.Vector3(),eye=new T.Vector3();
  // Normal of the same tilted celestial orbit; rotate the star sphere as one rig.
  const skyAxis=new T.Vector3(),tiltAxis=new T.Vector3(NE,0,NE),tiltAdjustment=new T.Quaternion();
  const blend=(dst,a,b,w)=>dst.copy(c0.setHex(a)).lerp(c1.setHex(b),w);
- const epoch=performance.now(),orbitClock=createOrbitClock();let mode='auto',prevNight=null;
+ // The procedural panorama's galactic plane normal in sphere coordinates.
+ // Put its pole 25° from the Moon, keeping the luminous band on the other side.
+ const galaxyPole=new T.Vector3(-.88,.22,.42).normalize(),up=new T.Vector3(0,1,0);
+ const galaxyBase=new T.Quaternion().setFromUnitVectors(galaxyPole,new T.Vector3(0,Math.cos(25*Math.PI/180),-Math.sin(25*Math.PI/180)));
+ const moonDirection=new T.Vector3(),galaxyAlignment=new T.Quaternion();
+ const epoch=performance.now(),orbitClock=createOrbitClock();let mode='auto',prevNight=null,nightStartProgress=null;
  function update(now,camera,focus,{cityView=false}={}){
   const elapsed=Math.max(0,(now-epoch)/1000),orbit=orbitClock.sample(elapsed);
   const t=mode==='day'?.5:mode==='night'?0:orbit.time,s=sampleTime(t),{a,b,w}=s;
@@ -74,16 +101,25 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   const d=solarDirection(t,tilt);dir.set(d.x,d.y,d.z).normalize();
   sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(dir,s.night?-360:360);
   camera.getWorldPosition(eye);sky.position.copy(eye);
-  const celestial=solarDirection(orbit.time,starTilt);dir.set(celestial.x,celestial.y,celestial.z).normalize();
-  sunDisk.position.copy(dir).multiplyScalar(1600);moonDisk.position.copy(dir).multiplyScalar(-1600);
+  // Manual Night starts at local midnight (Moon overhead) and continues orbiting.
+  // Automatic midnight likewise puts the Moon at zenith, without changing the clock.
+  if(mode==='night'&&nightStartProgress===null)nightStartProgress=orbit.progress;
+  const bodyTime=mode==='night'?wrapTime(orbit.progress-nightStartProgress):orbit.time;
+  const celestial=solarDirection(bodyTime,mode==='night'?0:celestialTilt(bodyTime,starTilt));dir.set(celestial.x,celestial.y,celestial.z).normalize();
+  sunDisk.position.copy(dir).multiplyScalar(CELESTIAL_DISTANCE);moonDirection.copy(dir).negate();
+  moonDisk.position.copy(moonDirection).multiplyScalar(CELESTIAL_DISTANCE);
   // Aerial view shows the full sphere; street view hides the disk below the horizon.
   sunDisk.visible=cityView||celestial.y>=-0.018;moonDisk.visible=cityView||celestial.y<=0.006;
   stars.material.opacity=s.lamps*Math.max(0,Math.min(1,-d.y*5));stars.visible=stars.material.opacity>.01;
   galaxy.material.opacity=stars.material.opacity;galaxy.visible=stars.visible;
   skyAxis.set(-NE*Math.cos(starTilt),Math.sin(starTilt),NE*Math.cos(starTilt));
   tiltAdjustment.setFromAxisAngle(tiltAxis,SKY_TILT-starTilt);
-  galaxy.quaternion.setFromAxisAngle(skyAxis,starPose.angle).multiply(tiltAdjustment);
-  stars.quaternion.copy(galaxy.quaternion);
+  stars.quaternion.setFromAxisAngle(skyAxis,starPose.angle).multiply(tiltAdjustment);
+  // Separate the Milky Way's bright band from the Moon while the background stars
+  // continue their original uninterrupted rotation. The band remains at least 65°
+  // from the lunar center, with the brighter visible arc on the far side of the sky.
+  galaxyAlignment.setFromUnitVectors(up,moonDirection);
+  galaxy.quaternion.copy(galaxyAlignment).multiply(galaxyBase);
   // Force fresh world matrices for the small celestial rig on every rendered frame.
   sky.updateMatrixWorld(true);
   gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
@@ -92,7 +128,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   return {mode,time:t,night:s.night,skyAngleDegrees:(orbit.progress%1)*360,label:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
  }
  scene.add(sun.target);
- return {update,cycle(){mode=nextMode(mode);return mode;},get mode(){return mode;}};
+ return {update,cycle(){mode=nextMode(mode);nightStartProgress=null;return mode;},get mode(){return mode;}};
 }
 // Keep standard-bus lamps unchanged. The articulated bus already has
 // modeled rear lenses; illuminate those rather than adding bounding-box bulbs.
