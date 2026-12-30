@@ -278,6 +278,11 @@ export function createCrossingController(cars,random=Math.random){
   for(const c of cars){const j=junction(c.pose);if(j!==null)locks.set(j,c);}
   const ordered=[...cars].sort((a,b)=>Number(junction(b.pose)!==null)-Number(junction(a.pose)!==null));
   for(const c of ordered){
+   // A shuttle keeps its safety footprint reserved during the brief
+   // invisible reset, so pedestrians and cars cannot occupy its re-entry.
+   if(c.warpRemaining>0){
+    c.warpRemaining=Math.max(0,c.warpRemaining-dt);c.atPassengerStop=false;c.actualSpeed=0;c.moved=0;continue;
+   }
    const remaining=approachDistance(c.pose);
    // Once a vehicle reaches its legal stop line, retain its place across
    // pedestrian batches. Otherwise continuously arriving shorter Waymos
@@ -325,7 +330,8 @@ export function createCrossingController(cars,random=Math.random){
      }
     }
    }
-   const step=speed*dt;
+   const warpRoom=Math.min(Infinity,...(c.route.warpPoints??[]).map(p=>(p-c.distance+c.route.length)%c.route.length).filter(d=>d>1e-7));
+   const step=Math.min(speed*dt,warpRoom);
    const old=c.pose;
    if(c.kind==='bus'&&c.resampleStopGap&&junction({...old,stopGap:10*.3048})===null){c.stopGap=(8+2*random())*.3048;c.resampleStopGap=false;}
    let moved=step;
@@ -341,7 +347,13 @@ export function createCrossingController(cars,random=Math.random){
    };
    if(blocked(step))moved=0;
    else if(blocked(step+Math.max(.1,speed*.3)))moved=Math.min(step,dt*1.6);
-   c.distance=(c.distance+moved)%c.route.length;c.pose=pose(c);c.actualSpeed=dt?moved/dt:0;c.moved=moved;
+   c.distance=(c.distance+moved)%c.route.length;
+   if(Number.isFinite(warpRoom)&&moved>0&&Math.abs(moved-warpRoom)<1e-7){
+    const endpoint=(oldDistance=> (c.route.warpPoints??[]).map(p=>p%c.route.length).find(p=>Math.abs(p-oldDistance)<1e-6||Math.abs(p-oldDistance-c.route.length)<1e-6))(c.distance);
+    if(endpoint!==undefined)c.distance=endpoint;
+    c.warpRemaining=c.route.warpPause??.8;c.atPassengerStop=false;c.actualSpeed=0;
+   }else c.actualSpeed=dt?moved/dt:0;
+   c.pose=pose(c);c.moved=moved;
    const oldJ=junction(old),newJ=junction(c.pose);
    if(oldJ!==null&&oldJ!==newJ&&locks.get(oldJ)===c){locks.delete(oldJ);if(c.kind==='bus')c.resampleStopGap=true;}
    if(newJ!==null)locks.set(newJ,c);
