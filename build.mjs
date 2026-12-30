@@ -1,7 +1,27 @@
 import {cp,mkdir,readFile,writeFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 import {patchThreeXR} from './three-xr-compat.mjs';
 await mkdir('dist/vendor',{recursive:true});
 await cp('public','dist',{recursive:true});
+
+ // Version the celestial dependency chain from its actual contents, so browsers
+ // cannot retain older Night-mode animation modules after a static-site release.
+ const hash=source=>createHash('sha256').update(source).digest('hex').slice(0,12);
+ const versionDependency=(source,path,version)=>{
+  const needle="'"+path+"'";
+  if(!source.includes(needle))throw new Error('Missing module dependency '+path);
+  return source.replace(needle,"'"+path+'?v='+version+"'");
+ };
+ const galaxySource=await readFile('dist/milky-way.js','utf8');
+ const cycleSource=versionDependency(await readFile('dist/day-night-cycle.js','utf8'),'./milky-way.js',hash(galaxySource));
+ await writeFile('dist/day-night-cycle.js',cycleSource);
+ const gameSource=versionDependency(await readFile('dist/game.js','utf8'),'./day-night-cycle.js',hash(cycleSource));
+ await writeFile('dist/game.js',gameSource);
+ const indexSource=await readFile('dist/index.html','utf8');
+ const entry=/src="\.\/game\.js(?:\?[^"]*)?"/;
+ if(!entry.test(indexSource))throw new Error('Missing game module entry');
+ await writeFile('dist/index.html',indexSource.replace(entry,'src="./game.js?v='+hash(gameSource)+'"'));
+
 const three=await readFile('node_modules/three/build/three.module.js','utf8');
 await writeFile('dist/vendor/three.module.js',patchThreeXR(three));
 await cp('node_modules/three/LICENSE','dist/vendor/THREE-LICENSE');
