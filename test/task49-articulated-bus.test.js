@@ -4,7 +4,7 @@ import {articulatedBusFleetPlan,articulatedBusRoute,cityBusFleetPlan,fleetPlan,t
 import {createCrossingController,carsOverlap,inRoad} from '../public/task26-crossings.js';
 test('six evenly spaced articulated buses travel Kearny north and Stockton south',()=>{
  const fleet=articulatedBusFleetPlan(),r=articulatedBusRoute();
- assert.equal(fleet.length,6);assert.equal(cityBusFleetPlan().length,2);assert.deepEqual(r.warpPoints,[800,1600]);
+ assert.equal(fleet.length,6);assert.equal(cityBusFleetPlan().length,4);assert.deepEqual(r.warpPoints,[800,1600]);
  assert.deepEqual(r.legs.map(s=>[s.name,s.direction]),[['Kearny St','north'],['Stockton St','south']]);
  for(let i=0;i<6;i++){const bus=fleet[i],p=trafficPose(r,bus.distance);assert.equal(bus.halfLength,9.45);assert.ok(Math.abs(bus.distance-(i+.5)*r.length/6)<1e-8);assert.equal(p.x,i<3?366:174);}
  for(const end of r.warpPoints){const a=trafficPose(r,end-.001),b=trafficPose(r,end);assert.ok(Math.abs(a.z-b.z)<.002);assert.ok(Math.abs(a.x-b.x)>100);}
@@ -24,7 +24,7 @@ test('a blocked destination prevents visible warp until it clears',()=>{
  assert.equal(bus.warpTargetDistance,null);assert.equal(bus.pose.x,174);assert.ok(bus.pose.z>-800);
  assert.ok(!carsOverlap(bus.pose,parked.pose,0));
 });
-test('eight buses and 48 Waymos have no bus overlaps over five minutes',()=>{
+test('ten buses and 48 Waymos have no bus overlaps over five minutes',()=>{
  const buses=[...cityBusFleetPlan(),...articulatedBusFleetPlan()],cars=[...fleetPlan(),...buses];let seed=42;
  const c=createCrossingController(cars,()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/2**32),moved=buses.map(()=>0);
  let transfers=0,old=buses.map(()=>false);
@@ -32,5 +32,5 @@ test('eight buses and 48 Waymos have no bus overlaps over five minutes',()=>{
   c.begin();c.advance(.05);
   for(let j=0;j<buses.length;j++){const b=buses[j];moved[j]+=b.moved;const hidden=b.warpTargetDistance!=null;if(hidden&&!old[j])transfers++;old[j]=hidden;for(const other of cars)if(b!==other)assert.ok(!carsOverlap(b.pose,other.pose,0),'bus overlap '+i+' '+b.name+' '+other.name);}
  }
- assert.ok(transfers>=6);assert.ok(moved.every(x=>x>350),JSON.stringify(moved));
+ assert.ok(transfers>=10);assert.ok(moved.every(x=>x>350),JSON.stringify(moved));
 });
