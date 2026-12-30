@@ -15,7 +15,7 @@ test('sampled bus footprint remains within roads at all four bends',()=>{
  const route=cityBusRoute(),bus=cityBusPlan();
  for(let d=0;d<route.length;d+=.1){
   const p=trafficPose(route,d),s=Math.sin(p.yaw),c=Math.cos(p.yaw);
-  for(let l=-bus.halfLength;l<=bus.halfLength+.0001;l+=.61)
+  for(let l=-bus.halfLength;l<=bus.halfLength+.0001;l+=bus.halfLength/10)
    for(const w of [-bus.halfWidth,0,bus.halfWidth])
     assert.ok(inRoad({x:p.x+l*s+w*c,z:p.z+l*c-w*s},0),'footprint outside road at '+d);
  }
@@ -28,6 +28,6 @@ test('each turn borrows a lane then rejoins the rightmost straight',()=>{
   assert.ok(z.end-z.start>50);
   const start=trafficPose(route,z.start);
   const borrowed=trafficPose(route,z.start+20);
-  assert.ok(Math.abs(start.x-borrowed.x)>2.5&&Math.abs(start.z-borrowed.z)>2.5);
+  assert.ok(Math.abs(start.x-borrowed.x)>2&&Math.abs(start.z-borrowed.z)>2);
  }
 });

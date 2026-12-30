@@ -118,7 +118,7 @@ export const CITY_BUS_WAYPOINTS=Object.freeze([[5,4],[1,4],[1,5],[5,5]].map(Obje
 export function busLaneOffset(road){return road.half-road.half/road.lanes;}
 // Swing into the adjacent legal lane ahead of each right turn, then
 // return to the right lane once the bus has cleared the junction.
-export function cityBusRoute(radius=10,shift=3,taper=20,clear=6){
+export function cityBusRoute(radius=9,shift=2.5,taper=24,clear=6){
  const base=waymoRoute(CITY_BUS_WAYPOINTS,{laneOffset:busLaneOffset,radius});
  const legs=base.legs,points=[],turnPointRanges=[];
 
@@ -144,12 +144,16 @@ export function cityBusRoute(radius=10,shift=3,taper=20,clear=6){
 }
 export function cityBusPlan(){
  const route=cityBusRoute();
- const targetX=3.5*STEP_X,targetZ=-4*STEP_Z-2;
- let bestDistance=0,best=Infinity;
- for(let d=0;d<route.length;d+=.25){
-  const p=trafficPose(route,d);
-  const delta=Math.hypot(p.x-targetX,p.z-targetZ);
-  if(delta<best){best=delta;bestDistance=d;}
+ // Two provisional curbside boarding stops, on straight midblocks.
+ function nearest(x,z){
+  let distance=0,best=Infinity;
+  for(const p of route.segments){
+   const t=Math.max(0,Math.min(1,((x-p.a[0])*p.dx+(z-p.a[1])*p.dz)/(p.l*p.l)));
+   const delta=Math.hypot(p.a[0]+p.dx*t-x,p.a[1]+p.dz*t-z);
+   if(delta<best){best=delta;distance=p.start+p.l*t;}
+  }
+  return distance;
  }
- return {name:'City Bus',kind:'bus',route,distance:bestDistance,speed:5.2,halfLength:6.1,halfWidth:1.275};
+ const passengerStops=[nearest(3.5*STEP_X,-4*STEP_Z-2),nearest(3.5*STEP_X,-5*STEP_Z+2)];
+ return {name:'City Bus',kind:'bus',route,distance:passengerStops[0]-10,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops};
 }

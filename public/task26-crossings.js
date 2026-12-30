@@ -121,7 +121,7 @@ export function createCrossingController(cars,random=Math.random){
  })]));
  const reservations=new Map();
  const sweepHits=(zone,p)=>zone.samples.some(sample=>carsOverlap(sample,p,.18));
- const stopped=new WeakMap();
+ const stopped=new WeakMap(),passengerDwell=new WeakMap();
  const waiting=new WeakMap(),crossings=new Map(),active=new WeakMap();
  let frame=0,elapsed=0;
  function gate(key){
@@ -272,7 +272,7 @@ export function createCrossingController(cars,random=Math.random){
     if(room<1e-6){
      speed=0;
      stopped.set(c,(stopped.get(c)??0)+dt);
-    }else if(dt>0)speed=Math.min(speed,Math.sqrt(6*room),room/dt);
+    }else if(dt>0)speed=Math.min(speed,Math.sqrt((c.kind==='bus'?5.6:6)*room),room/dt);
    }
    // Reserve before the lane change, not after the bus begins to swing out.
    if(busTurns.has(c)){
@@ -285,6 +285,20 @@ export function createCrossingController(cars,random=Math.random){
       const clear=cars.every(o=>o===c||!sweepHits(next.z,o.pose));
       if(clear)reservations.set(c,next.z);
       else if(dt>0){const room=Math.max(0,next.d-.15);speed=Math.min(speed,Math.sqrt(6*room),room/dt);}
+     }
+    }
+   }
+   // Board and leave at marked curbside midblock stops, not in junctions.
+   if(c.passengerStops?.length){
+    const state=passengerDwell.get(c);
+    if(state&&state.remaining>0){
+     state.remaining=Math.max(0,state.remaining-dt);speed=0;c.atPassengerStop=true;
+    }else{
+     c.atPassengerStop=false;
+     const next=c.passengerStops.map(stop=>({stop,room:(stop-c.distance+c.route.length)%c.route.length})).filter(q=>q.stop!==state?.stop||q.room>20).sort((a,b)=>a.room-b.room)[0];
+     if(next&&next.room<=Math.max(5,speed*speed/6+1)&&dt>0){
+      if(next.room<.015){passengerDwell.set(c,{stop:next.stop,remaining:6});c.atPassengerStop=true;speed=0;}
+      else speed=Math.min(speed,Math.sqrt(6*next.room),next.room/dt);
      }
     }
    }

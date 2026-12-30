@@ -32,8 +32,9 @@ import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,facadeSetback,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH,commercialGapFootprint} from './road-rules.js';
-import {fleetPlan,trafficPose} from './traffic.js';
-import {createCrossingController} from './task26-crossings.js';
+import {fleetPlan,cityBusPlan,trafficPose} from './traffic.js';
+import {loadCityBus,BUS_SEATS,busCurbPoint,canBoardBus} from './city-bus.js';
+import {createCrossingController,carHitsPerson,inRoad} from './task26-crossings.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LION_Z,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
@@ -828,6 +829,11 @@ let blockWalkers=null;
 try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Additional block walkers could not load; original city retained',e);}
 function car(color,name,wrap){const g=makeAutonomousCar(T,color,name,wrap);scene.add(g);return g;}
 const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name,spec.wrap),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
+// Load failure must never interrupt the existing neighborhood.
+try{
+ const g=await loadCityBus(),spec=cityBusPlan(),p=trafficPose(spec.route,spec.distance);
+ g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;scene.add(g);cars.push({...spec,g});
+}catch(e){console.warn('Task 49 bus unavailable; keeping existing Waymos',e);}
 const crossingController=createCrossingController(cars);
  // Collision footprints cover buildings and walls. Low street furniture is
  // taken from the exact authored geometry, excluding roads and flat paving.
@@ -835,7 +841,7 @@ const crossingController=createCrossingController(cars);
  for(const items of batches.values())for(const [x,y,z,w,h,d,yaw] of items){
   if(y+h/2>.35&&y-h/2<.72&&w<8&&d<8)lightBlockers.push({x,z,w,d,yaw});
  }
- const waymoLights=createWaymoLights(T,scene,renderer,cars,lightBlockers);
+ const waymoLights=createWaymoLights(T,scene,renderer,cars.filter(c=>c.kind!=='bus'),lightBlockers);
 
  // Passenger-only ride mode. The autonomous route and speed remain untouched.
  // Numbering follows the reference photo looking back from the dashboard.
@@ -856,6 +862,9 @@ const crossingController=createCrossingController(cars);
  }
  let riding=null,exitRequested=false,rideYaw=0,ridePitch=0;
  // Task 13: shared open cabin for passenger mode only. Local -Z points forward.
+ const busSeatPanel=document.createElement('div');busSeatPanel.id='busSeats';busSeatPanel.hidden=true;busSeatPanel.setAttribute('aria-label','City bus passenger seats');
+ const busSeatButtons=BUS_SEATS.map(([name],i)=>{const b=document.createElement('button');b.textContent=String(i+1);b.title=name;b.setAttribute('aria-label','Seat '+(i+1)+' '+name);b.onclick=()=>{if(riding?.kind==='bus')rideSeat=i;};busSeatPanel.append(b);return b;});
+ document.body.append(busSeatPanel);
  const rideCabin=new T.Group();scene.add(rideCabin);rideCabin.visible=false;
  const waymoTV=createWaymoTV(T,rideCabin,renderer);
  {
@@ -928,8 +937,21 @@ const crossingController=createCrossingController(cars);
    }
   }
  }
- function nearestRideCar(){let closest=null,dist=7.6;for(const c of cars){const d=Math.hypot(c.g.position.x-pos.x,c.g.position.z-pos.z);if(d<dist){closest=c;dist=d;}}return closest;}
+ function busSidewalkClear(p){
+  return p.x>=bounds.minX&&p.x<=bounds.maxX&&p.z>=bounds.minZ&&p.z<=bounds.maxZ&&!inRoad(p,.65)&&!blocked(p.x,p.z,rects,.48)&&cars.every(q=>!carHitsPerson(q.pose??{x:q.g.position.x,z:q.g.position.z,yaw:q.g.rotation.y,halfLength:q.halfLength,halfWidth:q.halfWidth},p,.25));
+ }
+ function nearestRideCar(){let closest=null,dist=7.6;for(const c of cars){
+  if(c.kind==='bus'&&!canBoardBus(c,pos,busSidewalkClear))continue;
+  const d=Math.hypot(c.g.position.x-pos.x,c.g.position.z-pos.z);if(d<dist){closest=c;dist=d;}}return closest;}
  function pickRideExit(c){
+  if(c.kind==='bus'){
+   if(!c.atPassengerStop||c.actualSpeed>.05)return;
+   for(const offset of [4.2,5.2,6.2]){
+    const p=busCurbPoint(c.pose,offset);
+    if(busSidewalkClear(p))return p;
+   }
+   return;
+  }
   const {x,z}=c.g.position,opts=[];
   const ci=clamp(Math.round(x/STEP_X),0,COLS),ri=clamp(Math.round(-z/STEP_Z),0,ROWS);
   const nearNS=Math.abs(x-ci*STEP_X)<=nsRules[ci].half+1;
@@ -944,19 +966,22 @@ const crossingController=createCrossingController(cars);
   if(!started||mode==='orbit'||renderer.xr.isPresenting||!$('panel').hidden)return false;
   if(riding){exitRequested=!exitRequested;return true;}
   const c=nearestRideCar();if(!c)return false;
-  riding=c;rideSeat=0;exitRequested=false;rideYaw=ridePitch=0;pressed.clear();touch.clear();mode='first';setView();player.visible=false;rideCabin.visible=true;c.g.visible=false;vrBtn.disabled=true;
+  riding=c;rideSeat=0;exitRequested=false;rideYaw=ridePitch=0;pressed.clear();touch.clear();mode='first';setView();player.visible=false;if(c.kind==='bus'){rideCabin.visible=false;c.g.visible=true;}else{rideCabin.visible=true;c.g.visible=false;}busSeatPanel.hidden=c.kind!=='bus';vrBtn.disabled=true;
   if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();
   return true;
  }
  function updateRide(){
   const c=riding;pos.copy(c.g.position);rideCabin.position.copy(c.g.position);rideCabin.rotation.y=c.g.rotation.y;
-  if(exitRequested){const p=pickRideExit(c);if(p){c.g.visible=true;rideCabin.visible=false;riding=null;exitRequested=false;pos.set(p.x,0,p.z);yaw=c.g.rotation.y;pitch=0;pressed.clear();touch.clear();mode='first';setView();updateVRButton();return;}}
+  if(exitRequested){const p=pickRideExit(c);if(p){c.g.visible=true;rideCabin.visible=false;busSeatPanel.hidden=true;riding=null;exitRequested=false;pos.set(p.x,0,p.z);yaw=c.g.rotation.y;pitch=0;pressed.clear();touch.clear();mode='first';setView();updateVRButton();return;}}
   const a=c.g.rotation.y+rideYaw;
-  const [seatLabel,sx,sy,sz]=rideSeats[rideSeat];
+  const isBus=c.kind==='bus';
+  const [seatLabel,sx,sy,sz]=(isBus?BUS_SEATS:rideSeats)[rideSeat];
+  busSeatPanel.hidden=!isBus||!$('panel').hidden;
+  if(isBus)busSeatButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===rideSeat)));
   const seat=new T.Vector3(sx,sy,sz).applyAxisAngle(new T.Vector3(0,1,0),c.g.rotation.y).add(c.g.position);
   const forward=new T.Vector3(-Math.sin(a)*Math.cos(ridePitch),Math.sin(ridePitch),-Math.cos(a)*Math.cos(ridePitch));
   camera.position.copy(seat);camera.lookAt(seat.clone().add(forward));player.visible=false;
-  $('prompt').hidden=false;$('prompt').textContent=exitRequested?'Waiting for a clear sidewalk · '+keyName(keys.interact)+' to cancel':'Seat '+(rideSeat+1)+' · '+seatLabel+' · Click dashboard TV / Mirror · 1–4 Switch seats · '+keyName(keys.interact)+' Exit '+c.name;
+  $('prompt').hidden=false;$('prompt').textContent=exitRequested?(isBus?'Waiting for next safe bus stop':'Waiting for a clear sidewalk')+' · '+keyName(keys.interact)+' to cancel':'Seat '+(rideSeat+1)+' · '+seatLabel+(isBus?'':' · Click dashboard TV / Mirror')+' · 1–4 Switch seats · '+keyName(keys.interact)+' Exit '+c.name;
  }
 
 const player=person('#4f7b77');scene.add(player);
@@ -1063,7 +1088,7 @@ $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard co
  const seats=el('div');
  seats.style.cssText='display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center';
  rideSeats.forEach(([name],i)=>seats.append(el('kbd',String(i+1)),el('span',name)));
- seats.append(el('kbd',keyName(keys.interact)),el('span','Enter or exit a Waymo'));
+ seats.append(el('kbd',keyName(keys.interact)),el('span','Enter or exit a Waymo or City Bus; bus boards at stops'));
  wrap.append(seats,el('h3','Custom controls'));
  for(const [name,code] of Object.entries(keys)){const l=el('label',name[0].toUpperCase()+name.slice(1));const input=el('input');input.value=keyName(code);input.readOnly=true;input.setAttribute('aria-label','Rebind '+name);input.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab','KeyF',...RESERVED_PLAYER_KEYS].includes(e.code))return;if(Object.entries(keys).some(([k,v])=>k!==name&&v===e.code)){input.value='In use';return;}keys[name]=e.code;input.value=keyName(e.code);localStorage.setItem('ct-controls',JSON.stringify(keys));setView();};l.append(input);wrap.append(l);}const reset=el('button','Reset defaults');reset.onclick=()=>{keys={...defaults};localStorage.removeItem('ct-controls');$('settings').click();setView();};wrap.append(reset,el('p','Click a custom control and press a new key. Z stand · X sit · C lie down · Space jump (fixed). Drag to look around on touchscreens.'));showPanel(wrap)};
 function showRealLocation(p){const wrap=el('div');wrap.append(el('h2',p.name),el('p',p.address),el('p',p.category),el('p',p.description));if(p.phone)wrap.append(el('p',p.phone));for(const [name,url] of [['Official website',p.website],['Yelp business listing',p.yelp]]){if(url){const a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;margin:12px 0;color:#8de4ec;text-decoration:underline';wrap.append(a);}}showPanel(wrap);}
@@ -1087,7 +1112,7 @@ function interact(){if(riding||!near){rideAction();return;}if(near===parkVRChess
 $('interactTouch').onclick=interact;$('prompt').style.cursor='pointer';$('prompt').setAttribute('role','button');$('prompt').onclick=interact;
 window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code)||($('panel').hidden&&RESERVED_PLAYER_KEYS.includes(e.code)))e.preventDefault();if(e.repeat)return;if(e.code==='Escape'){if($('panel').hidden&&parkChessActive)leaveParkChess();else closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(playerStanceKey(e.code))return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact){if(!near||(near!==marketChess&&near!==parkVRChess))interact();}else pressed.add(e.code);});
 window.addEventListener('keyup',e=>pressed.delete(e.code));window.addEventListener('blur',()=>pressed.clear());
-renderer.domElement.addEventListener('click',e=>{if(riding&&$('panel').hidden&&waymoTV.click(e,camera,showPanel))return;if(!parkChessActive&&started&&mode!=='orbit'&&$('panel').hidden&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();});
+renderer.domElement.addEventListener('click',e=>{if(riding&&riding.kind!=='bus'&&$('panel').hidden&&waymoTV.click(e,camera,showPanel))return;if(!parkChessActive&&started&&mode!=='orbit'&&$('panel').hidden&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();});
 document.addEventListener('pointerlockchange',()=>document.body.classList.toggle('park-chess-aiming',parkChessActive&&document.pointerLockElement===renderer.domElement));
 document.addEventListener('mousemove',e=>{if(document.pointerLockElement===renderer.domElement){if(riding){rideYaw-=e.movementX*.0023;ridePitch=clamp(ridePitch-e.movementY*.0023,-1.45,1.45);}else{yaw-=e.movementX*.0023;pitch=clamp(pitch-e.movementY*.0023,-1.27,1.27);}}});
 const chessRay=new T.Raycaster();
@@ -1571,9 +1596,10 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  updateStreetLife(dt);updateGarden(streetTime);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  clayTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
- waymoTV.update(camera,!!riding&&!renderer.xr.isPresenting);
+ waymoTV.update(camera,!!riding&&riding.kind!=='bus'&&!renderer.xr.isPresenting);
  if(parkChessHold?.controller)parkChessDrag(null,parkChessHold.controller);
- waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
+ if(riding?.kind==='bus')waymoLights.update(viewCamera,crossingController.people(),null,streetTime);
+ else waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
 
