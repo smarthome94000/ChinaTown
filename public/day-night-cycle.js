@@ -62,15 +62,34 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  scene.add(sun.target);
  return {update,cycle(){mode=nextMode(mode);return mode;},get mode(){return mode;}};
 }
-// Add an inexpensive emissive bulb pair to the existing bus model; no new
-// unoccluded beam lights. The bounds are in vehicle-local coordinates.
+// Keep standard-bus lamps unchanged. The articulated bus already has
+// modeled rear lenses; illuminate those rather than adding bounding-box bulbs.
 export function addBusCycleLights(T,bus){
  const bounds=new T.Box3().setFromObject(bus); // called before placing vehicle
+ const articulated=bus.name==='Task 49 articulated trolleybus';
  const mats=[0xfff2d2,0xff2828].map(c=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0,roughness:.45}));
  const geom=new T.BoxGeometry(.20,.12,.05);
- for(const [i,z] of [bounds.min.z-.015,bounds.max.z+.015].entries())for(const side of [-1,1]){
-  const m=new T.Mesh(geom,mats[i]);m.name='Task 36 bus '+(i?'tail lamp':'headlamp');
-  m.position.set(side*(bounds.max.x-bounds.min.x)*.37,bounds.min.y+.78,z);bus.add(m);
+ for(const [i,z] of [bounds.min.z-.015,bounds.max.z+.015].entries()){
+  if(i===1&&articulated)continue;
+  for(const side of [-1,1]){
+   const m=new T.Mesh(geom,mats[i]);m.name='Task 36 bus '+(i?'tail lamp':'headlamp');
+   m.position.set(side*(bounds.max.x-bounds.min.x)*.37,bounds.min.y+.78,z);bus.add(m);
+  }
  }
- return mats;
+ if(!articulated)return mats;
+ const rearMats=new Map();
+ const illuminate=mat=>{
+  if(mat?.name!=='Red lenses')return mat;
+  if(!rearMats.has(mat)){
+   const lens=mat.clone();lens.emissive.setHex(0xff2828);lens.emissiveIntensity=0;
+   rearMats.set(mat,lens);
+  }
+  return rearMats.get(mat);
+ };
+ bus.traverse(obj=>{
+  if(!obj.isMesh)return;
+  obj.material=Array.isArray(obj.material)?obj.material.map(illuminate):illuminate(obj.material);
+ });
+ mats[1].dispose();
+ return [mats[0],...rearMats.values()];
 }
