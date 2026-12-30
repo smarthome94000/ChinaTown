@@ -26,7 +26,8 @@ test('raise the unchanged frame 2.5 feet above its original position and clear l
 test('Clay TV controls select, scroll, repeat and switch media without clearing the PC list',()=>{
  const els=new Map(),events=new Map();
  const element=()=>({children:[],style:{},scrollTop:0,attributes:{},append(...items){this.children.push(...items);this.firstElementChild=this.children[0];},replaceChildren(...items){this.children=items;this.firstElementChild=items[0];},setAttribute(k,v){this.attributes[k]=v;},removeAttribute(k){delete this[k];},addEventListener(k,fn){events.set(k,fn);},querySelector(s){if(!els.has(s))els.set(s,element());return els.get(s);},pause(){this.paused=true;},play(){this.paused=false;return Promise.resolve();},load(){}});
- const video=element(),iframe=element(),controls=element(),oldDoc=globalThis.document;
+ const video=element(),iframe=element(),controls=element(),oldDoc=globalThis.document,oldWindow=globalThis.window,oldLocation=globalThis.location;
+ globalThis.window={YT:{Player:class{}}};globalThis.location={origin:'https://chinatown-c01.onrender.com'};
  globalThis.document={body:element(),createElement(tag){return ({video,iframe,div:controls})[tag]||element();}};
  class Group{constructor(){this.position={set(){}};this.rotation={};}add(){}}
  class Mesh{constructor(g,m){this.position={};this.material=m;}}
@@ -46,5 +47,5 @@ test('Clay TV controls select, scroll, repeat and switch media without clearing 
   list.children[3].firstElementChild.onclick();assert.equal(iframe.src,undefined);assert.equal(list.children[3].firstElementChild.attributes['aria-current'],'true');
   q('[data-pause]').onclick();assert.equal(video.paused,true);q('[data-pause]').onclick();assert.equal(video.paused,false);
   q('[data-off]').onclick();assert.equal(list.children.length,20);assert.equal(q('[data-status]').textContent,'TV off');
- }finally{globalThis.document=oldDoc;}
+ }finally{globalThis.document=oldDoc;globalThis.window=oldWindow;globalThis.location=oldLocation;}
 });
