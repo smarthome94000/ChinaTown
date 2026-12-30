@@ -42,7 +42,7 @@ export function waymoLaneOffset(road){
  // Two-way: inner lane in the legal half, immediately beside the divider.
  return laneWidth/2;
 }
-export function waymoRoute(nodes=WAYMO_WAYPOINTS){
+export function waymoRoute(nodes=WAYMO_WAYPOINTS,{laneOffset=waymoLaneOffset,radius=RADIUS}={}){
  const legs=nodes.map(([c,r],i)=>{
   const [nc,nr]=nodes[(i+1)%nodes.length];
   if((c===nc)===(r===nr))throw Error('Disconnected Waymo route');
@@ -51,7 +51,7 @@ export function waymoRoute(nodes=WAYMO_WAYPOINTS){
   const road=waymoRoad(axis,index);
   const name=road?.name??(axis==='ns'?northSouth[index]:eastWest[index]);
   if(!road||!allows(road,direction)||(axis==='ns'&&road.name&&(Math.min(r,nr)<road.southRow||Math.max(r,nr)>road.northRow)))throw Error('Illegal Waymo route: '+name+' '+direction);
-  return {axis,index,direction,name,laneOffset:waymoLaneOffset(road)};
+  return {axis,index,direction,name,laneOffset:laneOffset(road)};
  });
  const points=[];
  nodes.forEach(([c,r],i)=>{
@@ -60,7 +60,7 @@ export function waymoRoute(nodes=WAYMO_WAYPOINTS){
   if(a[0]*b[0]+a[1]*b[1]!==0)throw Error('Expected a turn at every waypoint');
   // Intersect the independently selected incoming and outgoing lane centerlines.
   const x=c*STEP_X-incoming.laneOffset*a[1]-outgoing.laneOffset*b[1],z=-r*STEP_Z+incoming.laneOffset*a[0]+outgoing.laneOffset*b[0];
-  const A=[x-RADIUS*a[0],z-RADIUS*a[1]],B=[x+RADIUS*b[0],z+RADIUS*b[1]];
+  const A=[x-radius*a[0],z-radius*a[1]],B=[x+radius*b[0],z+radius*b[1]];
   for(let j=0;j<=16;j++){const t=j/16,h=1-t;points.push([h*h*A[0]+2*h*t*x+t*t*B[0],h*h*A[1]+2*h*t*z+t*t*B[1]]);}
  });
  const segments=[];let length=0;
@@ -112,3 +112,44 @@ export function advanceTraffic(vehicle,dt){
  return {...trafficPose(vehicle.route,vehicle.distance),moved};
 }
 
+
+// Task 49: one bus, independent of the unchanged 48-car Waymo fleet.
+export const CITY_BUS_WAYPOINTS=Object.freeze([[5,4],[1,4],[1,5],[5,5]].map(Object.freeze));
+export function busLaneOffset(road){return road.half-road.half/road.lanes;}
+// Swing into the adjacent legal lane ahead of each right turn, then
+// return to the right lane once the bus has cleared the junction.
+export function cityBusRoute(radius=10,shift=3,taper=20,clear=6){
+ const base=waymoRoute(CITY_BUS_WAYPOINTS,{laneOffset:busLaneOffset,radius});
+ const legs=base.legs,points=[],turnPointRanges=[];
+
+ const add=(x,z)=>{const last=points.at(-1);if(!last||Math.hypot(x-last[0],z-last[1])>1e-7)points.push([x,z]);};
+ const blend=t=>t*t*(3-2*t);
+ CITY_BUS_WAYPOINTS.forEach(([c,r],i)=>{
+  const incoming=legs[(i+legs.length-1)%legs.length],outgoing=legs[i];
+  const a=vectors[incoming.direction],b=vectors[outgoing.direction],x=c*STEP_X,z=-r*STEP_Z;
+  const ao=incoming.laneOffset-shift,bo=outgoing.laneOffset-shift;
+  const X=x-ao*a[1]-bo*b[1],Z=z+ao*a[0]+bo*b[0];
+  const A=[X-radius*a[0],Z-radius*a[1]],B=[X+radius*b[0],Z+radius*b[1]];
+  const begin=points.length;
+  for(let j=0;j<=24;j++){const t=j/24,d=clear+taper*(1-t),s=shift*(1-blend(t));add(A[0]-d*a[0]-s*a[1],A[1]-d*a[1]+s*a[0]);}
+  add(...A);
+  for(let j=1;j<=32;j++){const t=j/32,h=1-t;add(h*h*A[0]+2*h*t*X+t*t*B[0],h*h*A[1]+2*h*t*Z+t*t*B[1]);}
+  add(B[0]+clear*b[0],B[1]+clear*b[1]);
+  for(let j=1;j<=24;j++){const t=j/24,d=clear+taper*t,s=shift*blend(t);add(B[0]+d*b[0]-s*b[1],B[1]+d*b[1]+s*b[0]);}
+  turnPointRanges.push([begin,points.length-1]);
+ });
+ const segments=[];let length=0;
+ for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);segments.push({a,dx,dz,start:length,l});length+=l;}
+ return {points,segments,length,legs,turnZones:turnPointRanges.map(([a,b])=>({start:segments[a].start,end:segments[b].start}))};
+}
+export function cityBusPlan(){
+ const route=cityBusRoute();
+ const targetX=3.5*STEP_X,targetZ=-4*STEP_Z-2;
+ let bestDistance=0,best=Infinity;
+ for(let d=0;d<route.length;d+=.25){
+  const p=trafficPose(route,d);
+  const delta=Math.hypot(p.x-targetX,p.z-targetZ);
+  if(delta<best){best=delta;bestDistance=d;}
+ }
+ return {name:'City Bus',kind:'bus',route,distance:bestDistance,speed:5.2,halfLength:6.1,halfWidth:1.275};
+}

@@ -4,18 +4,19 @@ import {nsRules,ewRules,commercial,alleyAtPosition,northSouthAlleys} from './roa
 
 // Game-only collision footprint based on the existing 4.54m x 2.2m Waymo mesh.
 const L=2.32,W=1.15,P=.42;
+const length=p=>p.halfLength??L,width=p=>p.halfWidth??W;
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
 const dot=(a,b)=>a.x*b.x+a.z*b.z;
 function axes(p){const s=Math.sin(p.yaw),c=Math.cos(p.yaw);return [{x:s,z:c},{x:c,z:-s}];}
 export function carsOverlap(a,b,margin=.12){
- if(!close(a,b,2*(L+W)+margin*2))return false;
+ if(!close(a,b,length(a)+length(b)+width(a)+width(b)+margin*2))return false;
  const aa=axes(a),bb=axes(b),d={x:b.x-a.x,z:b.z-a.z};
- return [...aa,...bb].every(v=>Math.abs(dot(d,v))< (L+margin)*(Math.abs(dot(aa[0],v))+Math.abs(dot(bb[0],v)))+(W+margin)*(Math.abs(dot(aa[1],v))+Math.abs(dot(bb[1],v))));
+ return [...aa,...bb].every(v=>Math.abs(dot(d,v))< (length(a)+margin)*Math.abs(dot(aa[0],v))+(length(b)+margin)*Math.abs(dot(bb[0],v))+(width(a)+margin)*Math.abs(dot(aa[1],v))+(width(b)+margin)*Math.abs(dot(bb[1],v)));
 }
 export function carHitsPerson(car,p,margin=0){
- if(!close(car,p,L+W+P+margin))return false;
+ if(!close(car,p,length(car)+width(car)+P+margin))return false;
  const [a,b]=axes(car),d={x:p.x-car.x,z:p.z-car.z};
- const x=Math.max(0,Math.abs(dot(d,a))-L-margin),z=Math.max(0,Math.abs(dot(d,b))-W-margin);
+ const x=Math.max(0,Math.abs(dot(d,a))-length(car)-margin),z=Math.max(0,Math.abs(dot(d,b))-width(car)-margin);
  return x*x+z*z<P*P;
 }
 export function inRoad(p,pad=.55){
@@ -26,6 +27,7 @@ export function inRoad(p,pad=.55){
 // Painted stripes extend 3.2 m beyond the curb. Reserve the front half
 // of the vehicle and six feet before the first stripe on each approach.
 const STOP_OFFSET=3.2+L+6*.3048;
+const stopOffset=p=>p.halfLength===undefined?STOP_OFFSET:3.2+length(p)+(p.stopGap??8*.3048);
 const alleysAtRow=r=>northSouthAlleys.filter(a=>r===a.northRow||r===a.southRow);
 function approachDistance(p){
  const c=Math.round(p.x/STEP_X),r=Math.round(-p.z/STEP_Z);
@@ -34,22 +36,22 @@ function approachDistance(p){
  // Turns start inside the junction. Only brake on the inbound straight.
  if(Math.abs(Math.sin(p.yaw))>.9&&Math.abs(z)<=ewRules[r].half){
   const sign=Math.sin(p.yaw),gaps=[];
-  if(x*sign>0)gaps.push(Math.abs(x)-nsRules[c].half-STOP_OFFSET);
-  for(const a of alleysAtRow(r)){const ax=p.x-a.x;if(ax*sign>0&&Math.abs(ax)<40)gaps.push(Math.abs(ax)-a.half-STOP_OFFSET);}
+  if(x*sign>0)gaps.push(Math.abs(x)-nsRules[c].half-stopOffset(p));
+  for(const a of alleysAtRow(r)){const ax=p.x-a.x;if(ax*sign>0&&Math.abs(ax)<40)gaps.push(Math.abs(ax)-a.half-stopOffset(p));}
   // Do not brake for a stopped line already behind the front of this vehicle.
   if(gaps.length)return Math.min(...gaps.filter(v=>v>=0),Infinity);
  }
  if(Math.abs(Math.cos(p.yaw))>.9&&z*Math.cos(p.yaw)>0&&(Math.abs(x)<=nsRules[c].half||alleysAtRow(r).some(a=>Math.abs(p.x-a.x)<=a.half)))
-  return Math.abs(z)-ewRules[r].half-STOP_OFFSET;
+  return Math.abs(z)-ewRules[r].half-stopOffset(p);
  return Infinity;
 }
 function junction(p){
  const c=clamp(Math.round(p.x/STEP_X),0,COLS),r=clamp(Math.round(-p.z/STEP_Z),0,ROWS);
- if(Math.abs(p.z+r*STEP_Z)>=ewRules[r].half+STOP_OFFSET)return null;
- for(const a of alleysAtRow(r))if(Math.abs(p.x-a.x)<a.half+STOP_OFFSET)return a.x/STEP_X+':'+r;
- return Math.abs(p.x-c*STEP_X)<nsRules[c].half+STOP_OFFSET?c+':'+r:null;
+ if(Math.abs(p.z+r*STEP_Z)>=ewRules[r].half+stopOffset(p))return null;
+ for(const a of alleysAtRow(r))if(Math.abs(p.x-a.x)<a.half+stopOffset(p))return a.x/STEP_X+':'+r;
+ return Math.abs(p.x-c*STEP_X)<nsRules[c].half+stopOffset(p)?c+':'+r:null;
 }
-function pose(c,d=0){return trafficPose(c.route,c.distance+d);}
+function pose(c,d=0){const p=trafficPose(c.route,c.distance+d);return c.halfLength===undefined?p:{...p,halfLength:c.halfLength,halfWidth:c.halfWidth,stopGap:c.stopGap};}
 const close=(a,b,r)=>Math.abs(a.x-b.x)<r&&Math.abs(a.z-b.z)<r;
 function crossingThreat(cars,p){
  return cars.some(c=>{
@@ -102,13 +104,23 @@ export function createCrossingController(cars,random=Math.random){
  }
  // Stable per-car queue clearance. The overlap test expands both cars.
  const queueGap=new WeakMap(cars.map(car=>[car,(3+2*random())*.3048]));
+ for(const c of cars)if(c.kind==='bus')c.stopGap=(8+2*random())*.3048;
  function tooClose(car,p,other){
-  if(!close(p,other.pose,9))return false;
+  if(!close(p,other.pose,Math.max(9,length(p)+length(other.pose)+width(p)+width(other.pose)+2)))return false;
   const dx=other.pose.x-p.x,dz=other.pose.z-p.z;
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
-  const following=Math.cos(p.yaw-other.pose.yaw)>.85&&dx*s+dz*c<0&&Math.abs(dx*c-dz*s)<2*W;
+  const following=Math.cos(p.yaw-other.pose.yaw)>.85&&dx*s+dz*c<0&&Math.abs(dx*c-dz*s)<width(p)+width(other.pose);
   return carsOverlap(p,other.pose,following?queueGap.get(car)/2:.12);
  }
+ // Task 49: a bus may borrow an adjacent lane only after its turn sweep
+ // is clear. Other cars cannot enter a reserved sweep until the tail clears.
+ const busTurns=new Map(cars.filter(c=>c.kind==='bus').map(c=>[c,(c.route.turnZones??[]).map(zone=>{
+  const samples=[];for(let d=zone.start;d<zone.end;d+=.75)samples.push({...trafficPose(c.route,d),halfLength:c.halfLength,halfWidth:c.halfWidth});
+  samples.push({...trafficPose(c.route,zone.end),halfLength:c.halfLength,halfWidth:c.halfWidth});
+  return {...zone,samples};
+ })]));
+ const reservations=new Map();
+ const sweepHits=(zone,p)=>zone.samples.some(sample=>carsOverlap(sample,p,.18));
  const stopped=new WeakMap();
  const waiting=new WeakMap(),crossings=new Map(),active=new WeakMap();
  let frame=0,elapsed=0;
@@ -262,8 +274,23 @@ export function createCrossingController(cars,random=Math.random){
      stopped.set(c,(stopped.get(c)??0)+dt);
     }else if(dt>0)speed=Math.min(speed,Math.sqrt(6*room),room/dt);
    }
+   // Reserve before the lane change, not after the bus begins to swing out.
+   if(busTurns.has(c)){
+    const zones=busTurns.get(c),active=reservations.get(c);
+    if(active&&c.distance>active.end&&c.distance<active.end+8)reservations.delete(c);
+    if(active&&active.start>c.distance&&active.end===c.route.length)reservations.delete(c);
+    if(!reservations.has(c)){
+     const next=zones.map(z=>({z,d:(z.start-c.distance+c.route.length)%c.route.length})).sort((a,b)=>a.d-b.d)[0];
+     if(next&&next.d<Math.max(5,speed*speed/6+1)){
+      const clear=cars.every(o=>o===c||!sweepHits(next.z,o.pose));
+      if(clear)reservations.set(c,next.z);
+      else if(dt>0){const room=Math.max(0,next.d-.15);speed=Math.min(speed,Math.sqrt(6*room),room/dt);}
+     }
+    }
+   }
    const step=speed*dt;
    const old=c.pose;
+   if(c.kind==='bus'&&c.resampleStopGap&&junction({...old,stopGap:10*.3048})===null){c.stopGap=(8+2*random())*.3048;c.resampleStopGap=false;}
    let moved=step;
    // Check both the next pose and short lead distance for following clearance.
    const blocked=d=>{
@@ -271,7 +298,7 @@ export function createCrossingController(cars,random=Math.random){
     const g=j===null?null:crossings.get(j);
     const entering=j!==null&&junction(c.pose)!==j;
     const hold=entering&&g&&(g.ped||g.batch||(g.car&&g.car!==c)||(!g.car&&g.queue.size));
-    return hold||(j!==null&&locks.has(j)&&locks.get(j)!==c)||
+    return hold||[...reservations].some(([bus,zone])=>bus!==c&&sweepHits(zone,p))||(j!==null&&locks.has(j)&&locks.get(j)!==c)||
      cars.some(o=>o!==c&&tooClose(c,p,o))||
      people.some(person=>carHitsPerson(p,person,.26));
    };
@@ -279,7 +306,7 @@ export function createCrossingController(cars,random=Math.random){
    else if(blocked(step+Math.max(.1,speed*.3)))moved=Math.min(step,dt*1.6);
    c.distance=(c.distance+moved)%c.route.length;c.pose=pose(c);c.actualSpeed=dt?moved/dt:0;c.moved=moved;
    const oldJ=junction(old),newJ=junction(c.pose);
-   if(oldJ!==null&&oldJ!==newJ&&locks.get(oldJ)===c)locks.delete(oldJ);
+   if(oldJ!==null&&oldJ!==newJ&&locks.get(oldJ)===c){locks.delete(oldJ);if(c.kind==='bus')c.resampleStopGap=true;}
    if(newJ!==null)locks.set(newJ,c);
   }
   return cars.map(c=>({...c.pose,moved:c.moved}));
