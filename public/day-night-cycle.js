@@ -2,6 +2,7 @@ import {makeMilkyWayDome,makeStarField} from './milky-way.js';
 // Task 36: one continuously advancing two-hour day, independent of physics dt.
 export const DAY_LENGTH_SECONDS=7200;
 export const DAY_VARIATION_SECONDS=14*60;
+export const AUTO_START_TIME=0; // Midnight: every new game begins in automatic Night.
 // Randomize once per full revolution, never per frame. No discontinuity at the handoff.
 export function createOrbitClock(random=Math.random){
  const duration=()=>DAY_LENGTH_SECONDS+DAY_VARIATION_SECONDS*random();
@@ -9,11 +10,11 @@ export function createOrbitClock(random=Math.random){
  return {sample(elapsed){
   while(elapsed>=start+period){start+=period;turn++;period=duration();}
   const fraction=Math.max(0,(elapsed-start)/period);
-  return {time:wrapTime(.25+fraction),progress:turn+fraction,period,turn};
+  return {time:wrapTime(AUTO_START_TIME+fraction),progress:turn+fraction,period,turn};
  }};
 }
 export const wrapTime=t=>((t%1)+1)%1;
-export const timeAt=(elapsed,start=.25)=>wrapTime(start+elapsed/DAY_LENGTH_SECONDS);
+export const timeAt=(elapsed,start=AUTO_START_TIME)=>wrapTime(start+elapsed/DAY_LENGTH_SECONDS);
 export const isNight=t=>{t=wrapTime(t);return t<.25||t>=.75;};
 export const formatClock=t=>{const m=Math.floor(wrapTime(t)*1440+1e-8)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
 export const nextMode=m=>({auto:'day',day:'night',night:'auto'}[m]||'auto');
@@ -40,8 +41,9 @@ export const SKY_TILT=Math.PI/6;
 export const CELESTIAL_SIZE_MULTIPLIER=6.5;
 export const CELESTIAL_DISTANCE=1600;
 export const CELESTIAL_TEXTURES={sun:'./assets/sky/sun-sunglasses.webp',moon:'./assets/sky/moon-mineral.webp'};
-// The automatic orbit retains its daytime tilt; the nighttime arc culminates at zenith.
-export const celestialTilt=(time,tilt)=>isNight(time)?tilt*Math.abs(Math.sin(wrapTime(time)*2*Math.PI)):tilt;
+// The visible automatic orbit reaches zenith at noon and midnight, retaining its
+// changing lateral tilt between those culminations.
+export const celestialTilt=(time,tilt)=>tilt*Math.abs(Math.sin(wrapTime(time)*2*Math.PI));
 export const SKY_TILT_VARIATION=4*Math.PI/180;
 // Smoothly alternate between 26 and 34 degrees every two-hour revolution.
 export const skyTiltAt=elapsed=>SKY_TILT-SKY_TILT_VARIATION*Math.cos(Math.PI*elapsed/DAY_LENGTH_SECONDS);
@@ -88,7 +90,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  const galaxyPole=new T.Vector3(-.88,.22,.42).normalize(),up=new T.Vector3(0,1,0);
  const galaxyBase=new T.Quaternion().setFromUnitVectors(galaxyPole,new T.Vector3(0,Math.cos(25*Math.PI/180),-Math.sin(25*Math.PI/180)));
  const moonDirection=new T.Vector3(),galaxyAlignment=new T.Quaternion();
- const epoch=performance.now(),orbitClock=createOrbitClock();let mode='auto',prevNight=null,nightStartProgress=null;
+ const epoch=performance.now(),orbitClock=createOrbitClock();let mode='auto',prevNight=null,manualStartProgress=null;
  function update(now,camera,focus,{cityView=false}={}){
   const elapsed=Math.max(0,(now-epoch)/1000),orbit=orbitClock.sample(elapsed);
   const t=mode==='day'?.5:mode==='night'?0:orbit.time,s=sampleTime(t),{a,b,w}=s;
@@ -98,14 +100,15 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   hemi.intensity=s.ambient;sun.intensity=s.direct;renderer.toneMappingExposure=s.exposure;
   const starPose=starOrientation(orbit),starTilt=starPose.tilt;
   // Manual modes hold illumination only, never the celestial orbit.
-  const d=solarDirection(t,tilt);dir.set(d.x,d.y,d.z).normalize();
+  const d=solarDirection(t,celestialTilt(t,tilt));dir.set(d.x,d.y,d.z).normalize();
   sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(dir,s.night?-360:360);
   camera.getWorldPosition(eye);sky.position.copy(eye);
-  // Manual Night starts at local midnight (Moon overhead) and continues orbiting.
-  // Automatic midnight likewise puts the Moon at zenith, without changing the clock.
-  if(mode==='night'&&nightStartProgress===null)nightStartProgress=orbit.progress;
-  const bodyTime=mode==='night'?wrapTime(orbit.progress-nightStartProgress):orbit.time;
-  const celestial=solarDirection(bodyTime,mode==='night'?0:celestialTilt(bodyTime,starTilt));dir.set(celestial.x,celestial.y,celestial.z).normalize();
+  // Manual Day starts at noon (Sun overhead); manual Night starts at midnight
+  // (Moon overhead). Both continue their orbit while lighting remains fixed.
+  // Auto starts at midnight and cycles naturally through dawn, noon and dusk.
+  if(mode!=='auto'&&manualStartProgress===null)manualStartProgress=orbit.progress;
+  const bodyTime=mode==='auto'?orbit.time:wrapTime((mode==='day'?.5:0)+orbit.progress-manualStartProgress);
+  const celestial=solarDirection(bodyTime,mode==='auto'?celestialTilt(bodyTime,starTilt):0);dir.set(celestial.x,celestial.y,celestial.z).normalize();
   sunDisk.position.copy(dir).multiplyScalar(CELESTIAL_DISTANCE);moonDirection.copy(dir).negate();
   moonDisk.position.copy(moonDirection).multiplyScalar(CELESTIAL_DISTANCE);
   // Aerial view shows the full sphere; street view hides the disk below the horizon.
@@ -128,7 +131,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   return {mode,time:t,night:s.night,skyAngleDegrees:(orbit.progress%1)*360,label:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
  }
  scene.add(sun.target);
- return {update,cycle(){mode=nextMode(mode);nightStartProgress=null;return mode;},get mode(){return mode;}};
+ return {update,cycle(){mode=nextMode(mode);manualStartProgress=null;return mode;},get mode(){return mode;}};
 }
 // Keep standard-bus lamps unchanged. The articulated bus already has
 // modeled rear lenses; illuminate those rather than adding bounding-box bulbs.
