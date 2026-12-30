@@ -137,7 +137,18 @@ export function cityBusPlan(index=0){
  const stop=index===1?stopX:span-stopX;
  return {name:'City Bus '+(index+1),kind:'bus',route,distance:stop-10,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops:[stop]};
 }
-export function cityBusFleetPlan(){return [cityBusPlan(0),cityBusPlan(1)];}
+// Four standard buses share a one-way loop with invisible cross-street transfers.
+export function cityBusLoopRoute(){
+ const west=cityBusRoute(0),east=cityBusRoute(1),span=west.length/2;
+ return {points:[...west.points,...east.points],segments:[west.segments[0],{...east.segments[0],start:span}],length:span*2,
+  legs:[west.legs[0],east.legs[0]],turnZones:[],warpPoints:[span,span*2],warpPause:.8,transferWarp:true};
+}
+export function cityBusFleetPlan(){
+ const route=cityBusLoopRoute(),span=route.length/2,count=4,spacing=route.length/count;
+ const passengerStops=[cityBusPlan(0).passengerStops[0],span+cityBusPlan(1).passengerStops[0]];
+ return Array.from({length:count},(_,i)=>({name:'City Bus '+(i+1),kind:'bus',route,
+  distance:spacing/2-20+i*spacing,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops}));
+}
 
 // Task 49 articulated fleet: six evenly spaced vehicles on one 1.6 km loop.
 // The long legs are separate physical roads, connected only by a hidden warp.
