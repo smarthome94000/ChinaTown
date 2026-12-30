@@ -1,3 +1,4 @@
+import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {readDesktopPad} from './gamepad-input.js';
 import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer} from './player-stance.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
@@ -735,6 +736,7 @@ import('./vendor/loaders/GLTFLoader.js').then(async ({GLTFLoader})=>{
  scene.add(pair);
 }).catch(error=>console.error('Gate guardians failed to load',error));
 // Warm architectural lighting: emissive fixtures and two shadow-free local uplights.
+const gateLights=[];
 const gateGlow=new T.MeshStandardMaterial({color:'#ffe1a0',emissive:'#ffbd59',emissiveIntensity:2.5,roughness:.55});
 const gateLampGeometry=new T.BoxGeometry(.55,.12,.25);
 for(const side of [-1,1]){
@@ -744,7 +746,7 @@ for(const side of [-1,1]){
  const light=new T.SpotLight('#ffd49a',650,24,Math.PI/3,.65,2);
  light.position.set(gx,1.0,gz+side*7);
  light.target.position.set(gx,5.8,gz);
- light.castShadow=false;scene.add(light,light.target);
+ light.castShadow=false;scene.add(light,light.target);gateLights.push(light);
 }
 // Four traditional Chinatown lamps per Grant block: two on each sidewalk.
 const grantLampPositions=[];
@@ -830,9 +832,11 @@ try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Addit
 function car(color,name,wrap){const g=makeAutonomousCar(T,color,name,wrap);scene.add(g);return g;}
 const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name,spec.wrap),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
 // Load failure must never interrupt the existing neighborhood.
+const busCycleLights=[];
 try{
  for(const spec of cityBusFleetPlan()){
   const g=await loadCityBus(),p=trafficPose(spec.route,spec.distance);
+  busCycleLights.push(...addBusCycleLights(T,g));
   g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;scene.add(g);cars.push({...spec,g});
  }
 }catch(e){console.warn('Task 49 bus unavailable; keeping existing Waymos',e);}
@@ -1075,7 +1079,11 @@ function setView(){$('view').textContent=(mode==='third'?'Third person':'First p
 function toggleView(){if(riding)return;if(mode==='orbit'){start('first');return;}mode=mode==='first'?'third':'first';setView();}
 function orbit(){if(riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
-$('light').onclick=()=>{night=!night;setWindowLights(night);waymoLights.setNight(night);parkVRChess?.setNight(night);scene.background.set(night?'#17283c':'#a7c7db');scene.fog.color.copy(scene.background);hemi.intensity=night?.65:2.2;sun.intensity=night?.22:2.8;renderer.toneMappingExposure=night?1.0:1.25;$('light').textContent=night?'☾ Night':'☀ Day';};
+const dayNight=createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busCycleLights,on=>{
+ night=on;setWindowLights(on);waymoLights.setNight(on);parkVRChess?.setNight(on);
+});
+$('light').title='Cycle automatic time, fixed daylight, fixed night';
+$('light').onclick=()=>dayNight.cycle();
 function showPanel(content){document.exitPointerLock?.();pressed.clear();$('panelContent').replaceChildren(content);$('panel').hidden=false;}
 function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;
@@ -1600,6 +1608,8 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  clayTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  waymoTV.update(camera,!!riding&&riding.kind!=='bus'&&!renderer.xr.isPresenting);
  if(parkChessHold?.controller)parkChessDrag(null,parkChessHold.controller);
+ const cycleState=dayNight.update(performance.now(),viewCamera,mode==='orbit'?cityCenter:pos);
+ if($('light').textContent!==cycleState.label)$('light').textContent=cycleState.label;
  if(riding?.kind==='bus')waymoLights.update(viewCamera,crossingController.people(),null,streetTime);
  else waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
