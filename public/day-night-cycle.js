@@ -42,6 +42,8 @@ export const SKY_TILT_VARIATION=4*Math.PI/180;
 export const skyTiltAt=elapsed=>SKY_TILT-SKY_TILT_VARIATION*Math.cos(Math.PI*elapsed/DAY_LENGTH_SECONDS);
 const NE=Math.SQRT1_2;
 export const skyRotation=t=>(wrapTime(t)-.25)*Math.PI*2;
+// The celestial background keeps moving even while the lighting is manually held at day/night.
+export const starOrientation=orbit=>({angle:skyRotation(orbit.time),tilt:skyTiltAt(orbit.progress*DAY_LENGTH_SECONDS)});
 export function solarDirection(t,tilt=SKY_TILT){
  const angle=skyRotation(t),h=Math.cos(angle),v=Math.sin(angle),side=Math.sin(tilt);
  return {x:NE*(h+side*v),y:Math.cos(tilt)*v,z:NE*(h-side*v)};
@@ -56,7 +58,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  const xyz=[];let seed=162;const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
  for(let i=0;i<1300;i++){const y=random()*(i<650?1:-1),a=random()*Math.PI*2,r=Math.sqrt(1-y*y);xyz.push(1800*r*Math.cos(a),1800*y,1800*r*Math.sin(a));}
  const starGeo=new T.BufferGeometry();starGeo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
- const stars=new T.Points(starGeo,new T.PointsMaterial({color:0xd8e4ff,size:2.5,transparent:true,opacity:0,depthWrite:false,fog:false,toneMapped:false}));sky.add(stars);
+ const stars=new T.Points(starGeo,new T.PointsMaterial({color:0xd8e4ff,size:2.5,transparent:true,opacity:0,depthWrite:false,fog:false,toneMapped:false}));stars.name='Task 36 rotating star field';sky.add(stars);
  const c0=new T.Color(),c1=new T.Color(),dir=new T.Vector3(),eye=new T.Vector3();
  // Normal of the same tilted celestial orbit; rotate the star sphere as one rig.
  const skyAxis=new T.Vector3(),tiltAxis=new T.Vector3(NE,0,NE),tiltAdjustment=new T.Quaternion();
@@ -76,9 +78,10 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   sunDisk.visible=d.y>=0;moonDisk.visible=d.y<0;
   stars.material.opacity=s.lamps*Math.max(0,Math.min(1,-d.y*5));stars.visible=stars.material.opacity>.01;
   galaxy.material.opacity=stars.material.opacity;galaxy.visible=stars.visible;
-  skyAxis.set(-NE*Math.cos(tilt),Math.sin(tilt),NE*Math.cos(tilt));
-  tiltAdjustment.setFromAxisAngle(tiltAxis,SKY_TILT-tilt);
-  galaxy.quaternion.setFromAxisAngle(skyAxis,skyRotation(t)).multiply(tiltAdjustment);
+  const starPose=starOrientation(orbit),starTilt=starPose.tilt;
+  skyAxis.set(-NE*Math.cos(starTilt),Math.sin(starTilt),NE*Math.cos(starTilt));
+  tiltAdjustment.setFromAxisAngle(tiltAxis,SKY_TILT-starTilt);
+  galaxy.quaternion.setFromAxisAngle(skyAxis,starPose.angle).multiply(tiltAdjustment);
   stars.quaternion.copy(galaxy.quaternion);
   gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
   for(const mat of busLights)mat.emissiveIntensity=3*s.lamps;
