@@ -1,15 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cityBusPlan,cityBusFleetPlan,cityBusRoute,fleetPlan,trafficPose} from '../public/traffic.js';
+import {cityBusPlan,cityBusFleetPlan,cityBusRoute,cityBusLoopRoute,fleetPlan,trafficPose} from '../public/traffic.js';
 import {inRoad} from '../public/task26-crossings.js';
-test('one separate straight Mason–Sansome shuttle on each requested street',()=>{
- const buses=cityBusFleetPlan();assert.equal(buses.length,2);assert.equal(fleetPlan().length,48);
- assert.deepEqual(buses.map(b=>b.route.legs.map(x=>[x.name,x.direction,x.laneOffset])),[
-  [['Sacramento St','west',2],['Sacramento St','east',-2]],
-  [['Clay St','east',2],['Clay St','west',-2]]]);
- assert.ok(Math.abs(trafficPose(buses[0].route,buses[0].distance).z+322)<.01);
- assert.ok(Math.abs(trafficPose(buses[1].route,buses[1].distance).z+398)<.01);
- for(const b of buses){assert.deepEqual(b.route.turnZones,[]);assert.equal(b.passengerStops.length,1);}
+test('four standard buses evenly spaced on Sacramento west and Clay east',()=>{
+ const buses=cityBusFleetPlan();assert.equal(buses.length,4);assert.equal(fleetPlan().length,48);
+ const route=cityBusLoopRoute();assert.deepEqual(route.legs.map(x=>[x.name,x.direction,x.laneOffset]),[['Sacramento St','west',2],['Clay St','east',2]]);
+ assert.deepEqual(buses.map(b=>b.distance),[115,385,655,925]);
+ assert.deepEqual(buses.map(b=>trafficPose(b.route,b.distance).z),[-322,-322,-398,-398]);
+ for(const b of buses){assert.deepEqual(b.route.turnZones,[]);assert.equal(b.passengerStops.length,2);}
+ for(const end of route.warpPoints){const a=trafficPose(route,end-.001),b=trafficPose(route,end);assert.ok(Math.abs(a.x-b.x)<.002);assert.equal(Math.abs(a.z-b.z),76);}
 });
 test('full bus footprint remains within roads on both straight legs',()=>{
  for(const bus of cityBusFleetPlan())for(let d=0;d<bus.route.length;d+=.25){
