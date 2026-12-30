@@ -1586,7 +1586,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  futureMen?.update(dt,viewCamera,crossingController);
  updateKings?.(dt,viewCamera,crossingController);
  crossingController.advance(dt);
- for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;}
+ for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;if(c.kind==='bus')c.g.visible=c===riding||!(c.warpRemaining>0);}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
  else if(riding){near=null;updateRide();}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back'))-(padEnabled?pad.moveY:0),s=Number(active('right'))-Number(active('left'))+(padEnabled?pad.moveX:0),spd=(active('run')||(padEnabled&&pad.run)?7:3.7)*dt/Math.max(1,Math.hypot(f,s));let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
