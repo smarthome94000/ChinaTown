@@ -37,3 +37,10 @@ export function isCrossing(x,z){const r=Math.max(0,Math.min(ewRules.length-1,Mat
 export const EW_SIDEWALK_WIDTH=7;
 export const facadeSetback=rule=>rule.half+(rule===commercial?COMMERCIAL_SIDEWALK_WIDTH:EW_SIDEWALK_WIDTH);
 export function frontage(row,half,isCommercial=false){const street=half?row+1:row,outer=facadeSetback(ewRules[street]);const a=half?STEP_Z-outer:outer,b=isCommercial?STEP_Z/2+(half?1:-1)*facadeSetback(commercial):(half?STEP_Z/2+1:STEP_Z/2-1);const depth=Math.abs(b-a);return {center:-row*STEP_Z-(a+b)/2,depth};}
+
+// Task 50: close the two aligned building gaps immediately east of Grant on either side of Commercial Street.
+// Preserve the western (Grant-facing) edge and both north/south street-facing depths.
+export function commercialGapFootprint(row,col,slot,x,width){
+ const extended=row===Math.floor(commercial.row)&&col===commercial.westCol&&slot===0;
+ return {x:x+(extended?3.5:0),width:width+(extended?7:0),extended};
+}
