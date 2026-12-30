@@ -139,7 +139,7 @@ export function cityBusPlan(index=0){
 }
 export function cityBusFleetPlan(){return [cityBusPlan(0),cityBusPlan(1)];}
 
-// Task 49 articulated fleet: four evenly spaced vehicles on one 1.6 km loop.
+// Task 49 articulated fleet: six evenly spaced vehicles on one 1.6 km loop.
 // The long legs are separate physical roads, connected only by a hidden warp.
 export function articulatedBusRoute(){
  const span=(eastWest.length-1)*STEP_Z;
@@ -153,7 +153,7 @@ export function articulatedBusRoute(){
   turnZones:[],warpPoints:[span,2*span],warpPause:.8,transferWarp:true};
 }
 export function articulatedBusFleetPlan(){
- const route=articulatedBusRoute(),span=route.length/2;
- return Array.from({length:4},(_,i)=>({name:'Articulated Bus '+(i+1),kind:'bus',variant:'articulated',route,
-  distance:route.length/8+i*route.length/4,speed:5.2,halfLength:9.45,halfWidth:1.6,passengerStops:[360,span+360]}));
+ const route=articulatedBusRoute(),span=route.length/2,count=6,spacing=route.length/count;
+ return Array.from({length:count},(_,i)=>({name:'Articulated Bus '+(i+1),kind:'bus',variant:'articulated',route,
+  distance:(i+.5)*spacing,speed:5.2,halfLength:9.45,halfWidth:1.6,passengerStops:[360,span+360]}));
 }
