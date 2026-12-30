@@ -151,17 +151,19 @@ function addBusinessSigns(b,x,z,w,d,front,side){for(const f of businessFaces(x,z
 }}
 // Task 27: lightly gray-tinted, framed ground-floor glazing at Golden Harvest Market only.
 const marketGlassMaterial=new T.MeshBasicMaterial({color:'#c6c6c6',transparent:true,opacity:.19,depthWrite:false,side:T.DoubleSide});
-function marketGlass(x,y,z,w,h,d){
+const empressGlassMaterial=new T.MeshBasicMaterial({color:'#394b5e',transparent:true,opacity:.48,depthWrite:false,side:T.DoubleSide});
+function marketGlass(x,y,z,w,h,d,options={}){
  const acrossX=w>d,span=acrossX?w:d,geometry=new T.PlaneGeometry(span,h);
- const pane=new T.Mesh(geometry,marketGlassMaterial);
- pane.name='Golden Harvest clear street glass';
+ const pane=new T.Mesh(geometry,options.empress?empressGlassMaterial:marketGlassMaterial);
+ pane.name=options.empress?'Empress medium-dark tinted storefront glass':'Golden Harvest clear street glass';
  pane.position.set(x,y,z);if(!acrossX)pane.rotation.y=Math.PI/2;
  scene.add(pane);
  // Slim neutral-gray perimeter rails and mullions, all within the original pane.
- const frame='#5b6060',rail=.10,depth=.13;
+ const frame=options.frame||'#5b6060',rail=.10,depth=.13;
  const bar=(u,v,a,b)=>acrossX?box(x+u,y+v,z,a,b,depth,frame):box(x,y+v,z+u,depth,b,a,frame);
  for(const v of [-h/2+rail/2,h/2-rail/2])bar(0,v,span,rail);
- const bays=Math.max(1,Math.ceil(span/3.2));
+ if(Number.isFinite(options.crossbar))bar(0,options.crossbar,span,rail);
+ const bays=options.bays||Math.max(1,Math.ceil(span/3.2));
  for(let i=0;i<=bays;i++){
   const u=(i/bays-.5)*(span-rail);
   bar(u,0,rail,h-2*rail);
@@ -623,7 +625,13 @@ function buildTask39Block(row){
  }
 }
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
- const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const [slot,lot] of alleyLots(alley).entries())if(!parkLot(row,col,slot))box(lot.x,.19,cz,lot.width,.08,50,'#a49887');}else if(isCommercial){for(const s of [-1,1]){box(cx,.07,cz+s*18,74,.20,28,sidewalk);const f=frontage(row,s<0?1:0,true);box(cx-3.5,.19,f.center,67,.08,f.depth,'#a49887');}}else{box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');}
+ const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const [slot,lot] of alleyLots(alley).entries())if(!parkLot(row,col,slot)){
+   if(isEmpressLot(row,col,1,slot,alley.name)){
+    // Keep the neighboring buildings' raised plinths, but the passage floor is the existing level sidewalk.
+    const f=frontage(row,1),b3=task39Plan(lot.x,lot.width,f.center-f.depth/2,-row*STEP_Z-facadeSetback(ewRules[row])).find(b=>b.id==='B3');
+    for(const [lo,hi] of [[cz-25,b3.z-b3.d/2],[b3.z+b3.d/2,cz+25]])if(hi>lo)box(lot.x,.19,(lo+hi)/2,lot.width,.08,hi-lo,'#a49887');
+   }else box(lot.x,.19,cz,lot.width,.08,50,'#a49887');
+  }}else if(isCommercial){for(const s of [-1,1]){box(cx,.07,cz+s*18,74,.20,28,sidewalk);const f=frontage(row,s<0?1:0,true);box(cx-3.5,.19,f.center,67,.08,f.depth,'#a49887');}}else{box(cx,.07,cz,74,.20,64,sidewalk);box(cx,.19,cz,60,.08,50,'#a49887');}
  const revised=col===2&&row>=4&&row<=6;
  if(revised)buildTask39Block(row);
  else {
@@ -639,14 +647,19 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
     continue;
    }
    storefrontPhotos.begin(x,z,!(row===3&&f===0&&col===GATE_COL&&k===0),cornerShop?null:shop,Boolean(cornerShop));if(shop&&(row===3||alley)){shop.x=x;shop.z=-row*STEP_Z-19;}if(row===3&&f===0&&((col===GATE_COL&&k===0)||(col===GATE_COL-1&&k===2))){if(col===GATE_COL){modelCaliforniaChurch(x,z,20,buildingDepth);closeRearGap(x,z,20,buildingDepth,11.4,'#985844',1);}else{modelGrantPagoda(x,z,20,buildingDepth,true);closeRearGap(x,z,20,buildingDepth,13.2,'#cea45e',1);}for(let i=0;i<(col===GATE_COL?3:1)+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL-1&&f===1&&k===2){modelGrantPagoda(x,z,20,buildingDepth,false);closeRearGap(x,z,20,buildingDepth,16.4,'#a88d6d',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(row===2&&col===GATE_COL&&f===0&&k===0){model506Grant(x,z,20,24);closeRearGap(x,z,20,24,10.9,'#a44e49',1);for(let i=0;i<3+Math.floor((h-4)/3);i++)rand();continue;}if(row===1&&col===GATE_COL-1&&f===1&&k===2){model465Grant(x,z,20,24);closeRearGap(x,z,20,24,20.6,'#e9dfcc',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(realLocations.some(p=>p.row===row&&p.col===col&&p.half===f&&p.slot===k)){model480Grant(x,z,20,24);closeRearGap(x,z,20,24,12.2,'#b39b79',-1);for(let i=0;i<1+Math.floor((h-4)/3);i++)rand();continue;}if(isEmpressLot(row,col,1,k,alley?.name)){
-    // Reserve the ordinary lot's photos and random draws so all other buildings remain unchanged.
+    // Reserve the ordinary lot's photos and random draws without painting fake furnishings over the walk-through glass.
+    const upperFrontage=frontage(row,1),passage=task39Plan(x,w,upperFrontage.center-upperFrontage.depth/2,-row*STEP_Z-facadeSetback(ewRules[row])).find(b=>b.id==='B3');
+    storefrontPhotos.suppressCurrent(panel=>{
+     const hx=Math.abs(Math.cos(panel.rotation))*panel.width/2,hz=Math.abs(Math.sin(panel.rotation))*panel.width/2;
+     return Math.abs(panel.x-passage.x)<=passage.w/2+hx+.4&&Math.abs(panel.z-passage.z)<=passage.d/2+hz+.4;
+    });
     const front=f?-1:1,face=z+front*buildingDepth/2;
     for(const bay of storefrontBays(w,Math.round(x+z)))storefrontPhotos.capture(x+bay.center,1.45,face,bay.width,2.7,.17,'#47605d');
     if(streetSide(k))for(const p of sideStorefront(x,z,w,buildingDepth,streetSide(k)).parts)storefrontPhotos.capture(...p);
     storefrontPhotos.end();
     if(f===1){
      const north=z-buildingDepth/2,south=-row*STEP_Z-facadeSetback(ewRules[row]);
-     buildTask39(T,{box,rect,mesh,label,pagodaTier,modelEmpressOfChina},task39Plan(x,w,north,south));
+     buildTask39(T,{box,rect,mesh,label,pagodaTier,modelEmpressOfChina,marketGlass},task39Plan(x,w,north,south));
     }
     for(let i=0;i<(f?1:3)+Math.floor((h-4)/3);i++)rand();
     continue;

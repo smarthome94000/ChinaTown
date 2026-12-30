@@ -76,6 +76,7 @@ export function createStorefrontPhotos(T,scene){
    const bookstore=shop?.name==='Red Lantern Books';
    lot=commercial?{x,z,bookstore,suppress,clearMarket:shop?.name==='Golden Harvest Market'&&shop.row===1,splitWide:Boolean(shop)&&!bookstore,legacy:bookstore?legacyVariant(old):null}:null;
   },
+  suppressCurrent(predicate=true){if(lot)lot.suppress=predicate;},
   end(){lot=null;},
   capture(...args){
    const p=storefrontPanel(lot,...args);if(!p)return [];
@@ -83,7 +84,7 @@ export function createStorefrontPhotos(T,scene){
    return panels.map(panel=>{
     const variant=lot.bookstore?lot.legacy:storefrontVariant(index++);
     // Preserve the photo sequence for every other storefront, but leave the market glass clear.
-    if(lot.clearMarket||lot.suppress)return variant;
+    if(lot.clearMarket||(typeof lot.suppress==='function'?lot.suppress(panel):lot.suppress))return variant;
     const ratio=Math.round(panel.width/panel.height*10)/10,key=variant+':'+ratio;
     if(!groups.has(key))groups.set(key,{variant,ratio,panels:[]});groups.get(key).panels.push(panel);
     return variant;
