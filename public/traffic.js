@@ -113,49 +113,28 @@ export function advanceTraffic(vehicle,dt){
 }
 
 
-// Task 49: two buses on the outer Mason–Sansome circuit, independent of the 48 Waymos.
+// Task 49 / straight shuttle update: one bus on each street. At the
+// Mason/Sansome junction centers it disappears briefly, reverses heading,
+// and reappears in the same dedicated outside lane. Waymos retain their
+// existing legal one-way lane and routes; the bus is a game-only exception.
 export const CITY_BUS_WAYPOINTS=Object.freeze([[6,4],[0,4],[0,5],[6,5]].map(Object.freeze));
 export function busLaneOffset(road){return road.half-road.half/road.lanes;}
-// Swing into the adjacent legal lane ahead of each right turn, then
-// return to the right lane once the bus has cleared the junction.
-export function cityBusRoute(radius=9,shift=2.5,taper=24,clear=6){
- const base=waymoRoute(CITY_BUS_WAYPOINTS,{laneOffset:busLaneOffset,radius});
- const legs=base.legs,points=[],turnPointRanges=[];
-
- const add=(x,z)=>{const last=points.at(-1);if(!last||Math.hypot(x-last[0],z-last[1])>1e-7)points.push([x,z]);};
- const blend=t=>t*t*(3-2*t);
- CITY_BUS_WAYPOINTS.forEach(([c,r],i)=>{
-  const incoming=legs[(i+legs.length-1)%legs.length],outgoing=legs[i];
-  const a=vectors[incoming.direction],b=vectors[outgoing.direction],x=c*STEP_X,z=-r*STEP_Z;
-  const ao=incoming.laneOffset-shift,bo=outgoing.laneOffset-shift;
-  const X=x-ao*a[1]-bo*b[1],Z=z+ao*a[0]+bo*b[0];
-  const A=[X-radius*a[0],Z-radius*a[1]],B=[X+radius*b[0],Z+radius*b[1]];
-  const begin=points.length;
-  for(let j=0;j<=24;j++){const t=j/24,d=clear+taper*(1-t),s=shift*(1-blend(t));add(A[0]-d*a[0]-s*a[1],A[1]-d*a[1]+s*a[0]);}
-  add(...A);
-  for(let j=1;j<=32;j++){const t=j/32,h=1-t;add(h*h*A[0]+2*h*t*X+t*t*B[0],h*h*A[1]+2*h*t*Z+t*t*B[1]);}
-  add(B[0]+clear*b[0],B[1]+clear*b[1]);
-  for(let j=1;j<=24;j++){const t=j/24,d=clear+taper*t,s=shift*blend(t);add(B[0]+d*b[0]-s*b[1],B[1]+d*b[1]+s*b[0]);}
-  turnPointRanges.push([begin,points.length-1]);
- });
- const segments=[];let length=0;
- for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);segments.push({a,dx,dz,start:length,l});length+=l;}
- return {points,segments,length,legs,turnZones:turnPointRanges.map(([a,b])=>({start:segments[a].start,end:segments[b].start}))};
+export function cityBusRoute(index=0){
+ const row=index===1?5:4,legal=index===1?'east':'west',offset=busLaneOffset(roadAtRow(row));
+ const z=-row*STEP_Z+(legal==='east'?offset:-offset),span=6*STEP_X;
+ const a=[legal==='east'?0:span,z],b=[legal==='east'?span:0,z],dx=b[0]-a[0];
+ const name=eastWest[row],reverse=legal==='east'?'west':'east';
+ return {points:[a,b],segments:[{a,dx,dz:0,start:0,l:span},{a:b,dx:-dx,dz:0,start:span,l:span}],
+  length:span*2,legs:[{axis:'ew',index:row,direction:legal,name,laneOffset:offset},{axis:'ew',index:row,direction:reverse,name,laneOffset:-offset}],
+  turnZones:[],warpPoints:[span,2*span],warpPause:.8};
 }
 export function cityBusPlan(index=0){
- const route=cityBusRoute();
- // Two provisional curbside boarding stops, on straight midblocks.
- function nearest(x,z){
-  let distance=0,best=Infinity;
-  for(const p of route.segments){
-   const t=Math.max(0,Math.min(1,((x-p.a[0])*p.dx+(z-p.a[1])*p.dz)/(p.l*p.l)));
-   const delta=Math.hypot(p.a[0]+p.dx*t-x,p.a[1]+p.dz*t-z);
-   if(delta<best){best=delta;distance=p.start+p.l*t;}
-  }
-  return distance;
- }
- const passengerStops=[nearest(3*STEP_X+30,-4*STEP_Z-2),nearest(3*STEP_X-30,-5*STEP_Z+2)];
- return {name:'City Bus '+(index+1),kind:'bus',route,distance:(passengerStops[0]-10+index*route.length/2)%route.length,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops};
+ const route=cityBusRoute(index),span=route.length/2;
+ // Keep one boarding stop on the curb-facing (ordinary one-way) leg.
+ // On the return leg the doors face the adjacent traffic lane, so boarding
+ // is disabled there rather than placing riders in live traffic.
+ const stopX=index===1?3*STEP_X-30:3*STEP_X+30;
+ const stop=index===1?stopX:span-stopX;
+ return {name:'City Bus '+(index+1),kind:'bus',route,distance:stop-10,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops:[stop]};
 }
-
 export function cityBusFleetPlan(){return [cityBusPlan(0),cityBusPlan(1)];}
