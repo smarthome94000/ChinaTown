@@ -31,7 +31,7 @@ import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
-import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,facadeSetback,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH} from './road-rules.js';
+import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,facadeSetback,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH,commercialGapFootprint} from './road-rules.js';
 import {fleetPlan,trafficPose} from './traffic.js';
 import {createCrossingController} from './task26-crossings.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
@@ -226,7 +226,7 @@ function chessMenuAvailable(){
 function chessOpen(){return !$('panel').hidden&&marketChess?.panel.isConnected}
 
 let clayMount=null;
-function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h,tv=null){
+function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h,tv=null,appearance=null){
   // Use consistent rectangular procedural buildings; imported curved shells are excluded.
   const face=z+d/2*front, back=z-d/2*front, upper=h-3.8;
   const clearMarket=shop?.name==='Golden Harvest Market'&&shop.row===GATE_ROW&&front===1&&side===1;
@@ -255,7 +255,7 @@ function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h,tv=null){
     shop.hasClerk=!clearMarket;
     const styleIndex=clearCorner?8+['NE','SW','SE'].indexOf(shop.corner):clerkStyle++;
     if(shop.hasClerk)clerks.push({role:'clerk',styleIndex,x,y:.15,z:z-5.2*front,yaw:front===1?Math.PI:0});
-  }else{box(x,1.9,z,w,3.8,d,'#77736a');rect(x,z,w,d);for(const bay of storefrontBays(w,Math.round(x+z))){const px=x+bay.center;box(px,1.45,face,bay.width,2.7,.17,'#47605d');box(px,1.45,face+front*.12,.13,2.7,.1,'#a6a59b');}
+  }else{box(x,1.9,z,w,3.8,d,'#77736a');rect(x,z,w,d);for(const bay of storefrontBays(appearance?.width??w,Math.round((appearance?.x??x)+z))){const scale=w/(appearance?.width??w),px=x+bay.center*scale;box(px,1.45,face,bay.width*scale,2.7,.17,'#47605d');box(px,1.45,face+front*.12,.13,2.7,.1,'#a6a59b');}
     if(front===1){rand();rand();} // preserve seeded building appearance
   }
   // New walk-in lots consume the exact pre-upgrade random draws of their old exterior.
@@ -264,10 +264,10 @@ function building(x,z,w,d,h,color,shop,front=1,side=0,legacyHeight=h,tv=null){
   // Only the eleven interactive merchant shops are awning-free; other storefronts keep their trim.
    if(!shop)for(const p of canopyParts(x,z,w,d,'z',front))box(...p);
   if(side){const sf=sideStorefront(x,z,w,d,side);for(const p of sf.parts){if(shop&&(p[6]===CANOPY_RED||p[6]===CANOPY_WHITE))continue;if(clearStreet&&p[1]+p[4]/2<3){if(clearMarket)storefrontPhotos.capture(...p);continue;}box(...p);}}
-  addBusinessSigns(businessFor(x,z,shop),x,z,w,d,front,clearCorner?0:side);
+  addBusinessSigns(businessFor(appearance?.x??x,z,shop),x,z,w,d,front,clearCorner?0:side);
    const floorRolls=Array.from({length:Math.floor((legacyHeight-4)/3)},()=>rand());
   for(let floor=0;floor<Math.floor((h-4)/3);floor++){const y=5.35+floor*3;for(let k=-1;k<=1;k++){let px=x+k*w/3.5;if(hideClayTVWindow(tv,floor)||intersectsClayTV(tv,px,y,2.7,2.2))continue;box(px,y,face+front*.08,2.5,2,.2,'#e0d2b6');box(px,y,face+front*.20,2.15,1.67,.12,'#4a6268');box(px,y,face+front*.29,.10,1.67,.1,'#c3c4af');box(px,y-.97,face+front*.2,2.7,.14,.40,'#d0c0a2');}for(let k=-1;k<=1;k++){box(x+w/2+.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');box(x-w/2-.08,y,z+k*d/4,.2,1.7,2.25,'#4a6268');}
-    if(!hideClayTVWindow(tv,floor)&&!intersectsClayTV(tv,x,y-.45,w*.68,1.2)&&!clearCorner&&floorRolls[floor]>.55&&allowBusinessBalcony(x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
+    if(!hideClayTVWindow(tv,floor)&&!intersectsClayTV(tv,x,y-.45,w*.68,1.2)&&!clearCorner&&floorRolls[floor]>.55&&allowBusinessBalcony(appearance?.x??x,z,floor)){box(x,y-.9,face+front*.58,w*.68,.17,1.2,'#65594b');box(x,y-.42,face+front*1.11,w*.68,.12,.12,'#39403b');for(let k=-3;k<=3;k++)box(x+k*w/10,y-.65,face+front*1.11,.08,.7,.08,'#39403b');}
   }
   for(let k=0;k<Math.floor(w/4);k++)box(x-w/2+2+k*4,h-.23,face+(clearCorner?front*.09:.09),2.8,.22,.23,'#d5c4a0');
   box(x+Math.min(5,w/2-1.8),h+1.05,z-3,3.2,1.2,3,'#6a6c66');
@@ -636,7 +636,7 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  if(revised)buildTask39Block(row);
  else {
  // Between Grant and Kearny: close building gaps from Sutter to Sacramento and Pacific to Vallejo only.
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),x=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),w=lot?lot.width:closeSideGap?27:20,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),cornerShop=shops.find(s=>s.corner&&s.row===row&&s.col===col&&s.half===f&&s.slot===k),shop=cornerShop||(col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops.find(s=>!s.corner&&s.row===row):null);const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(parkLot(row,col,k)){
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),baseX=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),baseW=lot?lot.width:closeSideGap?27:20,footprint=commercialGapFootprint(row,col,k,baseX,baseW),x=footprint.x,w=footprint.width,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),cornerShop=shops.find(s=>s.corner&&s.row===row&&s.col===col&&s.half===f&&s.slot===k),shop=cornerShop||(col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops.find(s=>!s.corner&&s.row===row):null);const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(parkLot(row,col,k)){
     // Reserve the old photo and random sequence without creating walls or collision boxes.
     const front=f?-1:1,face=z+front*buildingDepth/2;
     storefrontPhotos.begin(x,z,true,null,true);
@@ -675,7 +675,7 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
     continue;
    }
    const tv=isClayTVLot(row,col,f,k)?clayTVMount(x,z,w,buildingDepth,h):null;if(tv)clayMount=tv;
-   building(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k),h,tv);if(!isCommercial)closeRearGap(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
+   building(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,shop,f?-1:1,streetSide(k),h,tv,footprint.extended?{x:baseX,width:baseW}:null);if(!isCommercial)closeRearGap(x,z,w,buildingDepth,corner?(edge===1?23:14):h,corner?'#e4e0d5':color,f?-1:1);if(corner&&edge===-1){roof(x,14.5,z,21,25);box(x,17.5,z,5,3,5,'#e4e0d5');roof(x,19,z,6,6);}}
  storefrontPhotos.end();
  }
  // Every east-west street's black lamps sit six inches (.1524m) beyond the curb,
