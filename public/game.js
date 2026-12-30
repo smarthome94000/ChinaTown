@@ -4,6 +4,7 @@ import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,app
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
 import {isEmpressLot,modelEmpressOfChina} from './empress-of-china.js';
 import {task39Plan,buildTask39} from './task39-site.js';
+import {createParkPigeons} from './park-pigeons.js';
 import {teaGarden,gardenLift} from './tea-garden.js';
 import {park,parkLot,addPark} from './clay-park.js';
 import {addMarketWallArt} from './market-wall-art.js';
@@ -694,6 +695,7 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  if(!revised&&(row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-ewRules[row].half-2.5);placeAsset(imported,'bin',scene,cx+2,-row*80-ewRules[row].half-2.5);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-ewRules[row].half-1);}
 }
 addPark(T,scene);
+const parkPigeons=createParkPigeons(T,scene,park);
 const updateGarden=teaGarden(T,scene,rect);
 const parkVRChess=updateGarden.chess;
 const atLawnChess=()=>Math.max(Math.abs(pos.x-park.x),Math.abs(pos.z-park.z-CARPET_OFFSET))<CARPET_SPAN/2+1.8;
@@ -1609,6 +1611,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  waymoTV.update(camera,!!riding&&riding.kind!=='bus'&&!renderer.xr.isPresenting);
  if(parkChessHold?.controller)parkChessDrag(null,parkChessHold.controller);
  const cycleState=dayNight.update(performance.now(),viewCamera,mode==='orbit'?cityCenter:pos);
+ parkPigeons.update(dt,mode==='orbit'?null:pos,cycleState.night);
  if($('light').textContent!==cycleState.label)$('light').textContent=cycleState.label;
  if(riding?.kind==='bus')waymoLights.update(viewCamera,crossingController.people(),null,streetTime);
  else waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
