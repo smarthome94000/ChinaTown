@@ -10,3 +10,36 @@ test('every full orbit has a random duration between 120 and 134 minutes, with c
 test('sun and moon remain antipodal and the northeast tilt smoothly alternates over eight degrees',()=>{const deg=180/Math.PI;assert.ok(Math.abs(skyTiltAt(0)*deg-26)<1e-10);assert.ok(Math.abs(skyTiltAt(7200)*deg-34)<1e-10);assert.ok(Math.abs(skyTiltAt(14400)*deg-26)<1e-10);for(let i=0;i<100;i++){const tilt=skyTiltAt(i*150),a=solarDirection(i/100,tilt),b=solarDirection(i/100+.5,tilt);assert.ok(Math.abs(Math.hypot(a.x,a.y,a.z)-1)<1e-12);assert.ok(Math.hypot(a.x+b.x,a.y+b.y,a.z+b.z)<1e-12);}});
 
 test('forced night keeps stars and Milky Way rotating together while holding the night lighting',()=>{const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);const renderer={toneMappingExposure:1},hemi=new T.HemisphereLight(),sun=new T.DirectionalLight(),gateGlow=new T.MeshStandardMaterial(),camera=new T.PerspectiveCamera(),focus=new T.Vector3();const cycle=createDayNight(T,scene,renderer,hemi,sun,gateGlow,[],[],()=>{});assert.equal(cycle.cycle(),'day');assert.equal(cycle.cycle(),'night');const now=performance.now(),a=cycle.update(now,camera,focus),stars=scene.getObjectByName('Task 36 rotating star field'),galaxy=scene.getObjectByName('Task 36 Milky Way panorama');assert.equal(a.time,0);assert.ok(stars.visible&&galaxy.visible);const before=stars.quaternion.clone(),light=sun.position.clone();const b=cycle.update(now+60000,camera,focus);assert.equal(b.time,0);assert.ok(stars.quaternion.angleTo(before)>.04);assert.ok(stars.quaternion.angleTo(galaxy.quaternion)<1e-6);assert.ok(sun.position.distanceTo(light)<1e-9);const after=stars.quaternion.clone();cycle.cycle();cycle.update(now+60000,camera,focus);assert.ok(stars.quaternion.angleTo(after)<1e-6);});
+
+function skyTestHarness(){
+ const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);
+ const camera=new T.PerspectiveCamera(65,16/9,.1,6000),focus=new T.Vector3();
+ const cycle=createDayNight(T,scene,{toneMappingExposure:1},new T.HemisphereLight(),new T.DirectionalLight(),new T.MeshStandardMaterial(),[],[],()=>{});
+ const stars=scene.getObjectByName('Task 36 rotating star field'),galaxy=scene.getObjectByName('Task 36 Milky Way panorama');
+ const time=performance.now();
+ const frame=offset=>{const state=cycle.update(time+offset,camera,focus);scene.updateMatrixWorld(true);camera.updateMatrixWorld(true);return state;};
+ const night=()=>{while(cycle.mode!=='night')cycle.cycle();};
+ const projected=()=>{const coords=stars.geometry.attributes.position,p=new T.Vector3();return Array.from({length:coords.count},(_,i)=>p.fromBufferAttribute(coords,i).applyMatrix4(stars.matrixWorld).project(camera).clone());};
+ const checkMotion=(offset)=>{
+  assert.equal(frame(offset).time,0);const before=projected(),q=stars.getWorldQuaternion(new T.Quaternion());
+  assert.equal(frame(offset+60000).time,0);const after=projected();
+  assert.ok(stars.getWorldQuaternion(new T.Quaternion()).angleTo(q)>.04,'world rotation must advance after one minute');
+  assert.ok(stars.quaternion.angleTo(galaxy.quaternion)<1e-6,'Milky Way must follow stars');
+  const visible=before.map((v,i)=>({v,w:after[i]})).filter(({v,w})=>Math.abs(v.x)<.8&&Math.abs(v.y)<.8&&v.z>-1&&v.z<1&&Math.abs(w.x)<1&&Math.abs(w.y)<1&&w.z>-1&&w.z<1);
+  assert.ok(visible.length>0,'camera must see stars');
+  assert.ok(visible.some(({v,w})=>Math.hypot(v.x-w.x,v.y-w.y)>.015),'a visible star must move in the projected camera image');
+ };
+ return {camera,focus,cycle,frame,night,checkMotion};
+}
+test('first-person Night mode continues visible projected motion after three separate mode cycles',()=>{
+ const h=skyTestHarness();h.camera.position.set(150,1.7,-100);h.camera.lookAt(150,9,-150);h.focus.set(150,0,-100);
+ for(let i=0;i<3;i++){h.night();h.checkMotion(i*180000);assert.equal(h.cycle.cycle(),'auto');h.frame(i*180000+70000);assert.equal(h.cycle.cycle(),'day');h.frame(i*180000+80000);}
+});
+test('city view Night mode remains visibly animated after three separate mode cycles',()=>{
+ const h=skyTestHarness();h.camera.position.set(200,500,300);h.camera.lookAt(0,0,0);
+ for(let i=0;i<3;i++){h.night();h.checkMotion(i*180000);assert.equal(h.cycle.cycle(),'auto');h.frame(i*180000+70000);assert.equal(h.cycle.cycle(),'day');h.frame(i*180000+80000);}
+});
+test('switching between City View and First Person repeatedly never stops the night stars',()=>{
+ const h=skyTestHarness();h.night();
+ for(let i=0;i<3;i++){if(i%2===0){h.camera.position.set(200,500,300);h.camera.lookAt(0,0,0);h.focus.set(0,0,0);}else{h.camera.position.set(150,1.7,-100);h.camera.lookAt(150,9,-150);h.focus.set(150,0,-100);}h.checkMotion(i*120000);}
+});
