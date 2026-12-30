@@ -3,16 +3,14 @@ import assert from 'node:assert/strict';
 import {cityBusPlan,cityBusFleetPlan,fleetPlan,trafficPose} from '../public/traffic.js';
 import {createCrossingController,carsOverlap} from '../public/task26-crossings.js';
 function seeded(){let seed=1;return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);}
-test('bus waits before borrowing a lane occupied by another vehicle',()=>{
- const bus=cityBusPlan(),zone=bus.route.turnZones[1];
- bus.distance=zone.start-1;
- const p=trafficPose(bus.route,zone.start+15);
- const parked={name:'Parked test vehicle',speed:0,distance:0,route:{length:1,segments:[{a:[p.x,p.z],dx:-Math.sin(p.yaw),dz:-Math.cos(p.yaw),l:1,start:0}]}};
- const controller=createCrossingController([bus,parked],seeded());
- for(let i=0;i<100;i++){controller.begin();controller.advance(.05);}
- assert.ok(bus.distance<zone.start);
- assert.equal(bus.actualSpeed,0);
- assert.ok(!carsOverlap(bus.pose,parked.pose,0));
+test('bus disappears at the terminal, holds its safety footprint, then returns in the opposite direction',()=>{
+ const bus=cityBusPlan();bus.distance=bus.route.warpPoints[0]-.5;bus.passengerStops=[];
+ const controller=createCrossingController([bus],seeded());let hidden=0,seen=false;
+ for(let i=0;i<80;i++){
+  controller.begin();controller.advance(.05);
+  if(bus.warpRemaining>0){seen=true;hidden++;assert.equal(bus.pose.x,0);assert.equal(bus.actualSpeed,0);assert.ok(Math.sin(bus.pose.yaw)<-.99);}
+ }
+ assert.ok(seen&&hidden>=15);assert.ok(bus.pose.x>0&&bus.actualSpeed>0);
 });
 test('two buses plus 48 Waymos complete a five-minute no-pedestrian simulation',()=>{
  const buses=cityBusFleetPlan(),bus=buses[0],cars=[...fleetPlan(),...buses],controller=createCrossingController(cars,seeded());
