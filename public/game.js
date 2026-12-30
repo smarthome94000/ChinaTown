@@ -1,3 +1,4 @@
+import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {readDesktopPad} from './gamepad-input.js';
 import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer} from './player-stance.js';
@@ -639,7 +640,7 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  if(revised)buildTask39Block(row);
  else {
  // Between Grant and Kearny: close building gaps from Sutter to Sacramento and Pacific to Vallejo only.
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),baseX=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),baseW=lot?lot.width:closeSideGap?27:20,footprint=commercialGapFootprint(row,col,k,baseX,baseW),x=footprint.x,w=footprint.width,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),cornerShop=shops.find(s=>s.corner&&s.row===row&&s.col===col&&s.half===f&&s.slot===k),shop=cornerShop||(col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops.find(s=>!s.corner&&s.row===row):null);const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(parkLot(row,col,k)){
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),baseX=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),baseW=lot?lot.width:closeSideGap?27:20,footprint=commercialGapFootprint(row,col,k,baseX,baseW),x=footprint.x,w=footprint.width,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),cornerShop=shops.find(s=>s.corner&&s.row===row&&s.col===col&&s.half===f&&s.slot===k),shop=cornerShop||(col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops.find(s=>!s.corner&&s.row===row):null);const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(parkLot(row,col,k)||isPyramidLot(row,col)){
     // Reserve the old photo and random sequence without creating walls or collision boxes.
     const front=f?-1:1,face=z+front*buildingDepth/2;
     storefrontPhotos.begin(x,z,true,null,true);
@@ -694,6 +695,7 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  }
  if(!revised&&(row+col)%2===0){placeAsset(imported,'bench',scene,cx,-row*80-ewRules[row].half-2.5);placeAsset(imported,'bin',scene,cx+2,-row*80-ewRules[row].half-2.5);if(keepHydrant(row,col))placeAsset(imported,'hydrant',scene,col*90+9.0,-row*80-ewRules[row].half-1);}
 }
+const pyramid=buildTransamericaPyramid(T,scene,rect);
 addPark(T,scene);
 const parkPigeons=createParkPigeons(T,scene,park);
 const updateGarden=teaGarden(T,scene,rect);
@@ -1082,7 +1084,7 @@ function toggleView(){if(riding)return;if(mode==='orbit'){start('first');return;
 function orbit(){if(riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
 const dayNight=createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busCycleLights,on=>{
- night=on;setWindowLights(night);waymoLights.setNight(night);parkVRChess?.setNight(night);
+ night=on;setWindowLights(night);pyramid.setNight(night);waymoLights.setNight(night);parkVRChess?.setNight(night);
 });
 $('light').title='Cycle automatic time, fixed daylight lighting, fixed night lighting; sky always rotates';
 $('light').onclick=()=>dayNight.cycle();
