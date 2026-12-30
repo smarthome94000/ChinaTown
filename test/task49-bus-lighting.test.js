@@ -35,11 +35,16 @@ function checkArticulated(bus){
  for(const [o,m] of [...glass,...shell])assert.equal(o.material,m);
  checkCycle(bus,materials);
 }
-test('standard bus actual cabin fixtures and seats glow at the raised cabin level, unchanged glass and exterior',async()=>{
+test('standard bus actual cabin fixtures and seats glow at the raised cabin level, unchanged glass and original exterior lenses',async()=>{
  const bus=await model('Task49_CityBus.glb.gz','Task 49 City Bus'),before=meshes(bus);
  const glass=before.filter(o=>o.material.transparent).map(o=>[o,o.material]);
  const fixture=before.find(o=>o.parent.name==='Interior'&&o.material.name==='White lamps'),head=before.find(o=>o.parent.name==='Exterior_details'&&o.material.name==='White lamps'),oldHead=head.material,oldFixture=fixture.material;
- const mats=addBusCycleLights(T,bus);assert.equal(head.material,oldHead);assert.notEqual(fixture.material,oldFixture);assert.equal(bus.children.filter(o=>o.name==='Task 36 bus headlamp').length,2);
+ const tail=before.find(o=>o.parent.name==='Exterior_details'&&o.material.name==='Red lenses'),oldTail=tail.material;
+ const amber=before.filter(o=>o.material.name==='Amber lenses').map(o=>[o,o.material]);
+ const mats=addBusCycleLights(T,bus);assert.notEqual(head.material,oldHead);assert.notEqual(tail.material,oldTail);assert.notEqual(fixture.material,oldFixture);
+ assert.equal(head.material.emissive.getHex(),0xfff2d2);assert.equal(tail.material.emissive.getHex(),0xff2828);
+ assert.ok(!bus.getObjectByName('Task 36 bus headlamp')&&!bus.getObjectByName('Task 36 bus tail lamp'));
+ for(const [o,m] of amber)assert.equal(o.material,m);
  for(const [o,m] of glass)assert.equal(o.material,m);checkCycle(bus,mats);
 });
 test('articulated bus modeled lamps and dim cabin fill are isolated using the model hierarchy',()=>{

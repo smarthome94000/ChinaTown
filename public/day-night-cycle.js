@@ -181,23 +181,12 @@ export function addBusCabinLights(T,bus){
  }
  return materials;
 }
-// Keep standard-bus exterior lights unchanged. The articulated bus uses
-// existing modeled headlight and tail lenses, never bounds-based floating bulbs.
+// Both buses use existing modeled headlight and tail lenses, never floating bulbs.
 export function addBusCycleLights(T,bus){
  const articulated=bus.name==='Task 49 articulated trolleybus';
- if(!articulated){
-  const bounds=new T.Box3().setFromObject(bus); // called before placing vehicle
-  const mats=[0xfff2d2,0xff2828].map(c=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0,roughness:.45}));
-  const geom=new T.BoxGeometry(.20,.12,.05);
-  for(const [i,z] of [bounds.min.z-.015,bounds.max.z+.015].entries())for(const side of [-1,1]){
-   const m=new T.Mesh(geom,mats[i]);m.name='Task 36 bus '+(i?'tail lamp':'headlamp');
-   m.position.set(side*(bounds.max.x-bounds.min.x)*.37,bounds.min.y+.78,z);bus.add(m);
-  }
-  return [...mats,...addBusCabinLights(T,bus)];
- }
  const lenses=new Map();
  const illuminate=(mat,parent)=>{
-  const head=mat?.name==='White lamps'&&parent==='Front_section',tail=mat?.name==='Red lenses'&&parent==='Rear_section';
+  const head=mat?.name==='White lamps'&&parent===(articulated?'Front_section':'Exterior_details'),tail=mat?.name==='Red lenses'&&parent===(articulated?'Rear_section':'Exterior_details');
   if(!head&&!tail)return mat;
   if(!lenses.has(mat)){
    const lens=mat.clone();lens.emissive.setHex(head?0xfff2d2:0xff2828);lens.emissiveIntensity=0;lenses.set(mat,lens);

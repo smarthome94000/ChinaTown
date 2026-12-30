@@ -113,29 +113,22 @@ export function advanceTraffic(vehicle,dt){
 }
 
 
-// Task 49 / straight shuttle update: one bus on each street. At the
-// Mason/Sansome junction centers it disappears briefly, reverses heading,
-// and reappears in the same dedicated outside lane. Waymos retain their
-// existing legal one-way lane and routes; the bus is a game-only exception.
+// Task 49: both standard buses alternate legal one-way streets, with hidden terminal transfers.
 export const CITY_BUS_WAYPOINTS=Object.freeze([[6,4],[0,4],[0,5],[6,5]].map(Object.freeze));
 export function busLaneOffset(road){return road.half-road.half/road.lanes;}
 export function cityBusRoute(index=0){
- const row=index===1?5:4,legal=index===1?'east':'west',offset=busLaneOffset(roadAtRow(row));
- const z=-row*STEP_Z+(legal==='east'?offset:-offset),span=6*STEP_X;
- const a=[legal==='east'?0:span,z],b=[legal==='east'?span:0,z],dx=b[0]-a[0];
- const name=eastWest[row],reverse=legal==='east'?'west':'east';
- return {points:[a,b],segments:[{a,dx,dz:0,start:0,l:span},{a:b,dx:-dx,dz:0,start:span,l:span}],
-  length:span*2,legs:[{axis:'ew',index:row,direction:legal,name,laneOffset:offset},{axis:'ew',index:row,direction:reverse,name,laneOffset:-offset}],
-  turnZones:[],warpPoints:[span,2*span],warpPause:.8};
+ const span=6*STEP_X,rows=index===1?[5,4]:[4,5];
+ const legs=rows.map(row=>({axis:'ew',index:row,direction:row===5?'east':'west',name:eastWest[row],laneOffset:busLaneOffset(roadAtRow(row))}));
+ const segments=legs.map((leg,i)=>{
+  const east=leg.direction==='east',z=-leg.index*STEP_Z+(east?leg.laneOffset:-leg.laneOffset);
+  return {a:[east?0:span,z],dx:east?span:-span,dz:0,start:i*span,l:span};
+ });
+ return {points:segments.flatMap(seg=>[seg.a,[seg.a[0]+seg.dx,seg.a[1]]]),segments,length:span*2,legs,
+  turnZones:[],warpPoints:[span,2*span],warpPause:.8,transferWarp:true};
 }
 export function cityBusPlan(index=0){
- const route=cityBusRoute(index),span=route.length/2;
- // Keep one boarding stop on the curb-facing (ordinary one-way) leg.
- // On the return leg the doors face the adjacent traffic lane, so boarding
- // is disabled there rather than placing riders in live traffic.
- const stopX=index===1?3*STEP_X-30:3*STEP_X+30;
- const stop=index===1?stopX:span-stopX;
- return {name:'City Bus '+(index+1),kind:'bus',route,distance:stop-10,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops:[stop]};
+ const route=cityBusRoute(index),stop=3*STEP_X-30,span=route.length/2;
+ return {name:'City Bus '+(index+1),kind:'bus',route,distance:stop-10,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops:[stop,span+stop]};
 }
 export function cityBusFleetPlan(){return [cityBusPlan(0),cityBusPlan(1)];}
 
