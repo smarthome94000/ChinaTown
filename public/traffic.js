@@ -138,3 +138,22 @@ export function cityBusPlan(index=0){
  return {name:'City Bus '+(index+1),kind:'bus',route,distance:stop-10,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops:[stop]};
 }
 export function cityBusFleetPlan(){return [cityBusPlan(0),cityBusPlan(1)];}
+
+// Task 49 articulated fleet: four evenly spaced vehicles on one 1.6 km loop.
+// The long legs are separate physical roads, connected only by a hidden warp.
+export function articulatedBusRoute(){
+ const span=(eastWest.length-1)*STEP_Z;
+ const xN=4*STEP_X+busLaneOffset(nsRules[4]),xS=2*STEP_X-busLaneOffset(nsRules[2]);
+ const north=[xN,0],south=[xS,-span];
+ return {points:[north,[xN,-span],south,[xS,0]],segments:[
+  {a:north,dx:0,dz:-span,start:0,l:span},
+  {a:south,dx:0,dz:span,start:span,l:span}],
+  length:span*2,legs:[{axis:'ns',index:4,direction:'north',name:northSouth[4],laneOffset:6},
+   {axis:'ns',index:2,direction:'south',name:northSouth[2],laneOffset:6}],
+  turnZones:[],warpPoints:[span,2*span],warpPause:.8,transferWarp:true};
+}
+export function articulatedBusFleetPlan(){
+ const route=articulatedBusRoute(),span=route.length/2;
+ return Array.from({length:4},(_,i)=>({name:'Articulated Bus '+(i+1),kind:'bus',variant:'articulated',route,
+  distance:route.length/8+i*route.length/4,speed:5.2,halfLength:9.45,halfWidth:1.6,passengerStops:[360,span+360]}));
+}
