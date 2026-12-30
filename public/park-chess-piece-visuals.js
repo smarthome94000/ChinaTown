@@ -58,7 +58,7 @@ function medallion(p){
  const glyph=GLYPHS[p.type];ctx.fillStyle='#fff3b8';ctx.fillText(glyph,130,132);ctx.strokeStyle=p.seat===0||p.seat===2?'#1b2330':'#f5df9a';ctx.lineWidth=1.6;ctx.strokeText(glyph,128,129);ctx.fillStyle=ink;ctx.fillText(glyph,128,129);
  return c;
 }
-export function createPieceVisuals(T,radius){
+export function createPieceVisuals(T,radius,glow=null){
  const dims=pieceDimensions(radius);
  const geom=new T.LatheGeometry(dims.profile.map(([x,y])=>new T.Vector2(x,y)),PIECE_SEGMENTS);
  const tile=new T.CircleGeometry(dims.faceRadius,PIECE_SEGMENTS);
@@ -66,12 +66,16 @@ export function createPieceVisuals(T,radius){
  const bumpMap=texture(T,bump,false);
  const bodies=COLORS.map((_,seat)=>{
   const colour=canvas(1024,128);frieze(colour.getContext('2d'),1024,128,false,seat);
-  return new T.MeshStandardMaterial({map:texture(T,colour),bumpMap,bumpScale:radius*.028,metalness:seat===3?.42:.25,roughness:.44});
+  const map=texture(T,colour),material=new T.MeshStandardMaterial({map,bumpMap,bumpScale:radius*.028,metalness:seat===3?.42:.25,roughness:.44});
+  return glow?glow.register(material,map,'body'):material;
  });
  const bodyMaterial=seat=>bodies[seat];
  const labels=new Map();
  function face(p){
-  const key=p.seat+':'+p.type;if(!labels.has(key))labels.set(key,new T.MeshStandardMaterial({map:texture(T,medallion(p)),metalness:.19,roughness:.46}));
+  const key=p.seat+':'+p.type;if(!labels.has(key)){
+   const map=texture(T,medallion(p)),material=new T.MeshStandardMaterial({map,metalness:.19,roughness:.46});
+   labels.set(key,glow?glow.register(material,map,'face'):material);
+  }
   return labels.get(key);
  }
  return {geom,tile,bodyMaterial,face,faceY:dims.faceY};

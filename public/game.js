@@ -1050,7 +1050,7 @@ function setView(){$('view').textContent=(mode==='third'?'Third person':'First p
 function toggleView(){if(riding)return;if(mode==='orbit'){start('first');return;}mode=mode==='first'?'third':'first';setView();}
 function orbit(){if(riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
-$('light').onclick=()=>{night=!night;setWindowLights(night);waymoLights.setNight(night);scene.background.set(night?'#17283c':'#a7c7db');scene.fog.color.copy(scene.background);hemi.intensity=night?.65:2.2;sun.intensity=night?.22:2.8;renderer.toneMappingExposure=night?1.0:1.25;$('light').textContent=night?'☾ Night':'☀ Day';};
+$('light').onclick=()=>{night=!night;setWindowLights(night);waymoLights.setNight(night);parkVRChess?.setNight(night);scene.background.set(night?'#17283c':'#a7c7db');scene.fog.color.copy(scene.background);hemi.intensity=night?.65:2.2;sun.intensity=night?.22:2.8;renderer.toneMappingExposure=night?1.0:1.25;$('light').textContent=night?'☾ Night':'☀ Day';};
 function showPanel(content){document.exitPointerLock?.();pressed.clear();$('panelContent').replaceChildren(content);$('panel').hidden=false;}
 function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;

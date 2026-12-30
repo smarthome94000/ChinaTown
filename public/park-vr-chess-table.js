@@ -1,3 +1,4 @@
+import {createParkChessGlow} from './park-chess-night-glow.js';
 import {createPieceVisuals} from './park-chess-piece-visuals.js';
 import {SEATS,COLORS,GLYPHS,POINTS,idAt,point,rotate,newGame,play,undoFour,targets,botMove,inCheck,aiRestartReason,AI_STALEMATE_MOVES} from './park-vr-chess-core.js';
 const THEMES={'Carved Wood':['#d9ad72','#5a3721'],'Light Green':['#c1ddb3','#34563e'],'White':['#f6f0e0','#49453d'],'Warm Maple':['#e2bd89','#80572e'],'Slate Blue':['#829cab','#253b4a']};
@@ -24,11 +25,12 @@ export function boardPointAt(x,z,span){
  return idAt(r,c);
 }
 export function mountParkVRChess(T,group,{top,span,deck=.32}){
+ const glow=createParkChessGlow();
  const root=new T.Group();root.name='Task 41 · Park VR Chess';root.position.y=top;group.add(root);
  const cv=document.createElement('canvas');cv.width=cv.height=SIZE;const ctx=cv.getContext('2d');
  const map=new T.CanvasTexture(cv);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
  // Span is the full board footprint including the outer margin of the discs.
- const surface=new T.Mesh(new T.PlaneGeometry(span,span),new T.MeshStandardMaterial({map,transparent:true,roughness:.65,depthWrite:true}));surface.rotation.x=-Math.PI/2;surface.position.y=.0015;root.add(surface);
+ const surface=new T.Mesh(new T.PlaneGeometry(span,span),glow.register(new T.MeshStandardMaterial({map,transparent:true,roughness:.65,depthWrite:true}),map,'table'));surface.rotation.x=-Math.PI/2;surface.position.y=.0015;root.add(surface);
  // A lawn-coloured, solid mat; the artwork is on the box's one opaque top face.
  // A slightly inset, dark-green underlay lifts it clear of even the tallest grass.
  const mat=carpetMatPlan(span);
@@ -36,11 +38,12 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  const rugCanvas=document.createElement('canvas');rugCanvas.width=rugCanvas.height=SIZE;const rugCtx=rugCanvas.getContext('2d');
  const rugMap=new T.CanvasTexture(rugCanvas);rugMap.colorSpace=T.SRGBColorSpace;rugMap.anisotropy=4;
  const edgeMat=new T.MeshStandardMaterial({color:0x456442,roughness:1});
- const topMat=new T.MeshStandardMaterial({map:rugMap,roughness:.92});
+ // Use the original cross-shaped board map as the emission mask; green lawn border stays dark.
+ const topMat=glow.register(new T.MeshStandardMaterial({map:rugMap,roughness:.92}),map,'lawn');
  const rugSurface=new T.Mesh(new T.BoxGeometry(span,mat.thickness,span),[edgeMat,edgeMat,topMat,edgeMat,edgeMat,edgeMat]);rugSurface.position.y=-mat.thickness/2;rug.add(rugSurface);
  const underlay=new T.Mesh(new T.BoxGeometry(span-2*mat.inset,mat.riser,span-2*mat.inset),new T.MeshStandardMaterial({color:0x334e30,roughness:1}));underlay.position.y=-mat.thickness-mat.riser/2;rug.add(underlay);
  const spacing=span*STEP/SIZE, radius=spacing*.42;
- const {geom,tile,bodyMaterial,face,faceY}=createPieceVisuals(T,radius);const discs=new Map();
+ const {geom,tile,bodyMaterial,face,faceY}=createPieceVisuals(T,radius,glow);const discs=new Map();
  const markGeo=new T.RingGeometry(radius*.78,radius*1.12,24),markMat=new T.MeshBasicMaterial({color:0xf7dc71,side:T.DoubleSide});
  const marks=new T.Group(),rugMarks=new T.Group();root.add(marks);rug.add(rugMarks);const rugDiscs=new Map();
  let state=newGame(),seat=0,humans=0,chosenHumans=0,chosenSeat=0,first=0,matchFirst=0,direction=1,theme='Carved Wood',selected=null,legalIds=[],timer=null,started=true,aiPaused=false,viewAction=()=>{};
@@ -120,7 +123,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
   },400);
  }
  function choose(id){if(!id||state.winner!==null||state.draw)return;if(!started)started=true;if(!isHuman(state.turn)){schedule();return}if(selected&&legalIds.includes(id)){play(state,selected,id);selected=null;legalIds=[];refresh();schedule();return}selected=state.board[id]?.seat===state.turn?id:null;legalIds=selected?targets(state.board,selected):[];refresh()}
- refresh();schedule();return {panel,hud,name:'Park VR Chess',choose,setViewAction(fn){viewAction=fn},setActive(on){if(on||humans===0)schedule();else clearTimeout(timer)},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
+ refresh();schedule();return {panel,hud,name:'Park VR Chess',choose,setNight:glow.setNight,setViewAction(fn){viewAction=fn},setActive(on){if(on||humans===0)schedule();else clearTimeout(timer)},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
   const objects=[surface,rugSurface,...Array.from(discs.values(),g=>g.children[0]),...Array.from(rugDiscs.values(),g=>g.children[0])];
   for(const hit of ray.intersectObjects(objects,false)){if(hit.object.userData.pointId)return {id:hit.object.userData.pointId,carpet:hit.object.parent.parent===rug};
    const carpet=hit.object===rugSurface;if(carpet&&hit.face?.normal.y<.99)continue;const local=(carpet?rug:root).worldToLocal(hit.point.clone());const id=boardPointAt(local.x,local.z,span);if(id)return {id,carpet};

@@ -22,3 +22,6 @@
 **Notes only; do not implement in this checkpoint.** User requested the next test/fix be the separate existing chessboard at Bush & Grant (Golden Harvest Market). Preserve its current game, table, pieces, and rules. Inspect existing market chess, then add or correct its targeting crosshair so it appears only during active chessboard play and disappears on exit, menu-only state or normal city exploration. Verify piece selection and legal movement at that board, ensure Park VR Chess remains working, and keep Task 13's global no-crosshair behavior. Review `public/market-chess-table.js`, `public/market-chess-core.js`, `public/game.js`, and `public/style.css`. Test desktop and VR aiming separately. Save future implementation under the Bush & Grant chess task; this note is a handoff, not a deployed change.
 
 No gameplay source was modified in this documentation-only checkpoint.
+
+## Park night-mode lighting — December 29, 2026
+User corrected the task number from 29 to 41: both the park tabletop and north lawn board, including the chess pieces, should softly illuminate in night mode. The separate Golden Harvest Market game remains unchanged. See [Task 41 night-glow record](task-41-park-chess-night-glow-2026-12-29.md). All 20 targeted park-chess and glow tests passed; live appearance and headset review remain pending.
