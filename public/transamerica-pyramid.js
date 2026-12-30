@@ -1,9 +1,11 @@
+import {buildPyramidLasers,LASER_FLOOR} from './transamerica-lasers.js';
 // Original procedural exterior of San Francisco's Transamerica Pyramid.
 // Coordinates are in the city's existing metre-scale street grid.
 export const PYRAMID=Object.freeze({row:5,col:5,x:485,z:-440,height:260,base:44.196,bodyTop:195.4,spireBase:12.192,plinth:0.23});
 export const isPyramidLot=(row,col)=>row===PYRAMID.row&&col===PYRAMID.col;
 // Editable local-coordinate attachment points for future in-game lighting effects.
-// No lasers or extra lights are created by default. Directions use +X east, -Z north.
+// These five reserved mounts stay empty; the active window lasers have a separate editable rig.
+// Directions use +X east, -Z north.
 export const PYRAMID_EFFECT_MOUNTS=Object.freeze([
  {name:'Spire tip',position:[0,PYRAMID.height,0],direction:[0,1,0]},
  {name:'Crown north',position:[0,PYRAMID.height-1.35,-.75],direction:[0,0,-1]},
@@ -62,7 +64,7 @@ export function buildTransamericaPyramid(T,scene,rect=()=>{}){
   const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().makeBasis(right,up,normal));
   for(let floor=0;floor<44;floor++){
    const y=podiumTop+(floor+.5)*(p.bodyTop-podiumTop)/44,r=half(y);
-   const count=Math.max(3,Math.floor((2*r-2.6)/1.86));
+   const count=nz===-1&&floor===LASER_FLOOR?4:Math.max(3,Math.floor((2*r-2.6)/1.86));
    for(let j=0;j<count;j++){
     const u=(j-(count-1)/2)*1.86;
     scratch.position.set(nx*r+nz*u,y,nz*r-nx*u).addScaledVector(normal,.055);
@@ -98,8 +100,9 @@ export function buildTransamericaPyramid(T,scene,rect=()=>{}){
   anchor.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),new T.Vector3(...spec.direction));
   effectRig.add(anchor);mounts[spec.name]=anchor;
  }
+ const lasers=buildPyramidLasers(T,root,p);
  rect(p.x,p.z,p.base,p.base);
- return {root,sections,effectRig,mounts,windows,warmWindows,windowCount:darkMatrices.length+litMatrices.length,
-  setNight(on){lit.emissiveIntensity=on?1.12:0;crown.emissiveIntensity=on?2.1:0;}
+ return {root,sections,effectRig,mounts,lasers,windows,warmWindows,windowCount:darkMatrices.length+litMatrices.length,
+  setNight(on){lit.emissiveIntensity=on?1.12:0;crown.emissiveIntensity=on?2.1:0;lasers.setNight(on);}
  };
 }

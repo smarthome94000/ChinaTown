@@ -8,7 +8,7 @@ test('Transamerica occupies only the Montgomery/Sansome, Clay/Washington block',
  const scene=new T.Scene(),rects=[],p=buildTransamericaPyramid(T,scene,(...r)=>rects.push(r));
  assert.deepEqual(rects,[[PYRAMID.x,PYRAMID.z,PYRAMID.base,PYRAMID.base]]);
  scene.updateMatrixWorld(true);
- const b=new T.Box3().setFromObject(p.root,true);
+ const b=new T.Box3();for(const section of Object.values(p.sections))b.expandByObject(section,true);
  assert.ok(Math.abs(b.max.y-(PYRAMID.height+PYRAMID.plinth))<.01);
  assert.ok(b.min.x>458&&b.max.x<532&&b.min.z>-472&&b.max.z<-408);
  assert.ok(p.windowCount>2000);
@@ -40,5 +40,5 @@ test('editable Pyramid sections and five unlit effect mounts preserve its shape 
  scene.updateMatrixWorld(true);
  assert.ok(p.mounts['Spire tip'].getWorldPosition(new T.Vector3()).distanceTo(new T.Vector3(PYRAMID.x,PYRAMID.plinth+PYRAMID.height,PYRAMID.z))<1e-8);
  p.setNight(true);assert.equal(p.effectRig.visible,false);
- assert.equal(p.windowCount,2336);
+ assert.equal(p.windowCount,2335);
 });
