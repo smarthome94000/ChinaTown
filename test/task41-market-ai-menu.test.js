@@ -21,8 +21,8 @@ test('market table starts AI by default, uses menu instead of E, and park chess 
  assert.match(table,/field\('Players',\[\['bots','AI Mode · 4 bots'\]/);
  assert.match(table,/let playing=true;\s*newGame.onclick/);
  assert.match(table,/start\(\);return/);
- assert.match(game,/if\(!marketChess\|\|near!==marketChess\)interact\(\)/);
- assert.match(game,/near===marketChess\?'':keyName\(keys.interact\)/);
+ assert.match(game,/if\(!near\|\|\(near!==marketChess&&near!==parkVRChess\)\)interact\(\)/);
+ assert.match(game,/near===marketChess\|\|near===parkVRChess\?'':keyName\(keys.interact\)/);
  assert.match(game,/ — Menu · '\+marketChess.game.message/);
  assert.match(game,/\$\('parkChess'\).onclick=openParkChess/);
  assert.match(core,/timer=setTimeout\(\(\)=>reset\(-1,openingSeat,direction,\[\.\.\.bots\],'running'\),6000\)/);
