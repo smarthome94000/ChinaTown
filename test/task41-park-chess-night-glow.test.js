@@ -19,6 +19,6 @@ test('park tabletop, lawn cross and shared piece textures use the same night-onl
  assert.match(p,/createPieceVisuals\(T,radius,glow\)/);assert.match(p,/setNight:glow\.setNight/);
  assert.match(v,/glow\.register\(material,map,'body'\)/);assert.match(v,/glow\.register\(material,map,'face'\)/);
  assert.match(p,/const copy=g\.clone\(\);rug\.add\(copy\)/);
- assert.match(g,/night=!night;setWindowLights\(night\);waymoLights\.setNight\(night\);parkVRChess\?\.setNight\(night\)/);
+ assert.match(g,/night=on;setWindowLights\(night\);waymoLights\.setNight\(night\);parkVRChess\?\.setNight\(night\)/);
  assert.doesNotMatch(g,/marketChess\?\.setNight\(/);
 });
