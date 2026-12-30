@@ -1,3 +1,4 @@
+import {SKY_TEXTURE_URL,SKY_OBJECTS} from './sky-art-config.js';
 // Task 36: original, seamless 360-degree deep-space panorama and pinpoint stars.
 // The texture contains only original procedural galactic clouds; no external photo.
 export const GALAXY_WIDTH=4096,GALAXY_HEIGHT=2048;
@@ -61,7 +62,16 @@ export function makeMilkyWayDome(T){
  map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.generateMipmaps=true;map.needsUpdate=true;
  const mat=new T.MeshBasicMaterial({map,side:T.BackSide,transparent:true,opacity:0,depthWrite:false,fog:false,toneMapped:false});
  const dome=new T.Mesh(new T.SphereGeometry(2100,96,64,0,TAU,0,Math.PI),mat);
- dome.name='Task 36 Milky Way panorama';dome.renderOrder=-100;dome.visible=false;return dome;
+ dome.name='Task 36 Milky Way panorama';dome.renderOrder=-100;dome.visible=false;
+ // Optional edited image uses the same inward-facing sphere and rotation.
+ if(SKY_TEXTURE_URL){
+  const url=new URL(SKY_TEXTURE_URL,import.meta.url).href;
+  new T.TextureLoader().load(url,texture=>{
+   texture.colorSpace=T.SRGBColorSpace;texture.wrapS=T.RepeatWrapping;texture.minFilter=T.LinearMipmapLinearFilter;
+   texture.magFilter=T.LinearFilter;texture.generateMipmaps=true;mat.map=texture;mat.needsUpdate=true;map.dispose();
+  },undefined,error=>console.warn('Task 36 edited sky texture unavailable; retaining procedural panorama',error));
+ }
+ dome.add(makeSkyDecorations(T,SKY_OBJECTS));return dome;
 }
 export function makeStarField(T){
  const rand=randomGenerator(162),xyz=[],colors=[];
@@ -82,4 +92,24 @@ export function makeStarField(T){
  const sprite=new T.DataTexture(rgba,size,size,T.RGBAFormat);sprite.minFilter=T.LinearFilter;sprite.magFilter=T.LinearFilter;sprite.needsUpdate=true;
  const stars=new T.Points(geometry,new T.PointsMaterial({color:0xffffff,vertexColors:true,map:sprite,size:1.85,sizeAttenuation:false,transparent:true,opacity:0,depthWrite:false,fog:false,toneMapped:false}));
  stars.name='Task 36 rotating star field';return stars;
+}
+
+export function makeSkyDecorations(T,entries=[]){
+ const layer=new T.Group();layer.name='Task 36 editable sky objects';
+ for(const entry of entries){
+  if(!entry||!['star','planet','satellite'].includes(entry.kind)||!Number.isFinite(entry.longitudeDeg)||!Number.isFinite(entry.latitudeDeg))continue;
+  const lon=entry.longitudeDeg*Math.PI/180,lat=clamp(entry.latitudeDeg,-90,90)*Math.PI/180,r=clamp(Number(entry.radius)||3,.4,100);
+  const object=new T.Group();object.name=entry.name||entry.kind;
+  const basic=color=>new T.MeshBasicMaterial({color,fog:false,toneMapped:false});
+  if(entry.kind==='satellite'){
+   object.add(new T.Mesh(new T.BoxGeometry(r*1.3,r*.8,r*.8),basic(entry.color??0xc9d4df)));
+   const panel=basic(0x4166ac);
+   for(const sign of [-1,1]){const wing=new T.Mesh(new T.BoxGeometry(r*1.7,r*.65,r*.1),panel);wing.position.x=sign*r*1.4;object.add(wing);}
+  }else object.add(new T.Mesh(new T.SphereGeometry(r,24,16),basic(entry.color??(entry.kind==='star'?0xffffff:0xc9a178))));
+  object.position.set(-1700*Math.cos(lon)*Math.cos(lat),1700*Math.sin(lat),1700*Math.sin(lon)*Math.cos(lat));
+  // Satellite front faces the observer at the center of the celestial sphere.
+  if(entry.kind==='satellite')object.lookAt(0,0,0);
+  layer.add(object);
+ }
+ return layer;
 }
