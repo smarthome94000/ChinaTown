@@ -1,6 +1,6 @@
 // Task 36 original, procedural 360-degree Milky Way panorama.
 // No photograph, watermark, terrain or external asset is embedded.
-export const GALAXY_WIDTH=2048,GALAXY_HEIGHT=512;
+export const GALAXY_WIDTH=2048,GALAXY_HEIGHT=1024;
 export function makeMilkyWayPixels(width=GALAXY_WIDTH,height=GALAXY_HEIGHT){
  const data=new Uint8Array(width*height*4);
  const tau=Math.PI*2,clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -10,7 +10,7 @@ export function makeMilkyWayPixels(width=GALAXY_WIDTH,height=GALAXY_HEIGHT){
  const warp=(x,y,z,k)=>Math.sin(k*(x*1.7+y*2.3-z*1.1)+.7*Math.sin(k*(z+y)))*
  Math.sin(k*(z*2.7+x*.8+y*.6)+1.3)*.5+.5;
  for(let v=0;v<height;v++){
-  const alt=v/(height-1)*Math.PI/2,y=Math.sin(alt),r=Math.cos(alt);
+  const alt=(v/(height-1)-.5)*Math.PI,y=Math.sin(alt),r=Math.cos(alt);
   for(let u=0;u<width;u++){
    const a=u/width*tau,x=r*Math.cos(a),z=r*Math.sin(a),i=(v*width+u)*4;
    const lat=(nx*x+ny*y+nz*z)/ln,d=Math.abs(lat);
@@ -19,7 +19,7 @@ export function makeMilkyWayPixels(width=GALAXY_WIDTH,height=GALAXY_HEIGHT){
    const wisps=.4*warp(x,y,z,9)+.28*warp(x,y,z,19)+.20*warp(x,y,z,42)+.12*warp(x,y,z,96);
    const darkSpine=Math.exp(-Math.pow((lat+.018+.034*Math.sin(10*z+5*y))/.044,2))*(.45+.43*warp(x,y,z,28));
    const clouds=band*(.19+.81*wisps)*(1-.66*darkSpine);
-   const glow=clouds*(22+43*core),horizon=Math.exp(-y*9)*7;
+   const glow=clouds*(22+43*core),horizon=Math.exp(-Math.abs(y)*9)*7;
    let red=10+horizon+glow*(.79+.28*core),green=16+horizon*.7+glow*.88,blue=26+horizon*.2+glow*(1-.14*core);
    // Dense but individually subdued pinpoints instead of oversized neon stars.
    const chance=.012+band*.040*(.65+.35*core);
@@ -33,6 +33,6 @@ export function makeMilkyWayDome(T){
  const map=new T.DataTexture(makeMilkyWayPixels(),GALAXY_WIDTH,GALAXY_HEIGHT,T.RGBAFormat);
  map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;map.minFilter=T.LinearMipmapLinearFilter;map.magFilter=T.LinearFilter;map.generateMipmaps=true;map.needsUpdate=true;
  const mat=new T.MeshBasicMaterial({map,side:T.BackSide,transparent:true,opacity:0,depthWrite:false,fog:false,toneMapped:false});
- const dome=new T.Mesh(new T.SphereGeometry(2100,64,32,0,Math.PI*2,0,Math.PI/2),mat);
+ const dome=new T.Mesh(new T.SphereGeometry(2100,64,64,0,Math.PI*2,0,Math.PI),mat);
  dome.name='Task 36 Milky Way panorama';dome.renderOrder=-100;dome.visible=false;return dome;
 }
