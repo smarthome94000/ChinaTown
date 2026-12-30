@@ -1,15 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cityBusPlan,cityBusRoute,fleetPlan,trafficPose} from '../public/traffic.js';
+import {cityBusPlan,cityBusFleetPlan,cityBusRoute,fleetPlan,trafficPose} from '../public/traffic.js';
 import {inRoad} from '../public/task26-crossings.js';
-test('bus uses one independent right-lane clockwise circuit',()=>{
+test('two buses share the outer right-lane clockwise circuit',()=>{
  const bus=cityBusPlan();
  assert.deepEqual(bus.route.legs.map(x=>[x.name,x.direction,x.laneOffset]),[
-  ['Sacramento St','west',2],['Powell St','north',6],['Clay St','east',2],['Montgomery St','south',6]]);
+  ['Sacramento St','west',2],['Mason St','north',6],['Clay St','east',2],['Sansome St','south',6]]);
  const p=trafficPose(bus.route,bus.distance);
  assert.ok(Math.abs(p.z+322)<.01);
  assert.ok(Math.sin(p.yaw)>.99);
  assert.equal(fleetPlan().length,48);
+ const buses=cityBusFleetPlan();assert.equal(buses.length,2);assert.ok(Math.abs(buses[1].distance-buses[0].distance-bus.route.length/2)<1e-8);
+ const opposite=trafficPose(buses[1].route,buses[1].distance);assert.ok(Math.abs(opposite.z+398)<.01);assert.ok(Math.sin(opposite.yaw)<-.99);
 });
 test('sampled bus footprint remains within roads at all four bends',()=>{
  const route=cityBusRoute(),bus=cityBusPlan();

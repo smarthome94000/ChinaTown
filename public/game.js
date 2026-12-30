@@ -32,7 +32,7 @@ import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,facadeSetback,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH,commercialGapFootprint} from './road-rules.js';
-import {fleetPlan,cityBusPlan,trafficPose} from './traffic.js';
+import {fleetPlan,cityBusFleetPlan,trafficPose} from './traffic.js';
 import {loadCityBus,BUS_SEATS,busCurbPoint,canBoardBus} from './city-bus.js';
 import {createCrossingController,carHitsPerson,inRoad} from './task26-crossings.js';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
@@ -831,8 +831,10 @@ function car(color,name,wrap){const g=makeAutonomousCar(T,color,name,wrap);scene
 const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name,spec.wrap),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
 // Load failure must never interrupt the existing neighborhood.
 try{
- const g=await loadCityBus(),spec=cityBusPlan(),p=trafficPose(spec.route,spec.distance);
- g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;scene.add(g);cars.push({...spec,g});
+ for(const spec of cityBusFleetPlan()){
+  const g=await loadCityBus(),p=trafficPose(spec.route,spec.distance);
+  g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;scene.add(g);cars.push({...spec,g});
+ }
 }catch(e){console.warn('Task 49 bus unavailable; keeping existing Waymos',e);}
 const crossingController=createCrossingController(cars);
  // Collision footprints cover buildings and walls. Low street furniture is

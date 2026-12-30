@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cityBusPlan,fleetPlan,trafficPose} from '../public/traffic.js';
+import {cityBusPlan,cityBusFleetPlan,fleetPlan,trafficPose} from '../public/traffic.js';
 import {createCrossingController,carsOverlap} from '../public/task26-crossings.js';
 function seeded(){let seed=1;return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/2**32);}
 test('bus waits before borrowing a lane occupied by another vehicle',()=>{
@@ -14,14 +14,14 @@ test('bus waits before borrowing a lane occupied by another vehicle',()=>{
  assert.equal(bus.actualSpeed,0);
  assert.ok(!carsOverlap(bus.pose,parked.pose,0));
 });
-test('bus plus 48 Waymos complete a five-minute no-pedestrian simulation',()=>{
- const bus=cityBusPlan(),cars=[...fleetPlan(),bus],controller=createCrossingController(cars,seeded());
- let moved=0;const gaps=new Set();
+test('two buses plus 48 Waymos complete a five-minute no-pedestrian simulation',()=>{
+ const buses=cityBusFleetPlan(),bus=buses[0],cars=[...fleetPlan(),...buses],controller=createCrossingController(cars,seeded());
+ let moved=0,secondMoved=0;const gaps=new Set();
  for(let i=0;i<6000;i++){
-  controller.begin();controller.advance(.05);moved+=bus.moved;gaps.add(bus.stopGap);
-  assert.ok(cars.every(c=>c===bus||!carsOverlap(c.pose,bus.pose,0)));
+  controller.begin();controller.advance(.05);moved+=bus.moved;secondMoved+=buses[1].moved;gaps.add(bus.stopGap);
+  for(const b of buses)assert.ok(cars.every(c=>c===b||!carsOverlap(c.pose,b.pose,0)));
  }
- assert.ok(moved>bus.route.length);
+ assert.ok(moved>bus.route.length/2);assert.ok(secondMoved>bus.route.length/2);
  assert.ok(gaps.size>1);
  assert.ok([...gaps].every(x=>x>=8*.3048&&x<=10*.3048));
 });

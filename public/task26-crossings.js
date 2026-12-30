@@ -134,17 +134,21 @@ export function createCrossingController(cars,random=Math.random){
  const sweepHits=(zone,p)=>zone.samples.some(sample=>carsOverlap(sample,p,.18));
  const stopped=new WeakMap(),passengerDwell=new WeakMap();
  const waiting=new WeakMap(),crossings=new Map(),active=new WeakMap();
+ const vehicleWait=new WeakMap();
  let frame=0,elapsed=0;
  function gate(key){
   if(!crossings.has(key))crossings.set(key,{queue:new Map(),ped:null,car:null,preferCar:false,priority:priorityPedestrianCrossing(key),batch:false,peds:new Map(),admitUntil:0});
   return crossings.get(key);
  }
  function approaching(key){
-  let best=null,dist=Infinity;
+  let best=null,dist=Infinity,oldest=Infinity;
   for(const c of cars){
    if(!close(c.pose,{x:Number(key.split(':')[0])*STEP_X,z:-Number(key.split(':')[1])*STEP_Z},48))continue;
-   for(let d=0;d<=30&&d<dist;d+=1){
-    if(junction(pose(c,d))===key){best=c;dist=d;break;}
+   for(let d=0;d<=30;d+=1){
+    if(junction(pose(c,d))!==key)continue;
+    const wait=vehicleWait.get(c),since=wait?.key===key?wait.since:Infinity;
+    if(since<oldest||(since===oldest&&d<dist)){best=c;dist=d;oldest=since;}
+    break;
    }
   }
   return best;
@@ -275,6 +279,14 @@ export function createCrossingController(cars,random=Math.random){
   const ordered=[...cars].sort((a,b)=>Number(junction(b.pose)!==null)-Number(junction(a.pose)!==null));
   for(const c of ordered){
    const remaining=approachDistance(c.pose);
+   // Once a vehicle reaches its legal stop line, retain its place across
+   // pedestrian batches. Otherwise continuously arriving shorter Waymos
+   // can repeatedly win the integer-distance tie ahead of a longer bus.
+   if(remaining>=0&&remaining<.15&&junction(c.pose)===null){
+    let key=null;
+    for(let d=0;d<=3&&key===null;d+=.5)key=junction(pose(c,d));
+    if(key!==null&&vehicleWait.get(c)?.key!==key)vehicleWait.set(c,{key,since:elapsed});
+   }else if(remaining>1||remaining<0||junction(c.pose)!==null)vehicleWait.delete(c);
    let speed=Math.min(c.speed,(c.actualSpeed??c.speed)+2.4*dt);
    if(remaining>16||remaining<0)stopped.delete(c);
    else if((stopped.get(c)??0)<.5){

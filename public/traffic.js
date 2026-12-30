@@ -113,8 +113,8 @@ export function advanceTraffic(vehicle,dt){
 }
 
 
-// Task 49: one bus, independent of the unchanged 48-car Waymo fleet.
-export const CITY_BUS_WAYPOINTS=Object.freeze([[5,4],[1,4],[1,5],[5,5]].map(Object.freeze));
+// Task 49: two buses on the outer Mason–Sansome circuit, independent of the 48 Waymos.
+export const CITY_BUS_WAYPOINTS=Object.freeze([[6,4],[0,4],[0,5],[6,5]].map(Object.freeze));
 export function busLaneOffset(road){return road.half-road.half/road.lanes;}
 // Swing into the adjacent legal lane ahead of each right turn, then
 // return to the right lane once the bus has cleared the junction.
@@ -142,7 +142,7 @@ export function cityBusRoute(radius=9,shift=2.5,taper=24,clear=6){
  for(let i=0;i<points.length;i++){const a=points[i],b=points[(i+1)%points.length],dx=b[0]-a[0],dz=b[1]-a[1],l=Math.hypot(dx,dz);segments.push({a,dx,dz,start:length,l});length+=l;}
  return {points,segments,length,legs,turnZones:turnPointRanges.map(([a,b])=>({start:segments[a].start,end:segments[b].start}))};
 }
-export function cityBusPlan(){
+export function cityBusPlan(index=0){
  const route=cityBusRoute();
  // Two provisional curbside boarding stops, on straight midblocks.
  function nearest(x,z){
@@ -154,6 +154,8 @@ export function cityBusPlan(){
   }
   return distance;
  }
- const passengerStops=[nearest(3.5*STEP_X,-4*STEP_Z-2),nearest(3.5*STEP_X,-5*STEP_Z+2)];
- return {name:'City Bus',kind:'bus',route,distance:passengerStops[0]-10,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops};
+ const passengerStops=[nearest(3*STEP_X+30,-4*STEP_Z-2),nearest(3*STEP_X-30,-5*STEP_Z+2)];
+ return {name:'City Bus '+(index+1),kind:'bus',route,distance:(passengerStops[0]-10+index*route.length/2)%route.length,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops};
 }
+
+export function cityBusFleetPlan(){return [cityBusPlan(0),cityBusPlan(1)];}
