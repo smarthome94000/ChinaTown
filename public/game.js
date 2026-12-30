@@ -1084,7 +1084,7 @@ function toggleView(){if(riding)return;if(mode==='orbit'){start('first');return;
 function orbit(){if(riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
 const dayNight=createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busCycleLights,on=>{
- night=on;setWindowLights(night);pyramid.setNight(night);waymoLights.setNight(night);parkVRChess?.setNight(night);
+ night=on;setWindowLights(night);waymoLights.setNight(night);parkVRChess?.setNight(night);pyramid.setNight(night);
 });
 $('light').title='Cycle automatic time, fixed daylight lighting, fixed night lighting; sky always rotates';
 $('light').onclick=()=>dayNight.cycle();
