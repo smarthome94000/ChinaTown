@@ -1,6 +1,17 @@
 import {makeMilkyWayDome} from './milky-way.js';
 // Task 36: one continuously advancing two-hour day, independent of physics dt.
 export const DAY_LENGTH_SECONDS=7200;
+export const DAY_VARIATION_SECONDS=14*60;
+// Randomize once per full revolution, never per frame. No discontinuity at the handoff.
+export function createOrbitClock(random=Math.random){
+ const duration=()=>DAY_LENGTH_SECONDS+DAY_VARIATION_SECONDS*random();
+ let start=0,period=duration(),turn=0;
+ return {sample(elapsed){
+  while(elapsed>=start+period){start+=period;turn++;period=duration();}
+  const fraction=Math.max(0,(elapsed-start)/period);
+  return {time:wrapTime(.25+fraction),progress:turn+fraction,period,turn};
+ }};
+}
 export const wrapTime=t=>((t%1)+1)%1;
 export const timeAt=(elapsed,start=.25)=>wrapTime(start+elapsed/DAY_LENGTH_SECONDS);
 export const isNight=t=>{t=wrapTime(t);return t<.25||t>=.75;};
@@ -43,17 +54,18 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  const disk=(color,r)=>{const m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshBasicMaterial({color,fog:false,toneMapped:false,depthWrite:false,transparent:true}));m.renderOrder=2;sky.add(m);return m;};
  const sunDisk=disk(0xffe2a5,11),moonDisk=disk(0xe2edff,9);
  const xyz=[];let seed=162;const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
- for(let i=0;i<1300;i++){const y=random()*2-1,a=random()*Math.PI*2,r=Math.sqrt(1-y*y);xyz.push(1800*r*Math.cos(a),1800*y,1800*r*Math.sin(a));}
+ for(let i=0;i<1300;i++){const y=random()*(i<650?1:-1),a=random()*Math.PI*2,r=Math.sqrt(1-y*y);xyz.push(1800*r*Math.cos(a),1800*y,1800*r*Math.sin(a));}
  const starGeo=new T.BufferGeometry();starGeo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
  const stars=new T.Points(starGeo,new T.PointsMaterial({color:0xd8e4ff,size:2.5,transparent:true,opacity:0,depthWrite:false,fog:false,toneMapped:false}));sky.add(stars);
  const c0=new T.Color(),c1=new T.Color(),dir=new T.Vector3(),eye=new T.Vector3();
  // Normal of the same tilted celestial orbit; rotate the star sphere as one rig.
  const skyAxis=new T.Vector3(),tiltAxis=new T.Vector3(NE,0,NE),tiltAdjustment=new T.Quaternion();
  const blend=(dst,a,b,w)=>dst.copy(c0.setHex(a)).lerp(c1.setHex(b),w);
- const epoch=performance.now();let mode='auto',prevNight=null;
+ const epoch=performance.now(),orbitClock=createOrbitClock();let mode='auto',prevNight=null;
  function update(now,camera,focus){
-  const elapsed=Math.max(0,(now-epoch)/1000),t=effectiveTime(mode,elapsed),s=sampleTime(t),{a,b,w}=s;
-  const tilt=mode==='auto'?skyTiltAt(elapsed):SKY_TILT;
+  const elapsed=Math.max(0,(now-epoch)/1000),orbit=orbitClock.sample(elapsed);
+  const t=mode==='day'?.5:mode==='night'?0:orbit.time,s=sampleTime(t),{a,b,w}=s;
+  const tilt=mode==='auto'?skyTiltAt(orbit.progress*DAY_LENGTH_SECONDS):SKY_TILT;
   blend(scene.background,a[1],b[1],w);scene.fog.color.copy(scene.background);
   blend(hemi.color,a[2],b[2],w);blend(sun.color,a[3],b[3],w);
   hemi.intensity=s.ambient;sun.intensity=s.direct;renderer.toneMappingExposure=s.exposure;
