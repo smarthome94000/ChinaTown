@@ -2,34 +2,31 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {cityBusPlan,cityBusFleetPlan,cityBusRoute,fleetPlan,trafficPose} from '../public/traffic.js';
 import {inRoad} from '../public/task26-crossings.js';
-test('two buses share the outer right-lane clockwise circuit',()=>{
- const bus=cityBusPlan();
- assert.deepEqual(bus.route.legs.map(x=>[x.name,x.direction,x.laneOffset]),[
-  ['Sacramento St','west',2],['Mason St','north',6],['Clay St','east',2],['Sansome St','south',6]]);
- const p=trafficPose(bus.route,bus.distance);
- assert.ok(Math.abs(p.z+322)<.01);
- assert.ok(Math.sin(p.yaw)>.99);
- assert.equal(fleetPlan().length,48);
- const buses=cityBusFleetPlan();assert.equal(buses.length,2);assert.ok(Math.abs(buses[1].distance-buses[0].distance-bus.route.length/2)<1e-8);
- const opposite=trafficPose(buses[1].route,buses[1].distance);assert.ok(Math.abs(opposite.z+398)<.01);assert.ok(Math.sin(opposite.yaw)<-.99);
+test('one separate straight Mason–Sansome shuttle on each requested street',()=>{
+ const buses=cityBusFleetPlan();assert.equal(buses.length,2);assert.equal(fleetPlan().length,48);
+ assert.deepEqual(buses.map(b=>b.route.legs.map(x=>[x.name,x.direction,x.laneOffset])),[
+  [['Sacramento St','west',2],['Sacramento St','east',-2]],
+  [['Clay St','east',2],['Clay St','west',-2]]]);
+ assert.ok(Math.abs(trafficPose(buses[0].route,buses[0].distance).z+322)<.01);
+ assert.ok(Math.abs(trafficPose(buses[1].route,buses[1].distance).z+398)<.01);
+ for(const b of buses){assert.deepEqual(b.route.turnZones,[]);assert.equal(b.passengerStops.length,1);}
 });
-test('sampled bus footprint remains within roads at all four bends',()=>{
- const route=cityBusRoute(),bus=cityBusPlan();
- for(let d=0;d<route.length;d+=.1){
-  const p=trafficPose(route,d),s=Math.sin(p.yaw),c=Math.cos(p.yaw);
-  for(let l=-bus.halfLength;l<=bus.halfLength+.0001;l+=bus.halfLength/10)
+test('full bus footprint remains within roads on both straight legs',()=>{
+ for(const bus of cityBusFleetPlan())for(let d=0;d<bus.route.length;d+=.25){
+  const p=trafficPose(bus.route,d),s=Math.sin(p.yaw),c=Math.cos(p.yaw);
+  for(let l=-bus.halfLength;l<=bus.halfLength+.0001;l+=bus.halfLength/5)
    for(const w of [-bus.halfWidth,0,bus.halfWidth])
     assert.ok(inRoad({x:p.x+l*s+w*c,z:p.z+l*c-w*s},0),'footprint outside road at '+d);
  }
- assert.deepEqual(trafficPose(route,0),trafficPose(route,route.length));
 });
-test('each turn borrows a lane then rejoins the rightmost straight',()=>{
- const route=cityBusRoute();
- assert.equal(route.turnZones.length,4);
- for(const z of route.turnZones){
-  assert.ok(z.end-z.start>50);
-  const start=trafficPose(route,z.start);
-  const borrowed=trafficPose(route,z.start+20);
-  assert.ok(Math.abs(start.x-borrowed.x)>2&&Math.abs(start.z-borrowed.z)>2);
+test('terminal reversal keeps the same lane and location, changing heading by 180 degrees',()=>{
+ for(const i of [0,1]){
+  const route=cityBusRoute(i);assert.deepEqual(route.warpPoints,[540,1080]);assert.equal(route.warpPause,.8);
+  for(const end of route.warpPoints){
+   const before=trafficPose(route,end-.001),after=trafficPose(route,end);
+   assert.ok(Math.abs(before.x-after.x)<.002);assert.equal(before.z,after.z);
+   assert.ok(Math.cos(before.yaw-after.yaw)<-.99);
+   assert.ok(after.x===0||after.x===540);
+  }
  }
 });
