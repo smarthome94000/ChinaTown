@@ -83,8 +83,8 @@ export function fleetPlan(){
   }
   candidates.set(path,slots);
  }
- return Array.from({length:46},(_,n)=>{
-  const color=n<40?paint[n%paint.length]:n<44?PINK_WAYMO_COLOR:'#f4f4f1',path=n>=40?pinkRoute:color===BLUE_WAYMO_COLOR?blueRoute:route;
+ return Array.from({length:48},(_,n)=>{
+  const color=n<40?paint[n%paint.length]:n<44||n>=46?PINK_WAYMO_COLOR:'#f4f4f1',path=n>=40?pinkRoute:color===BLUE_WAYMO_COLOR?blueRoute:route;
   let best=null,score=-1;
   for(const p of candidates.get(path)){
    let nearest=Infinity;
@@ -92,7 +92,7 @@ export function fleetPlan(){
    if(nearest>score){score=nearest;best=p;}
   }
   placed.push(best);
-  return {name:'Waymo '+(n+1),color,route:path,region:0,distance:best.distance,speed:SPEED};
+  return {name:'Waymo '+(n+1),color,route:path,region:0,distance:best.distance,speed:SPEED,...(n>=46?{wrap:'candy-festival'}:{})};
  });
 }
 export function clearStart(p){

@@ -4,11 +4,11 @@ import {fleetPlan,trafficPose,advanceTraffic,clearStart,WAYMO_WAYPOINTS,BLUE_WAY
 import {nsRules,roadAtRow,allows} from '../public/road-rules.js';
 import {STEP_X,STEP_Z,CITY_WIDTH,CITY_DEPTH,gateColliders,northSouth,eastWest} from '../public/layout.js';
 
-test('46 autonomous cars retain color mix, route assignments and separated mid-block starts',()=>{
+test('48 autonomous cars retain color mix, route assignments and separated mid-block starts',()=>{
  const cars=fleetPlan(),original=cars[0].route,blue=cars.filter(c=>c.color===BLUE_WAYMO_COLOR),others=cars.slice(0,40).filter(c=>c.color!==BLUE_WAYMO_COLOR),r=blue[0].route;
- assert.equal(cars.length,46);assert.equal(new Set(cars.map(c=>c.name)).size,46);
+ assert.equal(cars.length,48);assert.equal(new Set(cars.map(c=>c.name)).size,48);
  assert.equal(cars[0].name,'Waymo 1');assert.equal(cars[1].name,'Waymo 2');
- assert.equal(cars.filter(c=>c.color==='#f4f4f1').length,22);assert.equal(cars.filter(c=>c.color===PINK_WAYMO_COLOR).length,4);assert.equal(blue.length,10);assert.equal(cars.filter(c=>c.color==='#a7e4cf').length,10);
+ assert.equal(cars.filter(c=>c.color==='#f4f4f1').length,22);assert.equal(cars.filter(c=>c.color===PINK_WAYMO_COLOR).length,6);assert.equal(blue.length,10);assert.equal(cars.filter(c=>c.color==='#a7e4cf').length,10);
  assert.notEqual(original,r);assert.ok(others.every(c=>c.route===original));
  assert.ok(cars.every(c=>c.speed===cars[0].speed&&c.speed>0));assert.ok(blue.every(c=>c.route===r));
  const poses=cars.map(c=>trafficPose(c.route,c.distance));
@@ -67,10 +67,11 @@ test('wraps continuously at Powell/Bush without teleporting',()=>{
 });
 
 
-test('six vehicles run only corrected Pink Route 1, while Route 2 remains reserved',()=>{
+test('eight vehicles run only corrected Pink Route 1, while Route 2 remains reserved',()=>{
  const fleet=fleetPlan(),pink=fleet.slice(40),route=pink[0].route,reserved=waymoRoute(PINK_WAYMO_ROUTE_2);
- assert.equal(pink.length,6);assert.ok(pink.every(c=>c.route===route));
- assert.deepEqual(pink.map(c=>c.color),[PINK_WAYMO_COLOR,PINK_WAYMO_COLOR,PINK_WAYMO_COLOR,PINK_WAYMO_COLOR,'#f4f4f1','#f4f4f1']);
+ assert.equal(pink.length,8);assert.ok(pink.every(c=>c.route===route));
+ assert.deepEqual(pink.map(c=>c.color),[PINK_WAYMO_COLOR,PINK_WAYMO_COLOR,PINK_WAYMO_COLOR,PINK_WAYMO_COLOR,'#f4f4f1','#f4f4f1',PINK_WAYMO_COLOR,PINK_WAYMO_COLOR]);
+ assert.ok(pink.slice(0,6).every(c=>!c.wrap));assert.deepEqual(pink.slice(6).map(c=>c.wrap),['candy-festival','candy-festival']);
  const inner=['Kearny St north','Washington St west','Walter U Lum Place south','Clay St east','Kearny St north','Washington St west','Grant Ave north','Jackson St east','Montgomery St south','Sacramento St west'];
  const sequence=n=>['Bush St east',...Array.from({length:n},()=>inner).flat(),'Kearny St north','Washington St west','Stockton St south','Sacramento St west','Powell St south'];
  for(const [r,n] of [[route,3],[reserved,4]]){

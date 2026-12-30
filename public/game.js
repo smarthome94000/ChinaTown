@@ -25,7 +25,7 @@ import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement,a
 import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
-import {makeAutonomousCar} from './autonomous-car.js?v=pitch20-wide20';
+import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
 import {createWaymoLights} from './waymo-lights.js?v=pitch20-wide20';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
@@ -813,8 +813,8 @@ const npcCrowd=createNpcCrowd(T,scene,animateStreet?clerks:[...clerks,...streetW
 // Keep the remaining clerks and 37 independent block-style walkers.
 let blockWalkers=null;
 try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Additional block walkers could not load; original city retained',e);}
-function car(color,name){const g=makeAutonomousCar(T,color,name);scene.add(g);return g;}
-const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
+function car(color,name,wrap){const g=makeAutonomousCar(T,color,name,wrap);scene.add(g);return g;}
+const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name,spec.wrap),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
 const crossingController=createCrossingController(cars);
  // Collision footprints cover buildings and walls. Low street furniture is
  // taken from the exact authored geometry, excluding roads and flat paving.

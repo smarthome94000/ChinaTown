@@ -1,5 +1,6 @@
+import {applyCandyWrap,CANDY_WRAP} from './candy-waymo-wrap.js';
 // Original low-poly autonomous crossover. Front points toward -Z; metres, Y up.
-export function makeAutonomousCar(T,color,name){
+export function makeAutonomousCar(T,color,name,wrap=null){
  const root=new T.Group(); root.name=name;
  const paint=new T.MeshStandardMaterial({color,roughness:.34,metalness:.24,side:T.DoubleSide});
  const rubber=new T.MeshStandardMaterial({color:0x191d22,roughness:.93});
@@ -21,6 +22,7 @@ export function makeAutonomousCar(T,color,name){
  // Sculpted body, raised side sill around the four wheel openings.
  const profile=[[-2.27,.68,.56],[-2.19,.85,.70],[-2.04,.94,.79],[-1.85,.98,.85],[-1.63,.99,.94],[-1.42,.99,.98],[-1.20,.98,1.00],[-.98,.96,1.03],[-.65,.94,1.06],[0,.95,1.07],[.67,.96,1.08],[1.03,.99,1.09],[1.29,1.00,1.09],[1.46,1.00,1.08],[1.68,.99,1.05],[1.90,.96,.99],[2.12,.86,.90],[2.22,.70,.84]];
  const body=loft(profile.map(([z,w,h])=>{const d=Math.min(Math.abs(z+1.42),Math.abs(z-1.42));const arch=d<.47?.60*Math.sqrt(1-(d/.47)**2):0;const lower=.22+arch;return [[-w*.58,.24,z],[-w*.90,lower,z],[-w,Math.max(.68,lower+.03),z],[-w*.91,h-.11,z],[-w*.60,h-.025,z],[0,h,z],[w*.60,h-.025,z],[w*.91,h-.11,z],[w,Math.max(.68,lower+.03),z],[w*.90,lower,z],[w*.58,.24,z]]}),paint);body.name='Sculpted body and wheel arches';
+ const wrapped=wrap===CANDY_WRAP?applyCandyWrap(T,body,paint,profile.length,11):null;
  const cabinProfile=[[-1.03,.80,1.08],[-.86,.79,1.25],[-.55,.73,1.53],[-.30,.69,1.65],[.14,.68,1.68],[.72,.68,1.65],[1.08,.72,1.54],[1.48,.80,1.10]];
  const cabin=loft(cabinProfile.map(([z,w,h])=>[[-w,1.03,z],[-w*.97,1.07,z],[-w*.79,Math.max(1.08,h-.07),z],[-w*.45,h,z],[w*.45,h,z],[w*.79,Math.max(1.08,h-.07),z],[w*.97,1.07,z],[w,1.03,z]]),glass);cabin.name='Panoramic glazing';
  // Contrasting roof shell, sill panels and subtle door handles.
@@ -46,6 +48,7 @@ export function makeAutonomousCar(T,color,name){
  // Night-only color-matched fill makes the body legible without lighting the environment
  // or replacing the original white, turquoise and light-blue paint colors.
  const nightFill=[[paint,.25],[trim,.09],[glass,.04],[alloy,.10],[blue,.12],[rubber,.035]];
+ if(wrapped){wrapped.emissiveMap=wrapped.map;nightFill.push([wrapped,.25]);}
  for(const [mat] of nightFill){mat.emissive.copy(mat.color);mat.emissiveIntensity=0;}
  root.userData.setNightLights=on=>{
   lamp.emissiveIntensity=on?3.5:0;red.emissiveIntensity=on?2.2:0;

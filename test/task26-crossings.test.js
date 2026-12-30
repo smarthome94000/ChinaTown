@@ -30,7 +30,7 @@ test('pedestrian stops at curb for approaching car and resumes when clear',()=>{
  for(let i=0;i<10;i++){c.begin();c.clock(a,.05,sample);}
  assert.ok(a.motionTime>0);assert.equal(a.crossingState,'crossing');
 });
-test('actual 46-car network and populated pedestrian routes avoid overlap for five simulated minutes',()=>{
+test('actual 48-car network and populated pedestrian routes avoid overlap for five simulated minutes',()=>{
  const cars=fleetPlan(),c=createCrossingController(cars),random=rng(),trio=trioRoster(),street=cityRoster([],random),blocks=[...makeBlueWalkers(random),...makeAdditionalWalkers(random)],newChars=newCharacterRoster([],random),long=createLongWalker(random),kings=kingRoutes().map(route=>({route}));
  let waits=0,total=0,lowest=Infinity;const moved=cars.map(()=>0);
  for(let i=0;i<6000;i++){
@@ -98,9 +98,9 @@ test('NPC queue uses eight stable randomized 2–3 ft spacing variants along the
 });
 
 
-test('46 distributed starts avoid Bush but retain Bush on both routes',()=>{
+test('48 distributed starts avoid Bush but retain Bush on both routes',()=>{
  const cars=fleetPlan(),controller=createCrossingController(cars);
- assert.equal(cars.length,46);
+ assert.equal(cars.length,48);
  controller.begin();controller.advance(.05);
  for(const c of cars){
   assert.ok(Math.abs(c.pose.z+80)>20);
