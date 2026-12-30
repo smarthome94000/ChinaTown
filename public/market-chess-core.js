@@ -135,7 +135,9 @@ function createGame(onChange,scheduleBots=true){
  }
  function render(){
   clearTimeout(timer);onChange();
-  if(scheduleBots&&!remote&&!over()&&bots.has(turn)&&match!=='paused')timer=setTimeout(bot,match==='running'?5000+Math.random()*3000:750);
+  if(scheduleBots&&!remote&&match==='running'&&over()&&bots.size===4){
+    timer=setTimeout(()=>reset(-1,openingSeat,direction,[...bots],'running'),6000);
+   }else if(scheduleBots&&!remote&&!over()&&bots.has(turn)&&match!=='paused')timer=setTimeout(bot,match==='running'?5000+Math.random()*3000:750);
  }
  function grabbable(x,y){const p=pieces.get(key(x,y));return human()&&p?.side===turn?p:null}
  function choose(x,y){
