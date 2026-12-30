@@ -1,5 +1,5 @@
 import {trafficPose,clearStart} from './traffic.js';
-import {STEP_X,STEP_Z,COLS,ROWS} from './layout.js';
+import {STEP_X,STEP_Z,COLS,ROWS,northSouth,eastWest} from './layout.js';
 import {nsRules,ewRules,commercial,alleyAtPosition,northSouthAlleys} from './road-rules.js';
 
 // Game-only collision footprint based on the existing 4.54m x 2.2m Waymo mesh.
@@ -72,6 +72,14 @@ function crossingKey(p,next){
  }
  return c+':'+r;
 }
+// Task 21: pedestrian group priority at every junction on these three streets.
+export function priorityPedestrianCrossing(key){
+ const [col,row]=String(key).split(':').map(Number);
+ return northSouth[col]==='Powell St'||eastWest[row]==='Sacramento St'||eastWest[row]==='Bush St';
+}
+// The opening admits the waiting queue and its trailing walkers; later arrivals
+// wait for the next group so a continuous pedestrian stream cannot starve cars.
+const GROUP_JOIN_SECONDS=5;
 export const NPC_GAPS_FT=Object.freeze([2,2.1,2.2,2.4,2.5,2.6,2.8,3]);
 export function createCrossingController(cars,random=Math.random){
  let people=[],first=true,prior=new Map(),seen=new Map();
@@ -103,9 +111,9 @@ export function createCrossingController(cars,random=Math.random){
  }
  const stopped=new WeakMap();
  const waiting=new WeakMap(),crossings=new Map(),active=new WeakMap();
- let frame=0;
+ let frame=0,elapsed=0;
  function gate(key){
-  if(!crossings.has(key))crossings.set(key,{queue:new Map(),ped:null,car:null,preferCar:false});
+  if(!crossings.has(key))crossings.set(key,{queue:new Map(),ped:null,car:null,preferCar:false,priority:priorityPedestrianCrossing(key),batch:false,peds:new Map(),admitUntil:0});
   return crossings.get(key);
  }
  function approaching(key){
@@ -121,12 +129,24 @@ export function createCrossingController(cars,random=Math.random){
  function occupied(key){return cars.some(c=>junction(c.pose)===key);}
  function schedule(key,g){
   if(g.ped||g.car)return;
+  if(g.batch){
+   if(elapsed<=g.admitUntil){
+    for(const a of g.queue.keys()){g.peds.set(a,frame);active.set(a,key);g.queue.delete(a);}
+   }
+   if(g.peds.size||elapsed<=g.admitUntil)return;
+   g.batch=false;g.preferCar=true;
+  }
   if(g.preferCar){
    g.car=approaching(key);g.preferCar=false;
    if(g.car){g.carEntered=junction(g.car.pose)===key;return;}
   }
   if(g.queue.size&&!occupied(key)){
-   g.ped=g.queue.keys().next().value;g.queue.delete(g.ped);active.set(g.ped,key);g.lastPedFrame=frame;
+   if(g.priority){
+    g.batch=true;g.admitUntil=elapsed+GROUP_JOIN_SECONDS;
+    for(const a of g.queue.keys()){g.peds.set(a,frame);active.set(a,key);g.queue.delete(a);}
+   }else{
+    g.ped=g.queue.keys().next().value;g.queue.delete(g.ped);active.set(g.ped,key);g.lastPedFrame=frame;
+   }
   }
  }
 
@@ -135,6 +155,7 @@ export function createCrossingController(cars,random=Math.random){
   for(const c of cars)c.pose=pose(c);
   for(const [key,g] of crossings){
    for(const [a,last] of g.queue)if(last<frame-2)g.queue.delete(a);
+   for(const [a,last] of g.peds)if(last<frame-2){g.peds.delete(a);active.delete(a);}
    if(g.ped){
     if(g.lastPedFrame<frame-2){active.delete(g.ped);g.ped=null;g.preferCar=true;}
    }
@@ -153,16 +174,18 @@ export function createCrossingController(cars,random=Math.random){
   if(moving){
    const onRoad=inRoad(current),enter=!onRoad&&inRoad(next);
    const key=active.get(agent)??(enter?crossingKey(current,next):null);
-   if(!onRoad&&!active.has(agent)&&follows(agent,current,next,ux,uz))stop=true;
+   if((!onRoad&&!active.has(agent)||active.has(agent)&&gate(active.get(agent)).priority)&&follows(agent,current,next,ux,uz))stop=true;
    let managed=false;
    if(!stop&&key!==null&&key!==undefined){
     const g=gate(key);managed=true;
     if(g.ped===agent){g.lastPedFrame=frame;}
+    else if(g.peds.has(agent)){g.peds.set(agent,frame);}
     else{
      g.queue.set(agent,frame);
      // Let cars already on the crosswalk clear, then grant the oldest pedestrian.
      schedule(key,g);
      if(g.ped===agent)g.lastPedFrame=frame;
+     else if(g.peds.has(agent))g.peds.set(agent,frame);
      else stop=true;
     }
    }
@@ -185,9 +208,13 @@ export function createCrossingController(cars,random=Math.random){
   }
   const held=active.get(agent);
   if(held!==undefined){
-   const g=gate(held);g.lastPedFrame=frame;
-   if(!stop&&!inRoad(next)){
-    active.delete(agent);g.ped=null;g.preferCar=true;schedule(held,g);
+   const g=gate(held);
+   if(g.peds.has(agent)){
+    g.peds.set(agent,frame);
+    if(!stop&&!inRoad(next)){active.delete(agent);g.peds.delete(agent);schedule(held,g);}
+   }else{
+    g.lastPedFrame=frame;
+    if(!stop&&!inRoad(next)){active.delete(agent);g.ped=null;g.preferCar=true;schedule(held,g);}
    }
   }
   agent.crossingState=stop?'waiting':inRoad(next)?'crossing':'walking';
@@ -206,7 +233,7 @@ export function createCrossingController(cars,random=Math.random){
   return agent;
  }
  function advance(dt){
-  dt=clamp(Number.isFinite(dt)?dt:0,0,.05);
+  dt=clamp(Number.isFinite(dt)?dt:0,0,.05);elapsed+=dt;
   if(first){
    // The two routes share road segments; adjust only conflicting initial spawn offsets.
    const placed=[];
@@ -243,7 +270,7 @@ export function createCrossingController(cars,random=Math.random){
     const p=pose(c,d),j=junction(p);
     const g=j===null?null:crossings.get(j);
     const entering=j!==null&&junction(c.pose)!==j;
-    const hold=entering&&g&&(g.ped||(g.car&&g.car!==c)||(!g.car&&g.queue.size));
+    const hold=entering&&g&&(g.ped||g.batch||(g.car&&g.car!==c)||(!g.car&&g.queue.size));
     return hold||(j!==null&&locks.has(j)&&locks.get(j)!==c)||
      cars.some(o=>o!==c&&tooClose(c,p,o))||
      people.some(person=>carHitsPerson(p,person,.26));
