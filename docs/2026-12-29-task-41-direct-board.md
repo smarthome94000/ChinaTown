@@ -25,3 +25,7 @@ No gameplay source was modified in this documentation-only checkpoint.
 
 ## Park night-mode lighting — December 29, 2026
 User corrected the task number from 29 to 41: both the park tabletop and north lawn board, including the chess pieces, should softly illuminate in night mode. The separate Golden Harvest Market game remains unchanged. See [Task 41 night-glow record](task-41-park-chess-night-glow-2026-12-29.md). All 20 targeted park-chess and glow tests passed; live appearance and headset review remain pending.
+
+## AI move timing — December 29, 2026
+
+User requested each AI chess turn wait a randomly selected three to six seconds. Park tabletop and north lawn share the scheduler; bot turns now independently sample 3,000–6,000 milliseconds inclusive instead of 400 ms, including AI turns in mixed modes. Human moves remain immediate. Clicking on a bot turn no longer restarts its timer; entering or leaving park chess in four-bot AI mode preserves the pending move. Pause/resume, undo and the existing automatic restart interval retain their prior behavior. The separate Golden Harvest Market game is unchanged. Timing boundary and 10,000 random samples checked; full Render build and manual gameplay verification pending. Implementation commit: bd9594a2c232b95e4f95a05befc63d1e50b14d0a.
