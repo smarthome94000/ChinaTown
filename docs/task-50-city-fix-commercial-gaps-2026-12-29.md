@@ -1,0 +1,5 @@
+# Task 50 — Chinatown City Fix: Commercial Street building gaps
+
+User reference: southbound view from Walter U Lum Place, screenshot `gap.webp`. Close the two corresponding building gaps east of Grant Avenue: Clay–Commercial and Commercial–Sacramento. In the Grant–Kearny block (row 4/column 3), extend only slot 0, the building closest to Grant, on both halves. Each footprint changes from width 20 to 27 game units and center x=288 to x=291.5, preserving the Grant-facing edge x=278 and meeting the untouched neighboring building at x=305. Both building depths and existing street facing elevations remain unchanged; the Clay TV, Commercial Street, sidewalks, road directions, Walter U Lum Place and other alleys are untouched. Each widened building retains its original height, material palette, business identity, and three original storefront-photo assignments, with wider facade bays. Ground collision footprints follow the extended building so the former passage is closed. The building center, window spacing and roof details adjust to fit the widened footprint.
+
+Targeted Node syntax and geometry checks passed; full Render build and visual review pending.
