@@ -1,0 +1,53 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import * as T from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { addBusCycleLights, createDayNight, BUS_CABIN_FIXTURE_INTENSITY, BUS_CABIN_FILL_INTENSITY } from '../public/day-night-cycle.js';
+async function model(file,name){
+ const raw=gunzipSync(readFileSync(new URL('../public/assets/task49/'+file,import.meta.url)));
+ const {scene}=await new GLTFLoader().parseAsync(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),'');
+ scene.name=name;return scene;
+}
+const meshes=bus=>{const a=[];bus.traverse(o=>{if(o.isMesh)a.push(o);});return a;};
+function checkCycle(bus,materials){
+ const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);scene.add(bus);
+ const cycle=createDayNight(T,scene,{toneMappingExposure:1},new T.HemisphereLight(),new T.DirectionalLight(),new T.MeshStandardMaterial(),[],materials,()=>{});
+ const camera=new T.PerspectiveCamera(),focus=new T.Vector3(),now=performance.now();
+ const cabin=materials.filter(m=>m.userData.busCabinRole),exterior=materials.filter(m=>!m.userData.busCabinRole);
+ assert.ok(cabin.some(m=>m.userData.busCabinRole==='fixture'));assert.ok(cabin.some(m=>m.userData.busCabinRole==='fill'));assert.equal(exterior.length,2);
+ const checkNight=()=>{for(const m of cabin)assert.equal(m.emissiveIntensity,m.userData.busCabinRole==='fixture'?BUS_CABIN_FIXTURE_INTENSITY:BUS_CABIN_FILL_INTENSITY);for(const m of exterior)assert.equal(m.emissiveIntensity,3);};
+ assert.equal(cycle.update(now,camera,focus).night,true);checkNight();
+ cycle.cycle();cycle.update(now,camera,focus);assert.ok(materials.every(m=>m.emissiveIntensity===0));
+ cycle.cycle();cycle.update(now,camera,focus);checkNight();
+ assert.ok(BUS_CABIN_FIXTURE_INTENSITY<1&&BUS_CABIN_FILL_INTENSITY<BUS_CABIN_FIXTURE_INTENSITY);
+}
+function checkArticulated(bus){
+ const before=meshes(bus),glass=before.filter(o=>o.material.transparent).map(o=>[o,o.material]),shell=before.filter(o=>o.material.name==='Warm silver body'||o.material.name==='Safety yellow').map(o=>[o,o.material]);
+ const head=before.find(o=>o.parent.name==='Front_section'&&o.material.name==='White lamps'),rear=before.find(o=>o.parent.name==='Rear_section'&&o.material.name==='Red lenses'),oldHead=head?.material,oldRear=rear?.material;
+ assert.ok(head&&rear);
+ const materials=addBusCycleLights(T,bus);
+ assert.notEqual(head.material,oldHead);assert.notEqual(rear.material,oldRear);
+ assert.ok(!bus.getObjectByName('Task 36 bus headlamp')&&!bus.getObjectByName('Task 36 bus tail lamp'),'no floating bounds-based lamps');
+ const fixtures=bus.getObjectByName('Task 49 articulated interior ceiling lights');assert.equal(fixtures.count,16);
+ const matrix=new T.Matrix4(),p=new T.Vector3();for(let i=0;i<fixtures.count;i++){fixtures.getMatrixAt(i,matrix);p.setFromMatrixPosition(matrix);assert.ok(Math.abs(p.x)<1&&p.y<2.87&&(p.z<-.10||p.z>1.35));}
+ for(const [o,m] of [...glass,...shell])assert.equal(o.material,m);
+ checkCycle(bus,materials);
+}
+test('standard bus actual cabin fixtures and seats glow dimly, unchanged glass and exterior',async()=>{
+ const bus=await model('Task49_CityBus.glb.gz','Task 49 City Bus'),before=meshes(bus);
+ const glass=before.filter(o=>o.material.transparent).map(o=>[o,o.material]);
+ const fixture=before.find(o=>o.parent.name==='Interior'&&o.material.name==='White lamps'),head=before.find(o=>o.parent.name==='Exterior_details'&&o.material.name==='White lamps'),oldHead=head.material,oldFixture=fixture.material;
+ const mats=addBusCycleLights(T,bus);assert.equal(head.material,oldHead);assert.notEqual(fixture.material,oldFixture);assert.equal(bus.children.filter(o=>o.name==='Task 36 bus headlamp').length,2);
+ for(const [o,m] of glass)assert.equal(o.material,m);checkCycle(bus,mats);
+});
+test('articulated bus modeled lamps and dim cabin fill are isolated using the model hierarchy',()=>{
+ const bus=new T.Group();bus.name='Task 49 articulated trolleybus';
+ const add=(parent,name,color=0xffffff,transparent=false)=>{const m=new T.MeshStandardMaterial({color,transparent});m.name=name;parent.add(new T.Mesh(new T.BoxGeometry(1,1,1),m));};
+ for(const name of ['Front_section','Rear_section','Accordion_joint']){const g=new T.Group();g.name=name;bus.add(g);add(g,'Blue fabric seats',0x234568);add(g,'Non-slip floor',0x555555);add(g,'Warm silver body');add(g,'Safety yellow');add(g,'Clear light blue glass',0x79aabb,true);if(name==='Front_section')add(g,'White lamps');if(name==='Rear_section')add(g,'Red lenses');}
+ checkArticulated(bus);
+});
+test('actual articulated bus has no floating lamps and both cabin sections glow dimly',async()=>{
+ const bus=await model('Task49_ArticulatedBus.glb.gz','Task 49 articulated trolleybus');checkArticulated(bus);
+});

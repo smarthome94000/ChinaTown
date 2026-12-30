@@ -126,41 +126,84 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   // Force fresh world matrices for the small celestial rig on every rendered frame.
   sky.updateMatrixWorld(true);
   gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
-  for(const mat of busLights)mat.emissiveIntensity=3*s.lamps;
+  for(const mat of busLights)mat.emissiveIntensity=(mat.userData.busNightIntensity??3)*s.lamps;
   if(s.night!==prevNight){prevNight=s.night;onNight(s.night);}
   return {mode,time:t,night:s.night,skyAngleDegrees:(orbit.progress%1)*360,label:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
  }
  scene.add(sun.target);
  return {update,cycle(){mode=nextMode(mode);manualStartProgress=null;return mode;},get mode(){return mode;}};
 }
-// Keep standard-bus lamps unchanged. The articulated bus already has
-// modeled rear lenses; illuminate those rather than adding bounding-box bulbs.
-export function addBusCycleLights(T,bus){
- const bounds=new T.Box3().setFromObject(bus); // called before placing vehicle
+// Cabin lighting is an inexpensive local emissive fill rather than world-space
+// point lights, so it stays inside the vehicles and does not light the street.
+export const BUS_CABIN_FIXTURE_INTENSITY=.50;
+export const BUS_CABIN_FILL_INTENSITY=.28;
+const BUS_CABIN_FILL_NAMES=new Set(['Blue fabric seats','Non-slip floor','Interior walls']);
+export function addBusCabinLights(T,bus){
  const articulated=bus.name==='Task 49 articulated trolleybus';
- const mats=[0xfff2d2,0xff2828].map(c=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0,roughness:.45}));
- const geom=new T.BoxGeometry(.20,.12,.05);
- for(const [i,z] of [bounds.min.z-.015,bounds.max.z+.015].entries()){
-  if(i===1&&articulated)continue;
-  for(const side of [-1,1]){
+ const clones=new Map(),materials=[];
+ function cabinMaterial(mat,fixture=false){
+  if(!mat?.isMeshStandardMaterial)return mat;
+  if(!clones.has(mat)){
+   const m=mat.clone();m.emissive.copy(fixture?new T.Color(0xfff1d5):mat.color);
+   if(!fixture)m.emissive.multiply(new T.Color(0xfff3e1));
+   m.emissiveIntensity=0;m.userData.busNightIntensity=fixture?BUS_CABIN_FIXTURE_INTENSITY:BUS_CABIN_FILL_INTENSITY;
+   m.userData.busCabinRole=fixture?'fixture':'fill';clones.set(mat,m);materials.push(m);
+  }
+  return clones.get(mat);
+ }
+ bus.traverse(obj=>{
+  if(!obj.isMesh)return;
+  const parent=obj.parent?.name??'';
+  const interior=articulated?['Front_section','Rear_section','Accordion_joint'].includes(parent):parent==='Interior';
+  if(!interior)return;
+  const apply=m=>{
+   if(!articulated&&m?.name==='White lamps')return cabinMaterial(m,true);
+   if(BUS_CABIN_FILL_NAMES.has(m?.name)||(!articulated&&m?.name==='Safety yellow'))return cabinMaterial(m);
+   return m;
+  };
+  obj.material=Array.isArray(obj.material)?obj.material.map(apply):apply(obj.material);
+ });
+ if(articulated){
+  // The articulated asset has grab rails but no modeled ceiling light panels.
+  // Add two rows in both passenger sections, below the roof, clear of the joint.
+  const mat=new T.MeshStandardMaterial({color:0xdedbd0,emissive:0xfff1d5,emissiveIntensity:0,roughness:.65});
+  mat.name='Task 49 dim cabin fixtures';mat.userData.busNightIntensity=BUS_CABIN_FIXTURE_INTENSITY;mat.userData.busCabinRole='fixture';materials.push(mat);
+  const positions=[-7.0,-5.3,-3.6,-1.9,2.8,4.4,6.0,7.6];
+  const fixtures=new T.InstancedMesh(new T.BoxGeometry(.15,.035,1.0),mat,positions.length*2);
+  fixtures.name='Task 49 articulated interior ceiling lights';
+  const matrix=new T.Matrix4();let i=0;
+  for(const z of positions)for(const x of [-.70,.70])fixtures.setMatrixAt(i++,matrix.makeTranslation(x,2.82,z));
+  fixtures.instanceMatrix.needsUpdate=true;bus.add(fixtures);
+ }
+ return materials;
+}
+// Keep standard-bus exterior lights unchanged. The articulated bus uses
+// existing modeled headlight and tail lenses, never bounds-based floating bulbs.
+export function addBusCycleLights(T,bus){
+ const articulated=bus.name==='Task 49 articulated trolleybus';
+ if(!articulated){
+  const bounds=new T.Box3().setFromObject(bus); // called before placing vehicle
+  const mats=[0xfff2d2,0xff2828].map(c=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0,roughness:.45}));
+  const geom=new T.BoxGeometry(.20,.12,.05);
+  for(const [i,z] of [bounds.min.z-.015,bounds.max.z+.015].entries())for(const side of [-1,1]){
    const m=new T.Mesh(geom,mats[i]);m.name='Task 36 bus '+(i?'tail lamp':'headlamp');
    m.position.set(side*(bounds.max.x-bounds.min.x)*.37,bounds.min.y+.78,z);bus.add(m);
   }
+  return [...mats,...addBusCabinLights(T,bus)];
  }
- if(!articulated)return mats;
- const rearMats=new Map();
- const illuminate=mat=>{
-  if(mat?.name!=='Red lenses')return mat;
-  if(!rearMats.has(mat)){
-   const lens=mat.clone();lens.emissive.setHex(0xff2828);lens.emissiveIntensity=0;
-   rearMats.set(mat,lens);
+ const lenses=new Map();
+ const illuminate=(mat,parent)=>{
+  const head=mat?.name==='White lamps'&&parent==='Front_section',tail=mat?.name==='Red lenses'&&parent==='Rear_section';
+  if(!head&&!tail)return mat;
+  if(!lenses.has(mat)){
+   const lens=mat.clone();lens.emissive.setHex(head?0xfff2d2:0xff2828);lens.emissiveIntensity=0;lenses.set(mat,lens);
   }
-  return rearMats.get(mat);
+  return lenses.get(mat);
  };
  bus.traverse(obj=>{
   if(!obj.isMesh)return;
-  obj.material=Array.isArray(obj.material)?obj.material.map(illuminate):illuminate(obj.material);
+  const parent=obj.parent?.name??'';
+  obj.material=Array.isArray(obj.material)?obj.material.map(m=>illuminate(m,parent)):illuminate(obj.material,parent);
  });
- mats[1].dispose();
- return [mats[0],...rearMats.values()];
+ return [...lenses.values(),...addBusCabinLights(T,bus)];
 }
