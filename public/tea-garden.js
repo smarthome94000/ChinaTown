@@ -107,7 +107,11 @@ export function teaGarden(T,scene,rect){
   }
  }
  const roof=new T.BufferGeometry();roof.setAttribute('position',new T.Float32BufferAttribute(vertices,3));roof.setIndex(faces);roof.computeVertexNormals();
- group.add(new T.Mesh(roof,new T.MeshStandardMaterial({color:0x214c49,side:T.DoubleSide,roughness:.52})));
+ const roofMaterial=new T.MeshStandardMaterial({color:0x214c49,side:T.DoubleSide,roughness:.52,emissive:0x38be72,emissiveIntensity:0});
+ const roofMesh=new T.Mesh(roof,roofMaterial);roofMesh.name='Pavilion jade roof';group.add(roofMesh);
+ // Subtle, local warm architectural fill, with the green effect restricted to the roof.
+ const pavilionLights=[];
+ for(const x of [-3.1,3.1]){const light=new T.PointLight(0xffdfbb,0,9,2);light.name='Pavilion soft architectural fill';light.position.set(x,5.2,0);group.add(light);pavilionLights.push(light);}
  rod(trim,[0,peak-.78,0],[0,peak-.6,0],.54);
  oval(trim,0,peak-.48,0,.39,.36,.39);
  rod(brass,[0,peak-.33,0],[0,peak-.3,0],.23);
@@ -186,5 +190,7 @@ export function teaGarden(T,scene,rect){
   f.position.set(9.024+3*r*Math.cos(a),.109,6*r*Math.sin(a));
   f.rotation.y=Math.atan2(-2*Math.cos(a),-Math.sin(a))+.09*Math.sin(time*5+i);
  });
- update.chess=chess;return update;
+ update.chess=chess;
+ update.setNight=on=>{roofMaterial.emissiveIntensity=on?.32:0;for(const light of pavilionLights)light.intensity=on?12:0;};
+ return update;
 }
