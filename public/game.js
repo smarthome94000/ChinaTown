@@ -1080,7 +1080,7 @@ function toggleView(){if(riding)return;if(mode==='orbit'){start('first');return;
 function orbit(){if(riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
 const dayNight=createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busCycleLights,on=>{
- night=on;setWindowLights(on);waymoLights.setNight(on);parkVRChess?.setNight(on);
+ night=on;setWindowLights(night);waymoLights.setNight(night);parkVRChess?.setNight(night);
 });
 $('light').title='Cycle automatic time, fixed daylight, fixed night';
 $('light').onclick=()=>dayNight.cycle();
