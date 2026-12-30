@@ -1,0 +1,73 @@
+// Task 36: one continuously advancing two-hour day, independent of physics dt.
+export const DAY_LENGTH_SECONDS=7200;
+export const wrapTime=t=>((t%1)+1)%1;
+export const timeAt=(elapsed,start=.25)=>wrapTime(start+elapsed/DAY_LENGTH_SECONDS);
+export const isNight=t=>{t=wrapTime(t);return t<.25||t>=.75;};
+export const formatClock=t=>{const m=Math.floor(wrapTime(t)*1440+1e-8)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
+export const nextMode=m=>({auto:'day',day:'night',night:'auto'}[m]||'auto');
+export const effectiveTime=(mode,elapsed)=>mode==='day'?.5:mode==='night'?0:timeAt(elapsed);
+// Sky, ambient sky, sun color, ambient intensity, sun intensity, exposure, lamp intensity.
+export const KEYFRAMES=[
+ [0,0x17283c,0x7898ce,0x9eb9ee,.65,.22,1,1],
+ [.20,0x23334f,0x829aca,0xb2b5e2,.72,.22,1,1],
+ [.25,0xe8a785,0xffc99d,0xffa26c,1.12,.4,1.1,.65],
+ [.30,0xa7c7db,0xdcefff,0xffdfa9,1.9,2.3,1.25,0],
+ [.5,0xa7c7db,0xdcefff,0xfff1d1,2.2,2.8,1.25,0],
+ [.70,0xa7c7db,0xdcefff,0xffce91,1.9,2.3,1.25,0],
+ [.75,0xc67b73,0xffb29a,0xff9366,1.12,.4,1.1,.65],
+ [.80,0x23334f,0x829aca,0xb2b5e2,.72,.22,1,1],
+ [1,0x17283c,0x7898ce,0x9eb9ee,.65,.22,1,1]
+];
+export function sampleTime(t){
+ t=wrapTime(t);let i=0;while(i<KEYFRAMES.length-2&&t>=KEYFRAMES[i+1][0])i++;
+ const a=KEYFRAMES[i],b=KEYFRAMES[i+1],u=(t-a[0])/(b[0]-a[0]),w=u*u*(3-2*u);
+ return {a,b,w,night:isNight(t),ambient:a[4]+(b[4]-a[4])*w,direct:a[5]+(b[5]-a[5])*w,exposure:a[6]+(b[6]-a[6])*w,lamps:a[7]+(b[7]-a[7])*w};
+}
+export function solarDirection(t){
+ const angle=(wrapTime(t)-.25)*Math.PI*2;
+ return {x:Math.cos(angle),y:Math.sin(angle)*.88,z:Math.sin(angle)*.475};
+}
+// Sky geometry follows the observer and lives inside the camera far plane;
+// it is world-space 3D geometry, not a screen overlay, including in WebXR.
+export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busLights,onNight){
+ const sky=new T.Group();sky.name='Task 36 celestial sky';scene.add(sky);
+ const disk=(color,r)=>{const m=new T.Mesh(new T.SphereGeometry(r,24,16),new T.MeshBasicMaterial({color,fog:false,toneMapped:false,depthWrite:false}));sky.add(m);return m;};
+ const sunDisk=disk(0xffe2a5,11),moonDisk=disk(0xe2edff,9);
+ const xyz=[];let seed=162;const random=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296;
+ for(let i=0;i<650;i++){const y=random(),a=random()*Math.PI*2,r=Math.sqrt(1-y*y);xyz.push(1800*r*Math.cos(a),1800*y,1800*r*Math.sin(a));}
+ const starGeo=new T.BufferGeometry();starGeo.setAttribute('position',new T.Float32BufferAttribute(xyz,3));
+ const stars=new T.Points(starGeo,new T.PointsMaterial({color:0xd8e4ff,size:2.5,transparent:true,opacity:0,depthWrite:false,fog:false,toneMapped:false}));sky.add(stars);
+ const c0=new T.Color(),c1=new T.Color(),dir=new T.Vector3(),eye=new T.Vector3();
+ const blend=(dst,a,b,w)=>dst.copy(c0.setHex(a)).lerp(c1.setHex(b),w);
+ const epoch=performance.now();let mode='auto',prevNight=null;
+ function update(now,camera,focus){
+  const t=effectiveTime(mode,Math.max(0,(now-epoch)/1000)),s=sampleTime(t),{a,b,w}=s;
+  blend(scene.background,a[1],b[1],w);scene.fog.color.copy(scene.background);
+  blend(hemi.color,a[2],b[2],w);blend(sun.color,a[3],b[3],w);
+  hemi.intensity=s.ambient;sun.intensity=s.direct;renderer.toneMappingExposure=s.exposure;
+  const d=solarDirection(t);dir.set(d.x,d.y,d.z).normalize();
+  sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(dir,s.night?-360:360);
+  camera.getWorldPosition(eye);sky.position.copy(eye);
+  sunDisk.position.copy(dir).multiplyScalar(1600);moonDisk.position.copy(dir).multiplyScalar(-1600);
+  sunDisk.visible=d.y>=0;moonDisk.visible=d.y<0;
+  stars.material.opacity=s.lamps*Math.max(0,Math.min(1,-d.y*5));stars.visible=stars.material.opacity>.01;
+  gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
+  for(const mat of busLights)mat.emissiveIntensity=3*s.lamps;
+  if(s.night!==prevNight){prevNight=s.night;onNight(s.night);}
+  return {mode,time:t,night:s.night,label:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
+ }
+ scene.add(sun.target);
+ return {update,cycle(){mode=nextMode(mode);return mode;},get mode(){return mode;}};
+}
+// Add an inexpensive emissive bulb pair to the existing bus model; no new
+// unoccluded beam lights. The bounds are in vehicle-local coordinates.
+export function addBusCycleLights(T,bus){
+ const bounds=new T.Box3().setFromObject(bus); // called before placing vehicle
+ const mats=[0xfff2d2,0xff2828].map(c=>new T.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:0,roughness:.45}));
+ const geom=new T.BoxGeometry(.20,.12,.05);
+ for(const [i,z] of [bounds.min.z-.015,bounds.max.z+.015].entries())for(const side of [-1,1]){
+  const m=new T.Mesh(geom,mats[i]);m.name='Task 36 bus '+(i?'tail lamp':'headlamp');
+  m.position.set(side*(bounds.max.x-bounds.min.x)*.37,bounds.min.y+.78,z);bus.add(m);
+ }
+ return mats;
+}
