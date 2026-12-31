@@ -42,3 +42,126 @@ Build a Happy New Year fireworks effect in the web-based game using a 2D particl
 ## Handoff
 
 This is a saved reference, not a completed implementation. Exact launch schedule, placement, frequency, effects duration, and integration into the existing Chinatown game remain to be confirmed. No gameplay or deployment changes are requested by this note.
+
+
+## Additional detailed user-provided JavaScript reference
+
+This sample illustrates a rocket followed by an 80-spark radial burst, drag, gravity, fade-out, and cleanup. It is reference code, not yet plugged into the live game.
+
+```javascript
+class Particle {
+  constructor(x, y, color, velocity) {
+    this.x = x;
+    this.y = y;
+    this.color = color;
+    this.velocity = velocity;
+    this.alpha = 1;
+    this.friction = 0.96;
+    this.gravity = 0.08;
+  }
+  update() {
+    this.velocity.x *= this.friction;
+    this.velocity.y *= this.friction;
+    this.velocity.y += this.gravity;
+    this.x += this.velocity.x;
+    this.y += this.velocity.y;
+    this.alpha -= 0.015;
+  }
+  draw(ctx) {
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, this.alpha);
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = this.color;
+    ctx.fill();
+    ctx.restore();
+  }
+}
+class Firework {
+  constructor(x, targetY, color) {
+    this.x = x;
+    this.y = window.innerHeight;
+    this.targetY = targetY;
+    this.color = color;
+    this.velocity = { x: (Math.random() - 0.5) * 2, y: -12 };
+    this.exploded = false;
+    this.particles = [];
+  }
+  explode() {
+    const particleCount = 80;
+    for (let i = 0; i < particleCount; i++) {
+      const angle = (Math.PI * 2 / particleCount) * i;
+      const speed = Math.random() * 6 + 2;
+      this.particles.push(new Particle(this.x, this.y, this.color, {
+        x: Math.cos(angle) * speed,
+        y: Math.sin(angle) * speed
+      }));
+    }
+    this.exploded = true;
+  }
+  update(ctx) {
+    if (!this.exploded) {
+      this.x += this.velocity.x;
+      this.y += this.velocity.y;
+      this.velocity.y += 0.15;
+      ctx.fillStyle = this.color;
+      ctx.fillRect(this.x, this.y, 3, 8);
+      if (this.velocity.y >= 0 || this.y <= this.targetY) {
+        this.explode();
+      }
+    } else {
+      for (let i = this.particles.length - 1; i >= 0; i--) {
+        const p = this.particles[i];
+        p.update();
+        p.draw(ctx);
+        if (p.alpha <= 0) this.particles.splice(i, 1);
+      }
+    }
+  }
+}
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+let fireworks = [];
+const colors = ['#ff0044', '#ffdd00', '#00ffcc', '#ff66ff', '#ffffff'];
+
+function spawnFirework() {
+  const x = Math.random() * canvas.width;
+  const targetY = Math.random() * (canvas.height * 0.4) + 50;
+  const color = colors[Math.floor(Math.random() * colors.length)];
+  fireworks.push(new Firework(x, targetY, color));
+}
+
+function animate() {
+  requestAnimationFrame(animate);
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (Math.random() < 0.05) {
+    spawnFirework();
+  }
+  for (let i = fireworks.length - 1; i >= 0; i--) {
+    fireworks[i].update(ctx);
+    if (fireworks[i].exploded && fireworks[i].particles.length === 0) {
+      fireworks.splice(i, 1);
+    }
+  }
+}
+animate();
+```
+
+### Text-shaped fireworks
+
+- Use an offscreen canvas, draw “HAPPY NEW YEAR” or “2027” with fillText(), and sample nontransparent pixels using getImageData().
+- Sample every third or fourth pixel; center and scale the coordinates to the burst location and viewport.
+- At detonation, guide each spark toward a target using a proportional velocity such as `vx = (targetX - x) * 0.08` and the corresponding Y component, then allow gravity and fading to take over.
+- For readable letters, use an approach phase, short hold phase, and dispersal/fade phase. Cap text particle counts and adjust sampling to screen resolution.
+
+### Technical learning and adaptation checklist (recommendations, not approved final requirements)
+
+- At 60 FPS the example's 0.05 spawn probability averages 3 launches per second, and its 0.015 alpha decay lasts about 67 frames (1.1 s). Neither is a fixed timing requirement. Use elapsed seconds and a time-based launch scheduler.
+- With a launch velocity of -12 and gravity +0.15, the example reaches an apex after roughly 80 frames and rises roughly 486 pixels; that may not reach the desired sky region on tall displays. Compute the initial velocity from the height and gravity or scale parameters to viewport size.
+- Normalize drag as `Math.pow(0.96, dt * 60)` when dt is measured in seconds; use a capped timestep for long frame gaps.
+- Render additive sparks only after setting the appropriate composite mode. A black fade rectangle suits a standalone opaque canvas; on a transparent game overlay use alpha erasure or a separate trail buffer. Restore the default blend mode after drawing.
+- Keep canvas CSS size synchronized with the display and scale backing resolution for device pixel ratio; use consistent CSS-pixel coordinates for rocket starts, targets, and rendering.
+- Separate update, draw, spawn, and lifecycle functions. Limit active rockets/sparks, clean up arrays, and stop the overlay animation when the celebration ends.
+- Keep the overlay non-interactive and compatible with the existing game's UI and immersive modes. Test whether screen-space or in-world, sky-anchored Three.js fireworks better match the desired effect before implementing.
+- Test night/day visibility, high refresh rates, resize, paused tabs, text readability, repeated launches, and performance. No audio choice or exact celebration timing has been confirmed.
