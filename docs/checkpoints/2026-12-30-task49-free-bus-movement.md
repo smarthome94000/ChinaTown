@@ -1,0 +1,7 @@
+# Task 49 — Free passenger movement and boarding follow-up
+
+User confirmed free vehicle-interior movement after briefly requesting fixed seats only. Keep four seat shortcuts (1–4); WASD stands up and moves along the central aisle, Shift runs, and E at a curbside door exits when the sidewalk is clear. Seated E remains a quick exit. Automatic terminal drop-off remains unchanged. Standard and articulated buses use bus-local coordinates, not road/world movement. Aisle boundaries and curbside door bays prevent walking outside the shell, with named door geometry used when discoverable and provisional door positions otherwise. Door meshes are not animated by this change. The Waymo passenger mode is unchanged.
+
+The user previously reported boarding was still blocked after publication. Full-length boarding detection was added; this checkpoint also corrects the remaining stale canBoardBus call in the actual game interaction and lets a nearby eligible bus take priority over storefront interaction. The final published deployment before this follow-up was dep-dcqthk7b9u1s73b70e50, commit e812052, with 231 tests passing. The new free movement code passed eight targeted local tests and JS syntax checks. Full build and actual visual/door alignment verification are pending; rebuild on the existing Render service only.
+
+Terminals remain Kearny northbound Broadway, Stockton southbound Bush, Stockton northbound Broadway if added, Clay eastbound Sansome, Sacramento westbound Mason. No changes to established driving routes.
