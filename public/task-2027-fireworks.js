@@ -5,9 +5,14 @@ export const FIREWORKS_BLOCK=Object.freeze({
  minX:northSouth.indexOf('Montgomery St')*STEP_X,maxX:northSouth.indexOf('Sansome St')*STEP_X,
  minZ:-eastWest.indexOf('California St')*STEP_Z,maxZ:-eastWest.indexOf('Pine St')*STEP_Z
 });
+export const FIREWORKS_SECOND_BLOCK=Object.freeze({
+ minX:northSouth.indexOf('Grant Ave')*STEP_X,maxX:northSouth.indexOf('Kearny St')*STEP_X,
+ minZ:-eastWest.indexOf('Pine St')*STEP_Z,maxZ:-eastWest.indexOf('Bush St')*STEP_Z
+});
 export const MIN_PEAK=200*FT,MAX_PEAK=400*FT,BURST_REPEAT_MIN=3,BURST_REPEAT_MAX=5,YEAR_DISPLAY_SECONDS=3,YEAR_REPEAT_SECONDS=YEAR_DISPLAY_SECONDS+1,MAX_PARTICLES=3600;
-const cx=(FIREWORKS_BLOCK.minX+FIREWORKS_BLOCK.maxX)/2,cz=(FIREWORKS_BLOCK.minZ+FIREWORKS_BLOCK.maxZ)/2;
-export const launchSites=Object.freeze([[-22,-18],[0,0],[22,18],[-18,18],[18,-18]].map(([x,z])=>Object.freeze({x:cx+x,z:cz+z})));
+const sitesFor=block=>{const cx=(block.minX+block.maxX)/2,cz=(block.minZ+block.maxZ)/2;return Object.freeze([[-22,-18],[0,0],[22,18],[-18,18],[18,-18]].map(([x,z])=>Object.freeze({x:cx+x,z:cz+z})));};
+export const launchSites=sitesFor(FIREWORKS_BLOCK),secondLaunchSites=sitesFor(FIREWORKS_SECOND_BLOCK);
+export const FIREWORKS_PORTS=Object.freeze([launchSites,secondLaunchSites]);
 export function burstHeight(random,roof=0,text=false){return text?Math.max(roof+22,MAX_PEAK+10)-29+100*FT:Math.max(roof+22,MIN_PEAK+(MAX_PEAK-MIN_PEAK)*random);}
 export const YEAR_SCALE=4;
 export function burstRepeat(random){return BURST_REPEAT_MIN+(BURST_REPEAT_MAX-BURST_REPEAT_MIN)*Math.max(0,Math.min(1,random));}
@@ -27,8 +32,8 @@ export function textTargets(makeCanvas=()=>document.createElement('canvas')){
 const GOLD=[0xffa52e,0xffd16a,0xffe5a8,0xfff4d2],RAINBOW=[0xff3355,0x21dcff,0x8e75ff,0xffbb36,0xff67db,0x7cff91];
 const TAU=Math.PI*2;
 export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}={}){
- const roots=launchSites.map(s=>({...s,y:roofAt(batches,s)+1.2}));
- const roof=Math.max(...roots.map(s=>s.y));
+ const roots=FIREWORKS_PORTS.map(sites=>sites.map(s=>({...s,y:roofAt(batches,s)+1.2})));
+ const roofs=roots.map(sites=>Math.max(...sites.map(s=>s.y)));
  const targets=textTargets(makeCanvas);
  const positions=new Float32Array(MAX_PARTICLES*3),colors=new Float32Array(MAX_PARTICLES*3),alpha=new Float32Array(MAX_PARTICLES),sizes=new Float32Array(MAX_PARTICLES);
  const geo=new T.BufferGeometry();for(const [name,array,n] of [['position',positions,3],['color',colors,3],['aAlpha',alpha,1],['aSize',sizes,1]]){
@@ -38,14 +43,14 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
  vertexShader:'attribute vec3 color;attribute float aAlpha;attribute float aSize;varying vec3 vColor;varying float vAlpha;void main(){vColor=color;vAlpha=aAlpha;vec4 p=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*p;gl_PointSize=clamp(aSize*850.0/max(1.0,-p.z),1.5,11.0);}',
  fragmentShader:'varying vec3 vColor;varying float vAlpha;void main(){float r=length(gl_PointCoord-vec2(0.5))*2.0;if(r>1.0)discard;float a=pow(1.0-r,1.6);gl_FragColor=vec4(vColor,a*vAlpha);}'});
  const points=new T.Points(geo,mat);points.name='Task 2027 • 3D fireworks';points.frustumCulled=false;points.visible=false;scene.add(points);
- let particles=[],rockets=[],elapsed=0,nextYear=0,nextBurst=0,active=false;
+ let particles=[],rockets=[],elapsed=0,nextYear=0,nextBursts=roots.map(()=>0),active=false;
  const palette=(a)=>a[Math.floor(random()*a.length)],col=(hex)=>new T.Color(hex);
  function particle(x,y,z,vx,vy,vz,color,life,size,extra={}){
   if(particles.length>=MAX_PARTICLES-64)return;
   particles.push({x,y,z,vx,vy,vz,color,life,max:life,size,age:0,...extra});
  }
- function launch(site,kind){
-  const p=roots[site],h=burstHeight(random(),roof,kind==='year'),duration=kind==='year'?2:1.6+random()*.65;
+ function launch(site,kind,port=0){
+  const p=roots[port][site],h=burstHeight(random(),roofs[port],kind==='year'),duration=kind==='year'?2:1.6+random()*.65;
   rockets.push({x:p.x,y:p.y,z:p.z,startY:p.y,h,age:0,duration,kind,trail:0,color:col(kind==='color'?palette(RAINBOW):palette(GOLD))});
  }
  function explode(r){
@@ -65,14 +70,14 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
    particle(r.x,r.h,r.z,v*s*Math.cos(a),v*u,v*s*Math.sin(a),color,willow?3.4+random():2+random()*1.3,willow?1.2:.91,{willow,trail:0,spark:true});
   }
  }
- function stop(){particles=[];rockets=[];elapsed=0;nextYear=0;nextBurst=0;active=false;points.visible=false;geo.setDrawRange(0,0);}
+ function stop(){particles=[];rockets=[];elapsed=0;nextYear=0;nextBursts.fill(0);active=false;points.visible=false;geo.setDrawRange(0,0);}
  function start(state){if(!nightAllowsFireworks(state))return false;stop();active=true;points.visible=true;return true;}
  function update(dt,state){
   if(!nightAllowsFireworks(state)){if(active)stop();return;}
   if(!active)return;
   dt=Math.max(0,Math.min(.05,dt||0));elapsed+=dt;
   while(elapsed>=nextYear){launch(1,'year');nextYear+=YEAR_REPEAT_SECONDS;}
-  while(elapsed>=nextBurst){launch(Math.floor(random()*roots.length),palette(burstKinds));nextBurst+=burstRepeat(random());}
+  for(let port=0;port<roots.length;port++)while(elapsed>=nextBursts[port]){launch(Math.floor(random()*roots[port].length),palette(burstKinds),port);nextBursts[port]+=burstRepeat(random());}
   for(let i=rockets.length-1;i>=0;i--){
    const r=rockets[i];r.age+=dt;const t=Math.min(1,r.age/r.duration);r.y=r.startY+(r.h-r.startY)*(1-(1-t)*(1-t));
    r.trail+=dt;while(r.trail>=.035){r.trail-=.035;particle(r.x+(random()-.5)*.4,r.y,r.z+(random()-.5)*.4,0,-3,0,r.color,.55,.62);}
