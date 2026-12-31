@@ -6,8 +6,8 @@ test('Park VR Chess automatically starts four AI players, and retains all mode c
  const table=readFileSync('public/park-vr-chess-table.js','utf8');
  assert.match(table,/let state=newGame\(\),seat=0,humans=0,chosenHumans=0/);
  assert.match(table,/timer=null,started=true,aiPaused=false/);
- assert.match(table,/select\('Players',\[\[0,'AI Mode · 4 bots'\],\[1,'Solo \+ 3 AI'\],\[4,'Freestyle Mode · all seats'\],\[2,'2 humans \+ 2 AI'\],\[3,'3 humans \+ AI'\]\],0/);
- assert.match(table,/refresh\(\);schedule\(\);return \{panel,hud,name:'Park VR Chess'/);
+ assert.match(table,/select\('Players',\[\[0,'AI Mode · 4 bots'\],\[1,'Solo vs 3 AI bots'\],\[2,'2 humans \+ 2 AI'\],\[3,'3 humans \+ AI'\],\[4,'Freestyle Mode · all seats'\]\],0,v=>\{chosenHumans=\+v\}/);
+ assert.match(table,/refresh\(\);schedule\(\);return \{panel,hud,roomPreview,name:'Park VR Chess'/);
  assert.match(table,/button\('New game',\(\)=>\{clearTimeout\(timer\);state=newGame\(first,direction\);matchFirst=first;humans=chosenHumans/);
  assert.match(table,/setActive\(on\)\{if\(humans===0\)return;if\(on\)schedule\(\);else\{clearTimeout\(timer\);timer=null;\}\}/);
 });
