@@ -99,3 +99,15 @@ test('night body fill preserves original paint colors and resets cleanly in dayt
   assert.equal(paint.emissiveIntensity,0);
  }
 });
+
+test('VR performance mode keeps wall-clipped beams, avoids full shadow passes, and restores desktop lights',()=>{
+ const scene=new T.Scene(),renderer={shadowMap:{}},c={g:makeAutonomousCar(T,0xffffff,'Waymo')};
+ scene.add(c.g);const camera=new T.PerspectiveCamera();camera.position.set(0,1.6,4);
+ const lights=createWaymoLights(T,scene,renderer,[c],[{x:0,z:-5,w:40,d:1}]);
+ lights.setNight(true);lights.update(camera,[],null,0);assert.ok(lights.pool.every(l=>l.visible));
+ lights.setPerformanceMode(true);lights.update(camera,[],null,.1);assert.equal(renderer.shadowMap.enabled,false);assert.ok(lights.pool.every(l=>!l.visible));assert.ok(lights.road.visible);
+ const a=lights.road.geometry.attributes.position.array,n=lights.road.geometry.drawRange.count;assert.ok(n>0);
+ for(let j=0;j<n;j++)assert.ok(a[j*3+2]>-4.51);
+ lights.setNight(false);lights.setNight(true);assert.equal(renderer.shadowMap.enabled,false);
+ lights.setPerformanceMode(false);lights.update(camera,[],null,.2);assert.equal(renderer.shadowMap.enabled,true);assert.ok(lights.pool.every(l=>l.visible));
+});

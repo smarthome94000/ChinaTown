@@ -94,15 +94,23 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
  geo.setAttribute('color',new T.BufferAttribute(colors,3).setUsage(T.DynamicDrawUsage));
  const road=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.65,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false,fog:false}));
  road.name='Waymo clipped distant road lights';road.frustumCulled=false;road.visible=false;scene.add(road);
- let night=false,lastScan=-Infinity,n=0;
+ let night=false,performanceMode=false,lastScan=-Infinity,n=0;
  function markShadows(){
   scene.traverse(o=>{if(!o.isMesh||o===road)return;const mats=[].concat(o.material);if(mats.some(opaqueMaterial)){o.castShadow=true;o.receiveShadow=true;}});
  }
  function setNight(on){
   night=Boolean(on);road.visible=night;for(const c of cars)c.g.userData.setNightLights?.(night);
-  renderer.shadowMap.enabled=night;renderer.shadowMap.type=T.PCFSoftShadowMap;
-  if(night){markShadows();lastScan=-Infinity;}
-  else{for(const l of pool)l.visible=false;geo.setDrawRange(0,0);}
+  renderer.shadowMap.enabled=night&&!performanceMode;renderer.shadowMap.type=T.PCFSoftShadowMap;
+  if(night&&!performanceMode){markShadows();lastScan=-Infinity;}
+  else{for(const l of pool)l.visible=false;if(!night)geo.setDrawRange(0,0);}
+ }
+ // In a headset avoid rendering the whole city twice more for nearby shadow
+ // maps. Retain all lamps and the existing wall-clipped road beam geometry.
+ function setPerformanceMode(on){
+  on=Boolean(on);if(on===performanceMode)return;
+  performanceMode=on;renderer.shadowMap.enabled=night&&!performanceMode;
+  if(on){for(const l of pool)l.visible=false;}
+  else if(night){markShadows();lastScan=-Infinity;}
  }
  function vertex(p,dir,d,clip){
   const drop=p.y-ROAD_Y,length=Math.hypot(d,drop),dot=(COS_PITCH*dir.cos*d+SIN_PITCH*drop)/length;
@@ -151,11 +159,11 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
  function update(camera,people=[],ridden=null,time=0){
   if(!night)return;
   // Refresh for asynchronously loaded assets, not on every frame.
-  if(time-lastScan>1){markShadows();lastScan=time;}
+  if(!performanceMode&&time-lastScan>1){markShadows();lastScan=time;}
   camera.getWorldPosition(world);
   const poses=cars.filter(c=>c.kind!=='bus'||c.g.visible!==false).map(c=>{const {w,d}=vehicleHeadlightGeometry(c);return {c,x:c.g.position.x,z:c.g.position.z,yaw:c.g.rotation.y,w,d,owner:c};});
-  const ordered=poses.map(p=>({p,dist:Math.hypot(p.x-world.x,p.z-world.z)})).filter(x=>x.dist<55&&world.y<30).sort((a,b)=>a.dist-b.dist);
-  const real=new Set((ridden?[poses.find(p=>p.c===ridden)].filter(Boolean):ordered.slice(0,MAX_NEAR).map(x=>x.p)).slice(0,MAX_NEAR));
+  const ordered=performanceMode?[]:poses.map(p=>({p,dist:Math.hypot(p.x-world.x,p.z-world.z)})).filter(x=>x.dist<55&&world.y<30).sort((a,b)=>a.dist-b.dist);
+  const real=new Set(performanceMode?[]:(ridden?[poses.find(p=>p.c===ridden)].filter(Boolean):ordered.slice(0,MAX_NEAR).map(x=>x.p)).slice(0,MAX_NEAR));
   const dynamicNear=blockerIndex([...poses,...people.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)).map(p=>({x:p.x,z:p.z,w:.6,d:.6}))]);
   n=0;let i=0;
   for(const p of poses){
@@ -176,5 +184,5 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
    if(n){attribute.addUpdateRange(0,n*3);attribute.needsUpdate=true;}
   }
  }
- return {setNight,update,road,pool};
+ return {setNight,setPerformanceMode,update,road,pool};
 }

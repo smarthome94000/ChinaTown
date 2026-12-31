@@ -1,5 +1,7 @@
 // Preserve game simulation and use a smaller render buffer only when needed.
-export const VR_FRAMEBUFFER_SCALE=.9;
+// Lower headset pixel load. Desktop rendering uses its separate governor.
+export const VR_FRAMEBUFFER_SCALE=.7;
+export const VR_FOVEATION=.85;
 export function createRenderGovernor(dpr=1){
  const max=Math.min(1.6,Math.max(.75,Number.isFinite(dpr)?dpr:1));
  const min=Math.min(max,.75);let scale=max,previous=null,elapsed=0,frames=0,slow=0,fast=0;

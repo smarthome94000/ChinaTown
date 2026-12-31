@@ -26,15 +26,15 @@ import {createStreetAnimation} from './street-animation.js';
 import {cityRoster,advanceStreetWalkers} from './task21-pedestrian-roster.js';
 import {createKings} from './king.js';
 import * as T from './vendor/three.module.js';
-import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
+import {stickAxes,moveDelta,snapDirection,movementFrame} from './vr-input.js?v=vr-speed2';
 import {xrEnvironment,probeVR,requestVR,vrMessage,vrError,createXRContext,prepareXRGraphics,preferredVRProfile,alternateVRProfile,profileLabel} from './vr-session.js';
 import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement,allowBusinessBalcony} from './business-signs.js';
 import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
 import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
-import {createWaymoLights} from './waymo-lights.js?v=perf1';
-import {createRenderGovernor,VR_FRAMEBUFFER_SCALE,shouldRedrawMiniMap} from './render-performance.js';
+import {createWaymoLights} from './waymo-lights.js?v=vr-speed2';
+import {createRenderGovernor,VR_FRAMEBUFFER_SCALE,VR_FOVEATION,shouldRedrawMiniMap} from './render-performance.js?v=vr-speed2';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
@@ -1054,6 +1054,7 @@ vrBtn.onclick=async()=>{
   renderer.xr.setReferenceSpaceType('local');
   // Set before entering a session; never resize an active headset framebuffer.
   renderer.xr.setFramebufferScaleFactor(VR_FRAMEBUFFER_SCALE);
+  renderer.xr.setFoveation(VR_FOVEATION);
   document.exitPointerLock?.();closePanel();pressed.clear();touch.clear();
   started=true;mode='first';$('intro').hidden=true;setView();player.visible=false;
   xrRig.position.set(pos.x,1.67,pos.z);xrRig.rotation.set(0,yaw,0);xrRig.add(camera);camera.position.set(0,0,0);camera.quaternion.identity();xrTurning=false;
@@ -1084,7 +1085,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVR();
 setInterval(()=>{if(!document.hidden&&!xrBusy&&!renderer.xr.isPresenting&&vrState!=='ready')checkVR();},3000);
 updateVRButton();checkVR();
 function updateXR(dt,frame){const session=renderer.xr.getSession(),ref=renderer.xr.getReferenceSpace();if(!session||!ref||!frame)return;const pose=frame.getViewerPose(ref);if(!pose)return;const sources=Array.from(session.inputSources).filter(s=>s.gamepad);const left=sources.find(s=>s.handedness==='left')||sources[0],right=sources.find(s=>s.handedness==='right'&&s!==left);const move=stickAxes(left?.gamepad?.axes||[]),turn=stickAxes(right?.gamepad?.axes||[]);const dir=snapDirection(turn.x,xrTurning);xrTurning=dir!==0||Math.abs(turn.x)>.35&&xrTurning;const head=pose.transform.position;const before=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);if(dir){xrRig.rotation.y-=dir*Math.PI/6;const after=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);xrRig.position.add(before.sub(after));}
-const orient=pose.transform.orientation,forward=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion(orient.x,orient.y,orient.z,orient.w));const heading=Math.atan2(-forward.x,-forward.z)+xrRig.rotation.y,delta=moveDelta(move.x,move.y,heading,dt);const offset=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);const wx=xrRig.position.x+offset.x,wz=xrRig.position.z+offset.z;const nx=clamp(wx+delta.x,bounds.minX,bounds.maxX),nz=clamp(wz+delta.z,bounds.minZ,bounds.maxZ);if(!blocked(nx,wz,rects))xrRig.position.x+=nx-wx;if(!blocked(xrRig.position.x+offset.x,nz,rects))xrRig.position.z+=nz-wz;pos.x=xrRig.position.x;pos.z=xrRig.position.z;xrRig.position.y=gardenXRBase+gardenLift(pos.x,pos.z);
+const orient=pose.transform.orientation,forward=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion(orient.x,orient.y,orient.z,orient.w));const heading=Math.atan2(-forward.x,-forward.z)+xrRig.rotation.y,{steps,step}=movementFrame(dt),delta=moveDelta(move.x,move.y,heading,step);const offset=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);
+ // Compensate for slow headset frames in small collision-safe increments.
+ for(let n=0;n<steps;n++){const wx=xrRig.position.x+offset.x,wz=xrRig.position.z+offset.z;const nx=clamp(wx+delta.x,bounds.minX,bounds.maxX),nz=clamp(wz+delta.z,bounds.minZ,bounds.maxZ);if(!blocked(nx,wz,rects))xrRig.position.x+=nx-wx;if(!blocked(xrRig.position.x+offset.x,nz,rects))xrRig.position.z+=nz-wz;}pos.x=xrRig.position.x;pos.z=xrRig.position.z;xrRig.position.y=gardenXRBase+gardenLift(pos.x,pos.z);
 }
 const defaults={forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',view:'KeyV',map:'KeyM',interact:'KeyE',run:'ShiftLeft'};
 let keys={...defaults};try{keys={...defaults,...JSON.parse(localStorage.getItem('ct-controls')||'{}')}}catch{}
@@ -1586,7 +1589,7 @@ let updateKings;
 createKings(T,outdoorPedestrians,batches.get(sidewalk)).then(update=>{updateKings=update;}).catch(error=>console.warn('King pedestrians unavailable',error));
 
 const updateStreetLife=streetLife();
-function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
+function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  const pad=desktopPad(),padEnabled=started&&mode==='first'&&!renderer.xr.isPresenting&&!xrBusy&&!riding&&$('panel').hidden;
  if(padEnabled){yaw-=pad.lookX*2.15*dt;pitch=clamp(pitch-pad.lookY*1.75*dt,-1.27,1.27);if(pad.interact&&!padInteractDown)interact();}
  padInteractDown=pad.interact;
@@ -1608,7 +1611,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  }
  crossingController.advance(dt);
  for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;if(c.kind==='bus')c.g.visible=c===riding||!(c.warpRemaining>0||c.warpTargetDistance!=null);}
- if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
+ if(renderer.xr.isPresenting){updateXR(rawDt,frame);$('prompt').hidden=true;near=null;}
  else if(riding){near=null;updateRide(dt);}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back'))-(padEnabled?pad.moveY:0),s=Number(active('right'))-Number(active('left'))+(padEnabled?pad.moveX:0),spd=(active('run')||(padEnabled&&pad.run)?7:3.7)*dt/Math.max(1,Math.hypot(f,s));let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
  if(inChessRoom())chessEntered=true;
@@ -1641,6 +1644,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  if($('light').textContent!==cycleState.label)$('light').textContent=cycleState.label;
  const skyAngle=cycleState.skyAngleDegrees.toFixed(1),skyTitle='Sky rotation: '+skyAngle+'° · Cycle Auto, Day, Night, Real Time (San Francisco)';
  if($('light').title!==skyTitle)$('light').title=skyTitle;
+ waymoLights.setPerformanceMode(renderer.xr.isPresenting);
  waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  // Respond to sustained slow frames, never to an isolated hitch or during VR.
  const scale=renderGovernor.sample(time,!document.hidden&&!renderer.xr.isPresenting&&!xrBusy);

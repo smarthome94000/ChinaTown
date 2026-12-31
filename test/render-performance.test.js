@@ -9,7 +9,7 @@ test('adaptive renderer lowers only after sustained slow frames and recovers aft
 });
 test('VR or hidden tab prevents desktop resolution changes and resets measurements',()=>{
  const g=createRenderGovernor(2);let t=0;for(let i=0;i<200;i++)g.sample(t+=60,false);assert.equal(g.scale,1.6);
- for(let i=0;i<100;i++)g.sample(t+=16);assert.equal(g.scale,1.6);assert.equal(VR_FRAMEBUFFER_SCALE,.9);
+ for(let i=0;i<100;i++)g.sample(t+=16);assert.equal(g.scale,1.6);assert.equal(VR_FRAMEBUFFER_SCALE,.7);
 });
 test('minimap redraws on first display, movement, not while hidden or motionless',()=>{
  assert.equal(shouldRedrawMiniMap(null,{x:0,z:0},true),true);
