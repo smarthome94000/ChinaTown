@@ -2,7 +2,7 @@ import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lig
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=5';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
-import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
+import {createDayNight,addBusCycleLights} from './day-night-cycle.js?v=passenger2';
 import {readDesktopPad} from './gamepad-input.js';
 import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer} from './player-stance.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
@@ -38,9 +38,9 @@ import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,facadeSetback,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH,commercialGapFootprint} from './road-rules.js';
-import {fleetPlan,cityBusFleetPlan,articulatedBusFleetPlan,trafficPose} from './traffic.js';
-import {loadCityBus,loadArticulatedBus,BUS_SEATS,ARTICULATED_BUS_SEATS,busCurbPoint,canBoardBus} from './city-bus.js';
-import {createCrossingController,carHitsPerson,inRoad} from './task26-crossings.js';
+import {fleetPlan,cityBusFleetPlan,articulatedBusFleetPlan,trafficPose} from './traffic.js?v=passenger2';
+import {loadCityBus,loadArticulatedBus,BUS_SEATS,ARTICULATED_BUS_SEATS,busCurbPoint,canBoardBus,busAtTerminal} from './city-bus.js?v=passenger2';
+import {createCrossingController,carHitsPerson,inRoad} from './task26-crossings.js?v=passenger2';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LION_Z,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
@@ -956,7 +956,7 @@ const crossingController=createCrossingController(cars);
   const d=Math.hypot(c.g.position.x-pos.x,c.g.position.z-pos.z);if(d<dist){closest=c;dist=d;}}return closest;}
  function pickRideExit(c){
   if(c.kind==='bus'){
-   if(!c.atPassengerStop||c.actualSpeed>.05)return;
+   if(c.warpRemaining>0||c.warpTargetDistance!=null)return;
    for(const offset of [4.2,5.2,6.2]){
     const p=busCurbPoint(c.pose,offset);
     if(busSidewalkClear(p))return p;
@@ -983,7 +983,8 @@ const crossingController=createCrossingController(cars);
  }
  function updateRide(){
   const c=riding;pos.copy(c.g.position);rideCabin.position.copy(c.g.position);rideCabin.rotation.y=c.g.rotation.y;
-  if(exitRequested){const p=pickRideExit(c);if(p){c.g.visible=true;rideCabin.visible=false;busSeatPanel.hidden=true;riding=null;exitRequested=false;pos.set(p.x,0,p.z);yaw=c.g.rotation.y;pitch=0;pressed.clear();touch.clear();mode='first';setView();updateVRButton();return;}}
+  if(c.kind==='bus'&&busAtTerminal(c))exitRequested=true;
+   if(exitRequested){const p=pickRideExit(c);if(p){c.g.visible=true;rideCabin.visible=false;busSeatPanel.hidden=true;riding=null;exitRequested=false;pos.set(p.x,0,p.z);yaw=c.g.rotation.y;pitch=0;pressed.clear();touch.clear();mode='first';setView();updateVRButton();return;}}
   const a=c.g.rotation.y+rideYaw;
   const isBus=c.kind==='bus';
   const [seatLabel,sx,sy,sz]=(isBus?(c.variant==='articulated'?ARTICULATED_BUS_SEATS:BUS_SEATS):rideSeats)[rideSeat];
@@ -992,7 +993,7 @@ const crossingController=createCrossingController(cars);
   const seat=new T.Vector3(sx,sy,sz).applyAxisAngle(new T.Vector3(0,1,0),c.g.rotation.y).add(c.g.position);
   const forward=new T.Vector3(-Math.sin(a)*Math.cos(ridePitch),Math.sin(ridePitch),-Math.cos(a)*Math.cos(ridePitch));
   camera.position.copy(seat);camera.lookAt(seat.clone().add(forward));player.visible=false;
-  $('prompt').hidden=false;$('prompt').textContent=exitRequested?(isBus?'Waiting for next safe bus stop':'Waiting for a clear sidewalk')+' · '+keyName(keys.interact)+' to cancel':'Seat '+(rideSeat+1)+' · '+seatLabel+(isBus?'':' · Click dashboard TV / Mirror')+' · 1–4 Switch seats · '+keyName(keys.interact)+' Exit '+c.name;
+  $('prompt').hidden=false;$('prompt').textContent=exitRequested?(isBus?'Waiting for a clear bus curb':'Waiting for a clear sidewalk')+' · '+keyName(keys.interact)+' to cancel':'Seat '+(rideSeat+1)+' · '+seatLabel+(isBus?'':' · Click dashboard TV / Mirror')+' · 1–4 Switch seats · '+keyName(keys.interact)+' Exit '+c.name;
  }
 
 const player=person('#4f7b77');scene.add(player);
@@ -1103,7 +1104,7 @@ $('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard co
  const seats=el('div');
  seats.style.cssText='display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center';
  rideSeats.forEach(([name],i)=>seats.append(el('kbd',String(i+1)),el('span',name)));
- seats.append(el('kbd',keyName(keys.interact)),el('span','Enter or exit a Waymo or City Bus; bus boards at stops'));
+ seats.append(el('kbd',keyName(keys.interact)),el('span','Enter or exit a Waymo or City Bus; bus boards at any clear curb'));
  wrap.append(seats,el('h3','Custom controls'));
  for(const [name,code] of Object.entries(keys)){const l=el('label',name[0].toUpperCase()+name.slice(1));const input=el('input');input.value=keyName(code);input.readOnly=true;input.setAttribute('aria-label','Rebind '+name);input.onkeydown=e=>{e.preventDefault();e.stopPropagation();if(['Escape','Tab','KeyF',...RESERVED_PLAYER_KEYS].includes(e.code))return;if(Object.entries(keys).some(([k,v])=>k!==name&&v===e.code)){input.value='In use';return;}keys[name]=e.code;input.value=keyName(e.code);localStorage.setItem('ct-controls',JSON.stringify(keys));setView();};l.append(input);wrap.append(l);}const reset=el('button','Reset defaults');reset.onclick=()=>{keys={...defaults};localStorage.removeItem('ct-controls');$('settings').click();setView();};wrap.append(reset,el('p','Click a custom control and press a new key. Z stand · X sit · C lie down · Space jump (fixed). Drag to look around on touchscreens.'));showPanel(wrap)};
 function showRealLocation(p){const wrap=el('div');wrap.append(el('h2',p.name),el('p',p.address),el('p',p.category),el('p',p.description));if(p.phone)wrap.append(el('p',p.phone));for(const [name,url] of [['Official website',p.website],['Yelp business listing',p.yelp]]){if(url){const a=el('a',name);a.href=url;a.target='_blank';a.rel='noopener noreferrer';a.style.cssText='display:block;margin:12px 0;color:#8de4ec;text-decoration:underline';wrap.append(a);}}showPanel(wrap);}
