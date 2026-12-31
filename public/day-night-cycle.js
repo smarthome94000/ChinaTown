@@ -68,6 +68,7 @@ export const CELESTIAL_DISTANCE=1600;
 export const CELESTIAL_TEXTURES={sun:'./assets/sky/sun-sunglasses.webp',moon:'./assets/sky/moon-mineral.webp'};
 // Switch off to restore the original sky artwork without changing the celestial cycle.
 export const NEW_YEAR_ART_ENABLED=true;
+export const NEW_YEAR_MOON_SCALE=6;
 const activeCelestialTextures=NEW_YEAR_ART_ENABLED?{sun:festiveSun,moon:festiveMoon}:CELESTIAL_TEXTURES;
 // UVs correspond to the square, padded user-supplied images. Masks keep the uploaded lettering intact.
 export function newYearMoonAlpha(x,y){const d=Math.hypot((x-.5)/.491,(y-.5)/.477);return Math.max(0,Math.min(1,(1-d)/.008));}
@@ -103,7 +104,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   }
   const fallback=new T.DataTexture(pixels,size,size,T.RGBAFormat);fallback.needsUpdate=true;fallback.magFilter=T.LinearFilter;
   const mat=new T.SpriteMaterial({map:fallback,color,fog:false,toneMapped:false,depthWrite:false,transparent:true,alphaTest:.015});
-  const m=new T.Sprite(mat),diameter=2*r*CELESTIAL_SIZE_MULTIPLIER;
+  const m=new T.Sprite(mat),diameter=2*r*CELESTIAL_SIZE_MULTIPLIER*(kind==='moon'&&NEW_YEAR_ART_ENABLED?NEW_YEAR_MOON_SCALE:1);
   m.scale.set(diameter,diameter,1);m.renderOrder=2;m.userData.texture=NEW_YEAR_ART_ENABLED?'Task 36 New Year '+kind:CELESTIAL_TEXTURES[kind];sky.add(m);
   if(typeof document!=='undefined')new T.TextureLoader().load(new URL(activeCelestialTextures[kind],import.meta.url).href,texture=>{
    if(NEW_YEAR_ART_ENABLED){
