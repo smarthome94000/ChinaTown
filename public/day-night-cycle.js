@@ -106,6 +106,14 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   const m=new T.Sprite(mat),diameter=2*r*CELESTIAL_SIZE_MULTIPLIER;
   m.scale.set(diameter,diameter,1);m.renderOrder=2;m.userData.texture=NEW_YEAR_ART_ENABLED?'Task 36 New Year '+kind:CELESTIAL_TEXTURES[kind];sky.add(m);
   if(typeof document!=='undefined')new T.TextureLoader().load(new URL(activeCelestialTextures[kind],import.meta.url).href,texture=>{
+   if(NEW_YEAR_ART_ENABLED){
+    // Bake transparency into the texture at load time; keep weather alphaMap reserved for ray suppression.
+    const image=texture.image,canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
+    const ctx=canvas.getContext('2d');if(ctx){ctx.drawImage(image,0,0);const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);const mask=kind==='sun'?newYearSunAlpha:newYearMoonAlpha;
+     for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++){const i=4*(y*canvas.width+x)+3;let a=0;for(const dy of [.25,.75])for(const dx of [.25,.75])a+=mask((x+dx)/canvas.width,1-(y+dy)/canvas.height);pixels.data[i]=Math.round(pixels.data[i]*a/4);}
+     ctx.putImageData(pixels,0,0);texture.image=canvas;texture.needsUpdate=true;
+    }
+   }
    texture.colorSpace=T.SRGBColorSpace;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;
    mat.map=texture;mat.color.setHex(0xffffff);mat.needsUpdate=true;fallback.dispose();
   },undefined,error=>console.warn('Task 36 sky artwork unavailable; retaining circular fallback',error));
@@ -122,9 +130,6 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   corePixels[i]=corePixels[i+1]=corePixels[i+2]=a;corePixels[i+3]=255;
  }
  const sunCoreMask=new T.DataTexture(corePixels,coreSize,coreSize,T.RGBAFormat);sunCoreMask.needsUpdate=true;sunCoreMask.minFilter=T.LinearFilter;sunCoreMask.magFilter=T.LinearFilter;
- const makeArtMask=fn=>{const size=256,pixels=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){let a=0;for(const dy of [.25,.75])for(const dx of [.25,.75])a+=fn((x+dx)/size,(y+dy)/size);const k=(y*size+x)*4;pixels[k]=pixels[k+1]=pixels[k+2]=Math.round(255*a/4);pixels[k+3]=255;}const texture=new T.DataTexture(pixels,size,size,T.RGBAFormat);texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.needsUpdate=true;return texture;};
- const sunArtMask=NEW_YEAR_ART_ENABLED?makeArtMask(newYearSunAlpha):null;
- if(NEW_YEAR_ART_ENABLED){moonDisk.material.alphaMap=makeArtMask(newYearMoonAlpha);moonDisk.material.needsUpdate=true;}
  const stars=makeStarField(T);sky.add(stars);
  const c0=new T.Color(),c1=new T.Color(),dir=new T.Vector3(),eye=new T.Vector3();
  // Normal of the same tilted celestial orbit; rotate the star sphere as one rig.
@@ -160,7 +165,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   moonDisk.position.copy(moonDirection).multiplyScalar(CELESTIAL_DISTANCE);
   // Aerial view shows the full sphere; street view hides the disk below the horizon.
   const raysAllowed=sunRaysVisible&&(!sunOcclusion||!sunOcclusion(eye,dir));
-  const alphaMap=raysAllowed?sunArtMask:sunCoreMask;if(sunDisk.material.alphaMap!==alphaMap){sunDisk.material.alphaMap=alphaMap;sunDisk.material.needsUpdate=true;}
+  const alphaMap=raysAllowed?null:sunCoreMask;if(sunDisk.material.alphaMap!==alphaMap){sunDisk.material.alphaMap=alphaMap;sunDisk.material.needsUpdate=true;}
   sunDisk.material.opacity=Math.max(0,Math.min(1,Number.isFinite(sunArtworkOpacity)?sunArtworkOpacity:0));
   sunDisk.visible=sunDisk.material.opacity>.015&&(cityView||celestial.y>=-0.018);moonDisk.visible=cityView||celestial.y<=0.006;
   stars.material.opacity=s.lamps*Math.max(0,Math.min(1,-d.y*5));stars.visible=stars.material.opacity>.01;
