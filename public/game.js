@@ -2,7 +2,7 @@ import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lig
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=5';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
-import {createDayNight,addBusCycleLights} from './day-night-cycle.js?v=passenger2';
+import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {readDesktopPad} from './gamepad-input.js';
 import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer} from './player-stance.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
