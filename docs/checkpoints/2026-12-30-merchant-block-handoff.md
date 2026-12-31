@@ -32,3 +32,11 @@ Prior checkpoints: [street reference](2026-12-30-merchant-street-reference.md) a
 2. Inspect the game visually at Kearny and Montgomery in daytime and nighttime: crossings and arrows, tower and stairwell lighting, parking proportions, clear road, correct placement and no overlap. Check that previously existing features remain intact.
 3. Refine parking/podium/garage and buildings 2–5 only when the user asks. Preserve other city systems and assets.
 4. If asked to add traffic or pedestrian behavior to this street, implement and test that separately; pavement markings alone do not change AI routes.
+
+
+## Updated Hilton height — December 30, 2026 (Pacific)
+The user approved lowering the building to exactly 35% of the map's 260 m Transamerica Pyramid: **91 m** (about 299 ft), replacing the previous 130 m target. Preserve the existing five window bays, thirty window rows, footprint, parking/drop-off, stair illumination, road markings and other buildings. The supplied nighttime screenshot is reference only. San Francisco Planning Commission reports the real Hilton at 298 ft; the Skyscraper Center lists an alternative architectural height of 365 ft. The user chose the in-map 35% ratio.
+- [SF Planning Commission](https://sanfrancisco.granicus.com/TranscriptViewer.php?clip_id=40284&view_id=87)
+- [Transamerica Pyramid height](https://www.shvo.com/portfolio/transamerica-pyramid-center/)
+- [Alternative Hilton measurement](https://www.skyscrapercenter.com/building/san-francisco-hilton-hotel-financial-district/17634)
+- Five targeted Merchant block geometry and lighting tests passed after the height change. Live visual verification is still required.
