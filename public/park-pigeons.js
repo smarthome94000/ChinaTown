@@ -32,6 +32,7 @@ export function createParkPigeons(T,scene,park,birds=parkPigeonPlan(park),name='
  const mesh=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.82}),birds.length*PIGEON_PARTS);
  mesh.name=name;mesh.frustumCulled=false;mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(mesh);
  const partObj=new T.Object3D(),root=new T.Object3D(),color=new T.Color();let count=0,elapsed=0;
+ const soundPoints=birds.map(b=>({x:b.x,y:park.ground,z:b.z,flying:false}));
  function part(c,x,y,z,w,h,d,roll=0,pitch=0){
   partObj.position.set(x,y,z);partObj.rotation.set(pitch,0,roll);partObj.scale.set(w,h,d);partObj.updateMatrix();partObj.matrix.premultiply(root.matrix);
   mesh.setMatrixAt(count,partObj.matrix);mesh.setColorAt(count++,color.set(c));
@@ -39,9 +40,10 @@ export function createParkPigeons(T,scene,park,birds=parkPigeonPlan(park),name='
  function update(dt,player,night){
   mesh.visible=!night&&(!player||Math.hypot(player.x-park.x,player.z-park.z)<80);
   if(!mesh.visible)return;
-  elapsed+=dt;count=0;
+  elapsed+=dt;count=0;let birdIndex=0;
   for(const b of birds){
    advancePigeon(b,dt,player);const p=pigeonPose(b,elapsed),{peck,wing,flap,step,lift}=p;
+   const soundPoint=soundPoints[birdIndex++];soundPoint.x=p.x;soundPoint.y=park.ground+p.y;soundPoint.z=p.z;soundPoint.flying=!!b.flight;
    root.position.set(p.x,park.ground+p.y,p.z);root.rotation.y=p.yaw;root.scale.setScalar(b.scale);root.updateMatrix();
    // Reuse the city's existing small grey pigeon silhouette and color palette.
    part(0x838da2,0,.172,0,.102,.108,.171);
@@ -58,5 +60,5 @@ export function createParkPigeons(T,scene,park,birds=parkPigeonPlan(park),name='
   }
   mesh.count=count;mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
  }
- update(0,null,false);return {birds,mesh,update};
+ update(0,null,false);return {birds,mesh,soundPoints,update};
 }

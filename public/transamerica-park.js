@@ -1,5 +1,5 @@
 // Separate Sansome-side park, behind the Transamerica Pyramid.
-import {createParkPigeons} from './park-pigeons.js';
+import {createParkPigeons} from './park-pigeons.js?v=2';
 export const pyramidPark=Object.freeze({x:517.5,z:-440,width:15,depth:58,ground:.29});
 export const inPyramidPark=(x,z)=>Math.abs(x-pyramidPark.x)<=pyramidPark.width/2&&Math.abs(z-pyramidPark.z)<=pyramidPark.depth/2;
 export const benchPositions=Object.freeze([[512.8,-430],[522.2,-430],[512.8,-460],[522.2,-460]]);
