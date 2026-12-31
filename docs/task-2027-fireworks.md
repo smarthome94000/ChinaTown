@@ -2,7 +2,7 @@
 
 **Project:** Chinatown C.0.1  
 **Recorded:** December 31, 2026 (Pacific time)  
-**Status:** Initial world-space implementation committed; deployment and visual/VR validation pending.
+**Status:** Initial and two-port revisions deployed; latest Bush enlargement pending deployment and visual/VR validation.
 
 ## User-provided technical reference
 
@@ -191,3 +191,8 @@ animate();
 - User added the in-game block bounded by Grant Avenue, Kearny Street, Pine Street and Bush Street. Both blocks now have five roof-aware launch origins and independent continuously repeating 3–5 second randomized decorative launch intervals while the show is enabled at night.
 - Retain the single large south-looking two-line greeting at the original Montgomery/Sansome block. The second port adds decorative fireworks, not a duplicate greeting, unless later requested.
 - Four focused tests passed, including both simultaneous launch origins within their approved boundaries; deployment and visual/VR check remain pending.
+
+## Bush Street enlargement and deployment checkpoint
+
+- Verified previous two-port runtime LIVE on Render deployment `dep-dcrck4nnifrs73corvo0`, commit `aa3bd6c57f521606dcf5d713c9bc154969072f90`.
+- User requested only the Pine–Bush–Grant–Kearny decorative fireworks launch twice as high and expand twice as large. The original Montgomery/Sansome port and large Happy New Year's / 2027 greeting remain unchanged. General Bush bursts now target about 400–800 ft (or roof-clearance adjusted); spark size and count unchanged. Five focused tests passed.
