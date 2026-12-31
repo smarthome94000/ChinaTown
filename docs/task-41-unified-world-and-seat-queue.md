@@ -1,7 +1,7 @@
 # Task 41 — one guest session, shared-world-first (2026-12-31)
 
 ## Current scope
-- Main Play Online and existing Online shortcuts open the same anonymous public-world session.
+- Main Play Online and existing Online shortcuts open the same account-free world menu: New Game, Play Online, online player capacity, Create room, player list, display name and Save name, HTTPS invite link and Copy invite, Explore world and Leave room. Invite URL uses worldRoom; one room identity and guest name for the session.
 - Guests keep their chosen avatar and share their location and movement; no account/password.
 - Remove the Park VR Chess room preview, Create room, player-count selector, separate guest name and invite settings from the live menu.
 - Guests entering Park VR Chess use the existing local Freestyle Mode (all four seats). Offline defaults remain unchanged.
