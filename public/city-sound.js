@@ -1,4 +1,5 @@
 // Task 73 sound system: weather ambience first; independent categories for future 3D emitters.
+import {createVehicleSound} from './vehicle-sound.js?v=1';
 export const SOUND_CATEGORIES=Object.freeze(['weather','vehicles','pedestrians','wildlife']);
 export const WEATHER_SOUND_URL=new URL('./assets/sound/weather/rain-loop.mp3?v=2',import.meta.url);
 const clamp=(n,min=0,max=1)=>Math.max(min,Math.min(max,n));
@@ -10,23 +11,28 @@ export function weatherGain({rain=0,active=true,sheltered=false,muted=false}={})
  return !active||muted?0:.62*clamp(Number.isFinite(rain)?rain:0)*(sheltered?.25:1);
 }
 export function createCitySound({win=globalThis.window,doc=globalThis.document,fetcher=globalThis.fetch,storage}={}){
- let context=null,source=null,gain=null,pending=null,failed=false,desired=0,last=-1,muted=false;
+ let context=null,source=null,gain=null,pending=null,failed=false,desired=0,last=-1,muted=false,vehicleInput=null;
+ const vehicleSound=createVehicleSound({fetcher,storage});
  try{muted=storage?.getItem('ct-weather-sound-muted')==='yes'}catch{}
  function setGain(value){if(!gain||Math.abs(value-last)<.005)return;last=value;gain.gain.setTargetAtTime(value,context.currentTime,.28);}
  async function unlock(){
-  const AudioContext=win?.AudioContext??win?.webkitAudioContext;if(!AudioContext||failed)return;
+  const AudioContext=win?.AudioContext??win?.webkitAudioContext;if(!AudioContext)return;
   try{
    if(!context){context=new AudioContext();gain=context.createGain();gain.gain.value=0;gain.connect(context.destination);}
    if(context.state==='suspended')await context.resume();
+   if(vehicleInput)void vehicleSound.load(context);
+   if(failed)return;
    if(source||pending)return pending;
    pending=(async()=>{const res=await fetcher(WEATHER_SOUND_URL);if(!res.ok)throw Error('rain audio unavailable');const data=await res.arrayBuffer();const buffer=await context.decodeAudioData(data);source=context.createBufferSource();source.buffer=buffer;source.loop=true;source.connect(gain);source.start();setGain(doc?.hidden?0:desired);})();
    try{await pending;}finally{pending=null;}
   }catch{failed=true;}
  }
  win?.addEventListener('pointerdown',unlock,{passive:true});win?.addEventListener('keydown',unlock);
- doc?.addEventListener('visibilitychange',()=>setGain(doc.hidden?0:desired));
+ doc?.addEventListener('visibilitychange',()=>{setGain(doc.hidden?0:desired);if(doc.hidden)vehicleSound.update({active:false});});
  return {
-  update(input){desired=weatherGain({...input,muted});setGain(doc?.hidden?0:desired);},
+  update(input){desired=weatherGain({...input,muted});setGain(doc?.hidden?0:desired);if(input.cars){vehicleInput=input;if(context){void vehicleSound.load(context);vehicleSound.update({...input,active:input.active&&!doc?.hidden});}}},
+  setCarsMuted:vehicleSound.setCarsMuted,setBusesMuted:vehicleSound.setBusesMuted,
+  get carsMuted(){return vehicleSound.carsMuted;},get busesMuted(){return vehicleSound.busesMuted;},
   setWeatherMuted(value){muted=Boolean(value);try{storage?.setItem('ct-weather-sound-muted',muted?'yes':'no')}catch{}if(muted)setGain(0);},
   get weatherMuted(){return muted;},
   unlock
