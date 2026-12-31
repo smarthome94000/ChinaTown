@@ -1,5 +1,6 @@
 import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lighting.js';
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
+import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=1';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {readDesktopPad} from './gamepad-input.js';
@@ -628,7 +629,7 @@ function buildTask39Block(row){
  }
 }
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
- const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const [slot,lot] of alleyLots(alley).entries())if(!parkLot(row,col,slot)){
+ const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(isMerchantBlock(row,col)){buildMerchantBlock(T,{box,mesh,rect,label,streetNamePole});}else if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const [slot,lot] of alleyLots(alley).entries())if(!parkLot(row,col,slot)){
    if(isEmpressLot(row,col,1,slot,alley.name)){
     // Keep the neighboring buildings' raised plinths, but the passage floor is the existing level sidewalk.
     const f=frontage(row,1),b3=task39Plan(lot.x,lot.width,f.center-f.depth/2,-row*STEP_Z-facadeSetback(ewRules[row])).find(b=>b.id==='B3');
@@ -639,7 +640,7 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  if(revised)buildTask39Block(row);
  else {
  // Between Grant and Kearny: close building gaps from Sutter to Sacramento and Pacific to Vallejo only.
- for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),baseX=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),baseW=lot?lot.width:closeSideGap?27:20,footprint=commercialGapFootprint(row,col,k,baseX,baseW),x=footprint.x,w=footprint.width,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),cornerShop=shops.find(s=>s.corner&&s.row===row&&s.col===col&&s.half===f&&s.slot===k),shop=cornerShop||(col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops.find(s=>!s.corner&&s.row===row):null);const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(parkLot(row,col,k)||isPyramidLot(row,col)){
+ for(let f=0;f<2;f++)for(let k=0;k<3;k++){const edge=col===GATE_COL-1&&k===2?1:col===GATE_COL&&k===0?-1:0;const lot=alley?alleyLots(alley)[k]:null,closeSideGap=col===GATE_COL&&k===1&&((row>=eastWest.indexOf('Sutter St')&&row<eastWest.indexOf('Sacramento St'))||(row>=eastWest.indexOf('Pacific Ave')&&row<eastWest.indexOf('Vallejo St'))),baseX=lot?lot.x:col*90+25+k*20+edge*7-(closeSideGap?3.5:0),baseW=lot?lot.width:closeSideGap?27:20,footprint=commercialGapFootprint(row,col,k,baseX,baseW),x=footprint.x,w=footprint.width,{center:z,depth:buildingDepth}=frontage(row,f,isCommercial),cornerShop=shops.find(s=>s.corner&&s.row===row&&s.col===col&&s.half===f&&s.slot===k),shop=cornerShop||(col===SHOP_COL&&k===(row===3?1:2)&&f===0?shops.find(s=>!s.corner&&s.row===row):null);const h=10+Math.floor(rand()*5)*3,color=palette[Math.floor(rand()*palette.length)];const corner=row===GATE_ROW&&f===0&&edge!==0;if(parkLot(row,col,k)||isPyramidLot(row,col)||isMerchantBlock(row,col)){
     // Reserve the old photo and random sequence without creating walls or collision boxes.
     const front=f?-1:1,face=z+front*buildingDepth/2;
     storefrontPhotos.begin(x,z,true,null,true);
