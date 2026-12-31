@@ -2,6 +2,11 @@
 // reference for broad mechanical proportions, not a scan or branded replica.
 export const FLOOR_ROBOT_DIMENSIONS=Object.freeze({length:3*.0254,width:2*.0254,height:2*.0254,clearance:.25*.0254});
 export const FLOOR_ROBOT_HEIGHT=FLOOR_ROBOT_DIMENSIONS.height;
+// The human floor datum is zero, but the asphalt mesh ends at -5 cm.
+// On roads only, place the bottom of the tracks exactly two inches above asphalt.
+export const ROAD_SURFACE_Y=-.05;
+export const FLOOR_ROBOT_ROAD_CLEARANCE=2*.0254;
+export const floorRobotBase=y=>y===0?ROAD_SURFACE_Y+FLOOR_ROBOT_ROAD_CLEARANCE-FLOOR_ROBOT_DIMENSIONS.clearance:y;
 // One approved transparent rear view. Crop only by UV coordinates, without altering the source image.
 export function loadFloorRobotRear(T){
  return new T.TextureLoader().loadAsync(new URL('./task21/floor-robot-rear.png',import.meta.url).href).then(map=>{

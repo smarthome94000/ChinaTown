@@ -1,4 +1,4 @@
-import {createFloorRobot} from './task21-floor-robot.js';
+import {createFloorRobot,floorRobotBase} from './task21-floor-robot.js';
 // Year One playable subset, retaining the original numbered character IDs.
 export const PLAYER_AVATARS=Object.freeze([
  [2,'Blue Walker','Character 2 — Blue Walker'],[4,'Boy 1','Boy 1 /'],[5,'Girl 3','Girl 3 /'],[6,'Girl 4','Girl 4 /'],
@@ -21,7 +21,7 @@ export function createAvatarView(T,scene,sourceGroup,blockFactory,rearFactory){
    const last=prev?.floor?prev:null;
    const travel=last?-(x-last.x)*Math.sin(yaw)-(z-last.z)*Math.cos(yaw):0;
    const turn=last?Math.atan2(Math.sin(yaw-last.yaw),Math.cos(yaw-last.yaw)):0;
-   prev={x,z,yaw,floor:true};root.position.set(x,y,z);root.rotation.set(0,yaw,0);root.scale.setScalar(1);
+   prev={x,z,yaw,floor:true};root.position.set(x,floorRobotBase(y),z);root.rotation.set(0,yaw,0);root.scale.setScalar(1);
    if(!rear&&rearFactory){rear=rearFactory();if(rear)root.add(rear);}
    // Local third-person floor view uses one centered camera-facing rear sprite;
    // guests and an unloaded/missing texture use physical 3D geometry.
