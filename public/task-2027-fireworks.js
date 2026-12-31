@@ -15,11 +15,17 @@ export const launchSites=sitesFor(FIREWORKS_BLOCK),secondLaunchSites=sitesFor(FI
 export const FIREWORKS_PORTS=Object.freeze([launchSites,secondLaunchSites]);
 export function burstHeight(random,roof=0,text=false){return text?Math.max(roof+22,MAX_PEAK+10)-29+100*FT:Math.max(roof+22,MIN_PEAK+(MAX_PEAK-MIN_PEAK)*random);}
 export const YEAR_SCALE=4;
+// Temporary celebration controls: disable to make the show unavailable, or edit burst intensity independently.
+export const NEW_YEAR_FIREWORKS_ENABLED=true;
 export const FIREWORK_BRIGHTNESS=2;
+export const DECORATIVE_BURST_BRIGHTNESS_BOOST=10;
+export const DECORATIVE_BURST_DENSITY=3;
+export const DECORATIVE_BURST_GLOW_SCALE=1.6;
+export function decorativeBurstBrightness(){return FIREWORK_BRIGHTNESS*DECORATIVE_BURST_BRIGHTNESS_BOOST;}
 export function portBurstScale(port,kind){return port===1&&kind!=='year'?2:1;}
 export function portPeak(random,roof,kind,port){return burstHeight(random,roof,kind==='year')*(port===1&&kind!=='year'?2.5:1);}
 export function burstRepeat(random){return BURST_REPEAT_MIN+(BURST_REPEAT_MAX-BURST_REPEAT_MIN)*Math.max(0,Math.min(1,random));}
-export function nightAllowsFireworks(state){return !!state?.night&&state.mode!=='day';}
+export function nightAllowsFireworks(state){return NEW_YEAR_FIREWORKS_ENABLED&&!!state?.night&&state.mode!=='day';}
 const burstKinds=['gold','color','willow'];
 export function yearTarget(origin,t){return {x:origin.x-t.u*YEAR_SCALE,y:origin.y+t.v*YEAR_SCALE,z:origin.z};}
 export function roofAt(batches,s){let top=0;for(const list of batches.values())for(const [x,y,z,w,h,d] of list){if(Math.abs(x-s.x)<w/2&&Math.abs(z-s.z)<d/2)top=Math.max(top,y+h/2);}return top;}
@@ -44,12 +50,14 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
  }geo.setDrawRange(0,0);
  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,depthTest:true,blending:T.AdditiveBlending,toneMapped:false,
  vertexShader:'attribute vec3 color;attribute float aAlpha;attribute float aSize;varying vec3 vColor;varying float vAlpha;void main(){vColor=color;vAlpha=aAlpha;vec4 p=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*p;gl_PointSize=clamp(aSize*850.0/max(1.0,-p.z),1.5,11.0);}',
- fragmentShader:'varying vec3 vColor;varying float vAlpha;void main(){float r=length(gl_PointCoord-vec2(0.5))*2.0;if(r>1.0)discard;float a=pow(1.0-r,1.6);gl_FragColor=vec4(vColor,a*vAlpha);}'});
+ fragmentShader:'varying vec3 vColor;varying float vAlpha;void main(){float r=length(gl_PointCoord-vec2(0.5))*2.0;if(r>1.0)discard;float a=pow(1.0-r,1.6);gl_FragColor=vec4(vColor*a*vAlpha,1.0);}'});
  const points=new T.Points(geo,mat);points.name='Task 2027 • 3D fireworks';points.frustumCulled=false;points.visible=false;scene.add(points);
  let particles=[],rockets=[],elapsed=0,nextYear=0,nextBursts=roots.map(()=>0),active=false;
  const palette=(a)=>a[Math.floor(random()*a.length)],col=(hex)=>new T.Color(hex);
  function particle(x,y,z,vx,vy,vz,color,life,size,extra={}){
   if(particles.length>=MAX_PARTICLES-64)return;
+  // Reserve room for the unchanged greeting even during simultaneous decorative bursts.
+  if(!extra.text&&particles.length>=MAX_PARTICLES-64-Math.min(targets.length,MAX_PARTICLES-64))return;
   particles.push({x,y,z,vx,vy,vz,color,life,max:life,size,age:0,...extra});
  }
  function launch(site,kind,port=0){
@@ -66,11 +74,11 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
    }
    return;
   }
-  const willow=r.kind==='willow',count=willow?150:r.kind==='gold'?130:112,base=col(palette(r.kind==='color'?RAINBOW:GOLD));
+  const willow=r.kind==='willow',count=(willow?150:r.kind==='gold'?130:112)*DECORATIVE_BURST_DENSITY,base=col(palette(r.kind==='color'?RAINBOW:GOLD));
   for(let i=0;i<count;i++){
    const u=2*random()-1,a=TAU*random(),s=Math.sqrt(1-u*u),v=((willow?12:16)+(willow?7:13)*random())*r.scale;
    const color=r.kind==='color'&&i%5===0?col(palette(RAINBOW)):base;
-   particle(r.x,r.h,r.z,v*s*Math.cos(a),v*u,v*s*Math.sin(a),color,willow?3.4+random():2+random()*1.3,willow?1.2:.91,{willow,trail:0,spark:true,scale:r.scale,brightness:r.brightness});
+   particle(r.x,r.h,r.z,v*s*Math.cos(a),v*u,v*s*Math.sin(a),color,willow?3.4+random():2+random()*1.3,(willow?1.2:.91)*DECORATIVE_BURST_GLOW_SCALE,{willow,trail:0,spark:i%DECORATIVE_BURST_DENSITY===0,scale:r.scale,brightness:decorativeBurstBrightness()});
   }
  }
  function stop(){particles=[];rockets=[];elapsed=0;nextYear=0;nextBursts.fill(0);active=false;points.visible=false;geo.setDrawRange(0,0);}
