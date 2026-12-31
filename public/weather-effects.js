@@ -1,14 +1,16 @@
 // Project 71: manual weather visuals, independent of clock and future API.
 export const WEATHER_PRESETS=Object.freeze({
- clear:Object.freeze({label:'Clear',cloud:0,rain:0,wind:2}),
- cloudy:Object.freeze({label:'Cloudy',cloud:.62,rain:0,wind:4}),
- rain:Object.freeze({label:'Rain',cloud:.94,rain:.82,wind:5})
+ clear:Object.freeze({label:'Clear',cloud:0,rain:0,snow:0,wind:2}),
+ cloudy:Object.freeze({label:'Cloudy',cloud:.62,rain:0,snow:0,wind:4}),
+ rain:Object.freeze({label:'Rain',cloud:.94,rain:.82,snow:0,wind:5}),
+ snow:Object.freeze({label:'Snow',cloud:.83,rain:0,snow:.80,wind:3})
 });
+export const weatherConditionWord=mode=>({clear:'Clear',cloudy:'Cloudy',rain:'Rainy',snow:'Snowy'})[mode];
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
-export const RAIN_MAX=1100,RAIN_RADIUS=19,RAIN_HEIGHT=16;
+export const RAIN_MAX=1100,RAIN_RADIUS=19,RAIN_HEIGHT=16,SNOW_MAX=800;
 export function transitionWeather(current,target,dt){
  const blend=1-Math.exp(-Math.max(0,Math.min(.1,dt))/.7);
- return {cloud:current.cloud+(target.cloud-current.cloud)*blend,rain:current.rain+(target.rain-current.rain)*blend,wind:current.wind+(target.wind-current.wind)*blend};
+ return {cloud:current.cloud+(target.cloud-current.cloud)*blend,rain:current.rain+(target.rain-current.rain)*blend,snow:(current.snow??0)+((target.snow??0)-(current.snow??0))*blend,wind:current.wind+(target.wind-current.wind)*blend};
 }
 // Seamless fractal noise is generated once on the CPU, not 10 noise octaves per screen pixel.
 export function makeCloudNoise(size=128){
@@ -45,7 +47,7 @@ const cloudFragment=`
   #include <colorspace_fragment>
  }
 `;
-export function createWeatherEffects(T,scene,{random=Math.random,roadMaterial=null}={}){
+export function createWeatherEffects(T,scene,{random=Math.random,roadMaterial=null,onConditionChange=()=>{}}={}){
  let mode='clear',target=WEATHER_PRESETS.clear,state={...target},drift=0,nightMix=0,previous=null;
  const eye=new T.Vector3(),lastEye=new T.Vector3();
  const cloudNoise=new T.DataTexture(makeCloudNoise(),128,128,T.RedFormat,T.UnsignedByteType);cloudNoise.wrapS=cloudNoise.wrapT=T.RepeatWrapping;cloudNoise.minFilter=T.LinearMipmapLinearFilter;cloudNoise.magFilter=T.LinearFilter;cloudNoise.generateMipmaps=true;cloudNoise.needsUpdate=true;
@@ -58,16 +60,36 @@ export function createWeatherEffects(T,scene,{random=Math.random,roadMaterial=nu
  rainGeo.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));rainGeo.setAttribute('color',new T.BufferAttribute(colors,3).setUsage(T.DynamicDrawUsage));rainGeo.setDrawRange(0,0);
  const rain=new T.LineSegments(rainGeo,new T.LineBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:0,depthWrite:false,fog:true}));
  rain.name='Project 71 local rain streaks';rain.visible=false;rain.frustumCulled=false;rain.renderOrder=10;scene.add(rain);
+ // Lightweight, camera-local drifting flakes; no textures fetched or accumulation.
+ const snowGeo=new T.BufferGeometry(),flakes=new Float32Array(SNOW_MAX*3),fallSpeeds=new Float32Array(SNOW_MAX),snowEye=new T.Vector3();
+ snowGeo.setAttribute('position',new T.BufferAttribute(flakes,3).setUsage(T.DynamicDrawUsage));snowGeo.setDrawRange(0,0);
+ const flakeMask=new Uint8Array(16*16*4);
+ for(let y=0;y<16;y++)for(let x=0;x<16;x++){const i=(y*16+x)*4;flakeMask[i]=flakeMask[i+1]=flakeMask[i+2]=255;flakeMask[i+3]=Math.round(255*clamp((7.6-Math.hypot(x-7.5,y-7.5))/2));}
+ const flakeMap=new T.DataTexture(flakeMask,16,16);flakeMap.needsUpdate=true;
+ const snow=new T.Points(snowGeo,new T.PointsMaterial({color:0xeef5ff,map:flakeMap,size:.075,transparent:true,opacity:0,depthWrite:false,fog:true}));
+ snow.name='Project 71 local snowflakes';snow.visible=false;snow.frustumCulled=false;snow.renderOrder=10;scene.add(snow);
+ let snowReady=false;
+ function spawnFlake(i,top=false){const j=i*3;flakes[j]=eye.x+(random()*2-1)*RAIN_RADIUS;flakes[j+1]=top?eye.y+RAIN_HEIGHT:eye.y-2+random()*(RAIN_HEIGHT+2);flakes[j+2]=eye.z+(random()*2-1)*RAIN_RADIUS;fallSpeeds[i]=.55+random()*1.1;}
+ function updateSnow(dt,show){
+  const count=show?Math.round(SNOW_MAX*state.snow):0;
+  snow.visible=count>0;snowGeo.setDrawRange(0,count);
+  if(!count){snowReady=false;return;}
+  if(!snowReady||snowEye.distanceToSquared(eye)>RAIN_RADIUS*RAIN_RADIUS){for(let i=0;i<SNOW_MAX;i++)spawnFlake(i);snowReady=true;}
+  snowEye.copy(eye);
+  for(let i=0;i<count;i++){const j=i*3;flakes[j]+=dt*(state.wind*.12+Math.sin(drift+i)*.35);flakes[j+1]-=dt*fallSpeeds[i];flakes[j+2]+=dt*Math.cos(drift+i)*.25;if(flakes[j+1]<eye.y-2||Math.abs(flakes[j]-eye.x)>RAIN_RADIUS||Math.abs(flakes[j+2]-eye.z)>RAIN_RADIUS)spawnFlake(i,true);}
+  snowGeo.attributes.position.needsUpdate=true;snow.material.opacity=state.snow;
+ }
  const dryRoad=roadMaterial?.color?.clone(),wetRoad=dryRoad?.clone().multiplyScalar(.63),dryRoughness=roadMaterial?.roughness;
  const dayOvercast=new T.Color(0x939fa9),nightOvercast=new T.Color(0x202d3d),overcast=new T.Color();
  function spawn(i,top=false){
   const p=i*5;drops[p]=eye.x+(random()*2-1)*RAIN_RADIUS;drops[p+1]=top?eye.y+RAIN_HEIGHT:eye.y-2+random()*(RAIN_HEIGHT+2);drops[p+2]=eye.z+(random()*2-1)*RAIN_RADIUS;drops[p+3]=6+random()*7;drops[p+4]=.3+random()*.7;
  }
- function setMode(id){if(!WEATHER_PRESETS[id])return false;mode=id;target=WEATHER_PRESETS[id];return true;}
+ function setMode(id){if(!Object.hasOwn(WEATHER_PRESETS,id))return false;const changed=mode!==id;mode=id;target=WEATHER_PRESETS[id];if(changed)onConditionChange(weatherConditionWord(mode));return true;}
  function update(dt,camera,{night=false,hemi,sun,showRain=true}={}){
   dt=clamp(dt,0,.1);state=transitionWeather(state,target,dt);
   if(Math.abs(state.cloud-target.cloud)<.001)state.cloud=target.cloud;
   if(Math.abs(state.rain-target.rain)<.001)state.rain=target.rain;
+  if(Math.abs(state.snow-target.snow)<.001)state.snow=target.snow;
   camera.getWorldPosition(eye);clouds.position.copy(eye);
   nightMix+=(Number(night)-nightMix)*Math.min(1,dt*3);
   drift=(drift+state.wind*dt*.4)%10000;
@@ -82,6 +104,7 @@ export function createWeatherEffects(T,scene,{random=Math.random,roadMaterial=nu
    if(hemi)hemi.intensity*=1-state.cloud*.14;
   }
   if(dryRoad){const wet=clamp(state.rain/.82);roadMaterial.color.copy(dryRoad).lerp(wetRoad,wet);roadMaterial.roughness=dryRoughness+( .32-dryRoughness)*wet;}
+  updateSnow(dt,showRain);
   const count=showRain?Math.round(RAIN_MAX*state.rain):0;
   rain.visible=count>0;rainGeo.setDrawRange(0,count*2);
   if(!count){previous=null;return;}
@@ -102,5 +125,6 @@ export function createWeatherEffects(T,scene,{random=Math.random,roadMaterial=nu
   rainGeo.attributes.position.needsUpdate=true;rainGeo.attributes.color.needsUpdate=true;
   rain.material.opacity=state.rain*(night?.75:.52);
  }
- return {setMode,update,clouds,rain,get mode(){return mode;},get state(){return {...state};}};
+ onConditionChange(weatherConditionWord(mode));
+ return {setMode,update,clouds,rain,snow,get mode(){return mode;},get state(){return {...state};}};
 }

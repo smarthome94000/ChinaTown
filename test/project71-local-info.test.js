@@ -9,6 +9,10 @@ test('transparent compact HUD is in the brand above location, independent of men
  assert.match(c,/#localInfo\{[^}]*background:transparent/);assert.match(c,/#localTemperature\{[^}]*background:transparent/);
  assert.doesNotMatch(c.match(/body\.menu-hidden #menuControls[^{}]+\{display:none!important\}/)[0],/localInfo/);
  assert.match(h,/localTemperature[^>]*>—°F/);
+ const ids=['localClock','localDate','localWeatherCondition','localTemperature'];
+ for(let i=1;i<ids.length;i++)assert.ok(h.indexOf('id="'+ids[i-1]+'"')<h.indexOf('id="'+ids[i]+'"'));
+ assert.match(h,/id="localWeatherCondition"[^>]*>Clear<\/span>/);
+ assert.match(c,/#localWeatherCondition\{[^}]*min-width:7ch[^}]*margin-inline:3px/);
 });
 test('temperature is rounded Fahrenheit and request minimizes coordinate precision',()=>{
  assert.deepEqual(approxCoordinates(37.79345,-122.40567),{lat:37.79,lon:-122.41});

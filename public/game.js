@@ -6,7 +6,7 @@ import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=6';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
-import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=2';
+import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=4';
 import {readDesktopPad} from './gamepad-input.js';
 import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer,floorRobotExitKey} from './player-stance.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
@@ -1118,7 +1118,7 @@ const dayNight=createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busC
 });
 $('light').title='Cycle Auto, Day, Night, Real Time (San Francisco); sky always rotates';
 $('light').onclick=()=>{if(!exitFloorMode())dayNight.cycle();};
-const weatherEffects=createWeatherEffects(T,scene,{roadMaterial:roadWeatherMaterial});
+const weatherEffects=createWeatherEffects(T,scene,{roadMaterial:roadWeatherMaterial,onConditionChange:word=>{$('localWeatherCondition').textContent=word;}});
 function showPanel(content){document.exitPointerLock?.();pressed.clear();$('panelContent').replaceChildren(content);$('panel').hidden=false;}
 function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;
