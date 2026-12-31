@@ -48,7 +48,7 @@ const cloudFragment=`
  }
 `;
 export function createWeatherEffects(T,scene,{random=Math.random,roadMaterial=null,onConditionChange=()=>{}}={}){
- let mode='clear',target=WEATHER_PRESETS.clear,state={...target},drift=0,nightMix=0,previous=null;
+ let mode='clear',conditionLabel='Clear',target=WEATHER_PRESETS.clear,state={...target},drift=0,nightMix=0,previous=null;
  const eye=new T.Vector3(),lastEye=new T.Vector3();
  const cloudNoise=new T.DataTexture(makeCloudNoise(),128,128,T.RedFormat,T.UnsignedByteType);cloudNoise.wrapS=cloudNoise.wrapT=T.RepeatWrapping;cloudNoise.minFilter=T.LinearMipmapLinearFilter;cloudNoise.magFilter=T.LinearFilter;cloudNoise.generateMipmaps=true;cloudNoise.needsUpdate=true;
  const clouds=new T.Mesh(new T.SphereGeometry(1450,40,20),new T.ShaderMaterial({
@@ -84,7 +84,7 @@ export function createWeatherEffects(T,scene,{random=Math.random,roadMaterial=nu
  function spawn(i,top=false){
   const p=i*5;drops[p]=eye.x+(random()*2-1)*RAIN_RADIUS;drops[p+1]=top?eye.y+RAIN_HEIGHT:eye.y-2+random()*(RAIN_HEIGHT+2);drops[p+2]=eye.z+(random()*2-1)*RAIN_RADIUS;drops[p+3]=6+random()*7;drops[p+4]=.3+random()*.7;
  }
- function setMode(id,custom=null,label=null){if(!Object.hasOwn(WEATHER_PRESETS,id))return false;mode=id;target=custom?{...WEATHER_PRESETS[id],cloud:clamp(custom.cloud),rain:clamp(custom.rain),snow:clamp(custom.snow),wind:clamp(custom.wind,0,15)}:WEATHER_PRESETS[id];onConditionChange(label??weatherConditionWord(mode));return true;}
+ function setMode(id,custom=null,label=null){if(!Object.hasOwn(WEATHER_PRESETS,id))return false;mode=id;target=custom?{...WEATHER_PRESETS[id],cloud:clamp(custom.cloud),rain:clamp(custom.rain),snow:clamp(custom.snow),wind:clamp(custom.wind,0,15)}:WEATHER_PRESETS[id];const nextLabel=label??weatherConditionWord(mode);if(conditionLabel!==nextLabel){conditionLabel=nextLabel;onConditionChange(nextLabel);}return true;}
  function update(dt,camera,{night=false,hemi,sun,showRain=true}={}){
   dt=clamp(dt,0,.1);state=transitionWeather(state,target,dt);
   if(Math.abs(state.cloud-target.cloud)<.001)state.cloud=target.cloud;
