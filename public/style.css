@@ -76,3 +76,14 @@ body.park-online-preview #panel:has(.park-vr-chess){top:205px;max-height:calc(10
 
 /* Keep the main online entry next to VR, including on wrapped rows. */
 .online-vr-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;max-width:100%;min-width:0}
+
+#panel:has(.world-online-menu){top:155px;left:14px;transform:none;width:min(340px,calc(100vw - 28px));max-height:calc(100dvh - 185px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.world-online-menu{display:flex;flex-direction:column;gap:8px;font:13px system-ui;line-height:1.4}
+.world-online-menu h2,.world-online-menu h3,.world-online-menu p{margin:0}
+.world-online-menu h3{font-size:14px}
+#panel .world-online-menu label{display:flex;flex-direction:column;gap:4px;padding:0;font-weight:650}
+#panel .world-online-menu :is(button,input,select){display:block;width:100%;min-width:0;min-height:36px;padding:8px 10px;border:1px solid #658779;border-radius:6px;background:#203e35;color:#f8edd7;font:inherit}
+#panel .world-online-menu button:disabled{opacity:.5;cursor:not-allowed}
+#panel .world-online-menu #guestNew{background:#315e4c}
+.world-online-menu ul{margin:0;padding-left:20px;max-height:130px;overflow:auto}
+@media(max-height:550px){#panel:has(.world-online-menu){top:90px;max-height:calc(100dvh - 105px)}}
