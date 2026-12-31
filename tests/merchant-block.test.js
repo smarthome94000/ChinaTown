@@ -8,6 +8,32 @@ test('One full window bay is reclaimed for the front forecourt while the east ed
 
 
 import {HILTON_STAIR_GLASS} from '../public/district-window-lighting.js';
+import {buildingThreePlan} from '../public/merchant-block.js';
+test('Building 3 keeps its original footprint and has two stepped street-facing volumes',()=>{
+ const p=merchantBlockPlan(),lot=p.lots.find(l=>l.id===3),s=buildingThreePlan(lot);
+ assert.equal(s.creamH,lot.h);
+ assert.ok(s.blueH<s.creamH);
+ assert.ok(Math.abs(s.creamD+s.blueD-s.d)<1e-9);
+ assert.ok(Math.abs(s.north-p.z)>p.roadW/2);
+ assert.equal(s.w,lot.w-.5);
+ assert.equal(s.d,lot.d-1);
+ assert.ok(s.creamZ<s.blueZ);
+});
+test('Building 3 loads separate ratio-preserving storefront panels facing Kearny',()=>{
+ const panes=[];
+ class BoxGeometry{constructor(){this.attributes={position:{count:0}}}computeVertexNormals(){}computeBoundingSphere(){}}
+ class PlaneGeometry{constructor(w,h){this.w=w;this.h=h;this.attributes={uv:{count:4,getX:i=>i%2,getY:i=>i<2?1:0,setXY(){}}}}}
+ class TextureLoader{load(src,onLoad){assert.ok(src.startsWith('data:image/webp;base64,'));onLoad({});}}
+ class MeshStandardMaterial{constructor(o){Object.assign(this,o)}}
+ const p=merchantBlockPlan(),lot=p.lots.find(l=>l.id===3),s=buildingThreePlan(lot);
+ buildMerchantBlock({BoxGeometry,PlaneGeometry,TextureLoader,MeshStandardMaterial},{box(){},rect(){},label(){},streetNamePole(){},mesh:(g,c,x,y,z)=>{
+ const m={rotation:{}};if(g instanceof PlaneGeometry)panes.push({g,x,y,z,m});return m;
+ }});
+ assert.equal(panes.length,2);assert.ok(panes.every(a=>a.x<s.west&&a.m.rotation.y===-Math.PI/2));
+ assert.ok(Math.abs(panes[0].g.h/panes[0].g.w-493/1330)<1e-9);
+ assert.ok(Math.abs(panes[1].g.h/panes[1].g.w-445/553)<1e-9);
+ assert.ok(panes.every(a=>a.y+a.g.h/2<=p.ground+3.5));
+});
 test('Both Merchant ends have white crosswalks, east arrows, quarter-lot forecourt and a single illuminated stair window column',()=>{
  const boxes=[],arrows=[];class BoxGeometry{constructor(){this.attributes={position:{count:0}};}computeVertexNormals(){}computeBoundingSphere(){}}
  buildMerchantBlock({BoxGeometry},{box:(...a)=>boxes.push(a),arrow:(...a)=>arrows.push(a),mesh:()=>({}),rect(){},label(){},streetNamePole(){}});
