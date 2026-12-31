@@ -15,8 +15,9 @@ export const launchSites=sitesFor(FIREWORKS_BLOCK),secondLaunchSites=sitesFor(FI
 export const FIREWORKS_PORTS=Object.freeze([launchSites,secondLaunchSites]);
 export function burstHeight(random,roof=0,text=false){return text?Math.max(roof+22,MAX_PEAK+10)-29+100*FT:Math.max(roof+22,MIN_PEAK+(MAX_PEAK-MIN_PEAK)*random);}
 export const YEAR_SCALE=4;
+export const FIREWORK_BRIGHTNESS=2;
 export function portBurstScale(port,kind){return port===1&&kind!=='year'?2:1;}
-export function portPeak(random,roof,kind,port){return burstHeight(random,roof,kind==='year')*portBurstScale(port,kind);}
+export function portPeak(random,roof,kind,port){return burstHeight(random,roof,kind==='year')*(port===1&&kind!=='year'?2.5:1);}
 export function burstRepeat(random){return BURST_REPEAT_MIN+(BURST_REPEAT_MAX-BURST_REPEAT_MIN)*Math.max(0,Math.min(1,random));}
 export function nightAllowsFireworks(state){return !!state?.night&&state.mode!=='day';}
 const burstKinds=['gold','color','willow'];
@@ -53,7 +54,7 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
  }
  function launch(site,kind,port=0){
   const p=roots[port][site],h=portPeak(random(),roofs[port],kind,port),duration=kind==='year'?2:1.6+random()*.65;
-  rockets.push({x:p.x,y:p.y,z:p.z,startY:p.y,h,age:0,duration,kind,scale:portBurstScale(port,kind),trail:0,color:col(kind==='color'?palette(RAINBOW):palette(GOLD))});
+  rockets.push({x:p.x,y:p.y,z:p.z,startY:p.y,h,age:0,duration,kind,brightness:kind==='year'?1:FIREWORK_BRIGHTNESS,scale:portBurstScale(port,kind),trail:0,color:col(kind==='color'?palette(RAINBOW):palette(GOLD))});
  }
  function explode(r){
   if(r.kind==='year'&&targets.length){
@@ -69,7 +70,7 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
   for(let i=0;i<count;i++){
    const u=2*random()-1,a=TAU*random(),s=Math.sqrt(1-u*u),v=((willow?12:16)+(willow?7:13)*random())*r.scale;
    const color=r.kind==='color'&&i%5===0?col(palette(RAINBOW)):base;
-   particle(r.x,r.h,r.z,v*s*Math.cos(a),v*u,v*s*Math.sin(a),color,willow?3.4+random():2+random()*1.3,willow?1.2:.91,{willow,trail:0,spark:true,scale:r.scale});
+   particle(r.x,r.h,r.z,v*s*Math.cos(a),v*u,v*s*Math.sin(a),color,willow?3.4+random():2+random()*1.3,willow?1.2:.91,{willow,trail:0,spark:true,scale:r.scale,brightness:r.brightness});
   }
  }
  function stop(){particles=[];rockets=[];elapsed=0;nextYear=0;nextBursts.fill(0);active=false;points.visible=false;geo.setDrawRange(0,0);}
@@ -82,7 +83,7 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
   for(let port=0;port<roots.length;port++)while(elapsed>=nextBursts[port]){launch(Math.floor(random()*roots[port].length),palette(burstKinds),port);nextBursts[port]+=burstRepeat(random());}
   for(let i=rockets.length-1;i>=0;i--){
    const r=rockets[i];r.age+=dt;const t=Math.min(1,r.age/r.duration);r.y=r.startY+(r.h-r.startY)*(1-(1-t)*(1-t));
-   r.trail+=dt;while(r.trail>=.035){r.trail-=.035;particle(r.x+(random()-.5)*.4,r.y,r.z+(random()-.5)*.4,0,-3,0,r.color,.55,.62);}
+   r.trail+=dt;while(r.trail>=.035){r.trail-=.035;particle(r.x+(random()-.5)*.4,r.y,r.z+(random()-.5)*.4,0,-3,0,r.color,.55,.62,{brightness:r.brightness});}
    if(t>=1){explode(r);rockets.splice(i,1);}
   }
   const count=particles.length;
@@ -91,10 +92,10 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
    if(p.life<=0){particles.splice(i,1);continue;}
    if(p.text&&p.age<2.25){const t=Math.min(1,p.age/.65),e=t*t*(3-2*t);p.x=p.origin.x+(p.target.x-p.origin.x)*e;p.y=p.origin.y+(p.target.y-p.origin.y)*e;p.z=p.origin.z+(p.target.z-p.origin.z)*e;}
    else{const drag=Math.exp(-dt*(p.willow?.65:.33));p.vx*=drag;p.vy=p.vy*drag-dt*(p.text?4:p.willow?5:7)*(p.scale||1);p.vz*=drag;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;}
-   if(p.spark){p.trail+=dt;if(p.trail>(p.willow?.075:.13)){p.trail=0;particle(p.x,p.y,p.z,0,-1,0,p.color,p.willow?.72:.36,.55);}}
+   if(p.spark){p.trail+=dt;if(p.trail>(p.willow?.075:.13)){p.trail=0;particle(p.x,p.y,p.z,0,-1,0,p.color,p.willow?.72:.36,.55,{brightness:p.brightness});}}
   }
   let n=0;
-  function vertex(p,a,size){if(n>=MAX_PARTICLES)return;positions.set([p.x,p.y,p.z],n*3);colors.set([p.color.r,p.color.g,p.color.b],n*3);alpha[n]=a;sizes[n]=size;n++;}
+  function vertex(p,a,size){if(n>=MAX_PARTICLES)return;positions.set([p.x,p.y,p.z],n*3);const brightness=p.brightness||1;colors.set([p.color.r*brightness,p.color.g*brightness,p.color.b*brightness],n*3);alpha[n]=a;sizes[n]=size;n++;}
   for(const p of particles)vertex(p,p.text?Math.min(1,p.life/.9):Math.min(1,p.life/p.max*1.5),p.size);
   for(const r of rockets)vertex(r,1,1.5);
   for(const name of ['position','color','aAlpha','aSize'])geo.attributes[name].needsUpdate=true;
