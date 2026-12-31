@@ -1,6 +1,6 @@
 // Task 73 sound system: weather ambience first; independent categories for future 3D emitters.
 export const SOUND_CATEGORIES=Object.freeze(['weather','vehicles','pedestrians','wildlife']);
-export const WEATHER_SOUND_URL=new URL('./assets/sound/weather/rain-loop.mp3',import.meta.url);
+export const WEATHER_SOUND_URL=new URL('./assets/sound/weather/rain-loop.mp3?v=2',import.meta.url);
 const clamp=(n,min=0,max=1)=>Math.max(min,Math.min(max,n));
 export function distanceGain(distance,near=2,far=25){
  if(!Number.isFinite(distance)||!Number.isFinite(near)||!Number.isFinite(far)||near<0||far<=near)return 0;
