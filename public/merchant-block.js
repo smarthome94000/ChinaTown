@@ -36,7 +36,7 @@ export function buildMerchantBlock(T,{box,mesh,rect,label,streetNamePole}){
   a.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
   mesh(geo,'#b9b5aa',p.x,ground+baseH/2,p.z).name='Hilton flared base';
   const mid=ground+(baseH+top)/2,towerH=top-baseH;
-  box(p.x,mid,p.z,w,towerH,towerD-1.3,'#44515b');
+  box(p.x,mid,p.z,w-8,towerH,towerD-1.3,'#44515b');
   // Tall concrete end cores and repeating structural frame; no finished window detail.
   for(const side of [-1,1]){
    box(p.x+side*(w/2-2),mid,p.z,4,towerH,towerD,'#bab6ad');
