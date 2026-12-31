@@ -8,9 +8,20 @@ test('main toolbar Play Online button is immediately before VR, in a wrapping gr
  assert.match(css,/\.online-vr-controls\{[^}]*flex-wrap:wrap/);
  assert.match(css,/nav\{[^}]*flex-wrap:wrap/);
 });
-test('toolbar opens the existing park chess online entry, independently from city Online',()=>{
+test('both main online entries open the same shared city session; chess has no separate sign-in',()=>{
  const game=read('game.js'),table=read('park-vr-chess-table.js');
- assert.match(game,/\$\('playOnline'\)\.onclick=\(\)=>\{[^}]*showPanel\(parkVRChess.panel\);[^}]*parkVRChess.openOnline\(\)/);
- assert.match(game,/\$\('online'\)\.onclick=/);
- assert.match(table,/const playOnline=button\('Play Online',openOnline\)/);
+ assert.match(game,/\$\('playOnline'\)\.onclick=openGuestMenu/);
+ assert.match(game,/\$\('online'\)\.onclick=openGuestMenu/);
+ assert.match(game,/guestOnline\.join\(\)/);
+ assert.match(game,/guestPlayerList/);
+ assert.doesNotMatch(table,/createParkChessRoomPreview|Open online room|button\('Play Online'|button\('Create room'/);
+});
+
+test('online guests enter local freestyle without replacing offline AI defaults',()=>{
+ const game=read('game.js'),table=read('park-vr-chess-table.js');
+ assert.match(game,/if\(guestOnline\.active\)parkVRChess\.enterGuestFreestyle\(\)/);
+ assert.match(table,/function enterGuestFreestyle\(\)/);
+ assert.match(table,/humans=chosenHumans=4/);
+ assert.match(table,/modeSelect.value='4'/);
+ assert.match(table,/if\(humans===4&&chosenHumans===4\)return/);
 });
