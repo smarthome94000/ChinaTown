@@ -185,3 +185,9 @@ animate();
 - Four times the previous linear 2027 size, with the center 100 ft higher than the earlier lower text plane. Add `HAPPY NEW YEAR'S` above, preserving the enlarged 2027 size below.
 - Continuous while started in nighttime, using the existing start/stop button. Greeting remains visible for three seconds, fades, then repeats after one second; decorative rockets use independent randomized 3–5 second launch intervals. Daylight immediately stops the show. No scheduled real-world midnight activation has been added.
 - Four focused tests passed locally, including coordinates/height, night gate, continuous lifecycle, and header placement. Visual/VR verification remains pending.
+
+## Second launch port
+
+- User added the in-game block bounded by Grant Avenue, Kearny Street, Pine Street and Bush Street. Both blocks now have five roof-aware launch origins and independent continuously repeating 3–5 second randomized decorative launch intervals while the show is enabled at night.
+- Retain the single large south-looking two-line greeting at the original Montgomery/Sansome block. The second port adds decorative fireworks, not a duplicate greeting, unless later requested.
+- Four focused tests passed, including both simultaneous launch origins within their approved boundaries; deployment and visual/VR check remain pending.
