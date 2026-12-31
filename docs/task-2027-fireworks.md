@@ -178,3 +178,10 @@ animate();
 - Runtime commit `07f45522019d41e28483c2f0118656fd1fa331c3`: world-space Three.js points with depth testing, rising rockets, gold chrysanthemum, multicolor and cascading bursts, and glowing 2027 formations in two perpendicular planes.
 - The Fireworks 2027 menu button starts a provisional 35-second preview and can stop it. Nighttime only: explicit Night and actual night in Auto/Real Time; Day disables it and clears active particles. Timing/frequency beyond manual preview is not yet approved. No fireworks audio has been added.
 - Five launch origins inside the chosen block, roof-aware origins and 200–400 ft general burst heights or higher for clearance/text, capped particle count and delta-time updates. Three targeted Node tests and both JS syntax checks passed locally; live visual/VR check remains pending.
+
+## User revisions: continuous show and single south-looking greeting
+
+- Keep a single north-facing text plane readable when the player looks south (east-west text, reversed X relative to the previous south-side view). Remove the second perpendicular 2027 formation.
+- Four times the previous linear 2027 size, with the center 100 ft higher than the earlier lower text plane. Add `HAPPY NEW YEAR'S` above, preserving the enlarged 2027 size below.
+- Continuous while started in nighttime, using the existing start/stop button. Greeting remains visible for three seconds, fades, then repeats after one second; decorative rockets use independent randomized 3–5 second launch intervals. Daylight immediately stops the show. No scheduled real-world midnight activation has been added.
+- Four focused tests passed locally, including coordinates/height, night gate, continuous lifecycle, and header placement. Visual/VR verification remains pending.
