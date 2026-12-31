@@ -341,14 +341,15 @@ export function createCrossingController(cars,random=Math.random){
      }
     }
    }
-   // Board and leave at marked curbside midblock stops, not in junctions.
-   if(c.passengerStops?.length){
+   // Preserve regular dwell stops and add the designated final passenger corners.
+   const rideStops=[...(c.passengerStops??[]),...(c.terminalStops??[])];
+   if(rideStops.length){
     const state=passengerDwell.get(c);
     if(state&&state.remaining>0){
      state.remaining=Math.max(0,state.remaining-dt);speed=0;c.atPassengerStop=true;
     }else{
      c.atPassengerStop=false;
-     const next=c.passengerStops.map(stop=>({stop,room:(stop-c.distance+c.route.length)%c.route.length})).filter(q=>q.stop!==state?.stop||q.room>20).sort((a,b)=>a.room-b.room)[0];
+     const next=rideStops.map(stop=>({stop,room:(stop-c.distance+c.route.length)%c.route.length})).filter(q=>q.stop!==state?.stop||q.room>20).sort((a,b)=>a.room-b.room)[0];
      if(next&&next.room<=Math.max(5,speed*speed/6+1)&&dt>0){
       if(next.room<.015){passengerDwell.set(c,{stop:next.stop,remaining:6});c.atPassengerStop=true;speed=0;}
       else speed=Math.min(speed,Math.sqrt(6*next.room),next.room/dt);
