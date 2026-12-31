@@ -38,3 +38,38 @@ body.menu-hidden #busSeats{display:none!important}
 body.menu-hidden .brand-stack{gap:3px}
 @media(max-width:700px){.brand-stack{gap:5px}#localInfo{font-size:10px;gap:3px;line-height:15px;min-height:15px}#localWeatherCondition{margin-inline:2px}}
 @media(max-width:400px){#localInfo{font-size:9px;gap:2px}#localWeatherCondition{margin-inline:1px}}
+
+/* Task 41 menu-only layout pass. Independent of the market chess panel. */
+#panel:has(.park-vr-chess){top:155px;left:14px;transform:none;width:min(312px,calc(100vw - 28px));max-height:calc(100dvh - 185px);padding:16px;background:#142b27f5;color:#f8edd7;border:1px solid #658779;border-radius:12px;overflow:auto;overscroll-behavior:contain;scrollbar-color:#658779 #142b27;scrollbar-width:thin}
+#panel:has(.park-vr-chess) #close{margin-left:8px}
+.park-vr-chess{font:13px system-ui;line-height:1.45;clear:none}
+.park-vr-chess h2{font:600 19px Georgia!important;margin:0 0 8px!important}
+.park-vr-chess .turn-order{clear:both;font-size:12px;color:#c7d7cb;margin:12px 0 14px}
+.park-vr-chess .controls{display:flex;flex-direction:column;gap:11px}
+#panel .park-vr-chess label{display:flex;flex-direction:column;align-items:stretch;gap:5px;padding:0;font-size:13px;font-weight:650}
+.park-vr-chess :is(select,button){display:block;width:100%;min-width:0;min-height:42px;padding:10px 12px;border-radius:7px;background:#203e35;color:#f8edd7;border:1px solid #658779;font:600 13px system-ui;text-align:left}
+.park-vr-chess button{text-align:center}
+.park-vr-chess button.new-match{background:#315e4c;border-color:#93b09b}
+.park-vr-chess :is(button,select):disabled{opacity:.55;cursor:not-allowed}
+.park-vr-chess .match-status{margin-top:14px;padding:12px;border:1px solid #658779;border-radius:8px;font-weight:650}
+.park-vr-chess details{margin:14px 0;color:#f8edd7}
+.park-vr-chess summary{cursor:pointer;font-weight:650}
+.park-vr-chess ol{max-height:150px;overflow:auto;margin:10px 0 0;padding-left:24px;font-size:12px;line-height:1.6}
+.park-vr-chess .hint{font-size:12px;color:#c7d7cb;margin-top:8px}
+@media(max-height:550px){#panel:has(.park-vr-chess){top:90px;max-height:calc(100dvh - 105px)}}
+
+/* Task 41 online room layout preview: independent left menu and right chat toggles. */
+body.park-online-preview #panel:has(.park-vr-chess){top:205px;max-height:calc(100dvh - 235px)}
+#parkRoomMenuToggle{position:absolute;top:155px;left:14px;z-index:4}
+#parkRoomChatDock{position:absolute;top:155px;right:14px;width:min(286px,calc(100vw - 28px));z-index:4;font:13px system-ui;color:#f8edd7;display:flex;flex-direction:column;align-items:flex-end;gap:8px}
+#parkRoomChat{width:100%;background:#142b27f5;border:1px solid #658779;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:10px}
+#parkRoomChat .chat-messages{min-height:22px;max-height:130px;overflow:auto}
+#parkRoomChat label{display:flex;flex-direction:column;gap:5px;font-weight:650}
+#parkRoomChat input,#panel .park-room-preview input{display:block;width:100%;min-height:30px;padding:7px 9px;border:1px solid #658779;background:#203e35;color:#f8edd7;border-radius:5px;font:inherit}
+#parkRoomChat button{align-self:flex-start}
+#parkRoomChat button:disabled{opacity:.55;cursor:not-allowed}
+.park-room-preview{display:flex;flex-direction:column;gap:10px}
+.park-room-preview .room-preview-note{color:#c7d7cb;font-size:12px}
+.park-room-preview .room-player-list{margin:0;padding-left:20px;line-height:1.65}
+@media(max-width:700px){#parkRoomChatDock{top:auto;bottom:12px;width:min(260px,calc(100vw - 28px));flex-direction:column-reverse}#parkRoomChat{max-height:36vh;overflow:auto}body.park-online-preview #panel:has(.park-vr-chess){max-height:calc(100dvh - 260px)}}
+@media(max-height:550px){#parkRoomMenuToggle,#parkRoomChatDock{top:90px}body.park-online-preview #panel:has(.park-vr-chess){top:140px;max-height:calc(100dvh - 155px)}}
