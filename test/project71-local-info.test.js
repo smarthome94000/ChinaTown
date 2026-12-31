@@ -8,7 +8,8 @@ test('transparent compact HUD is in the brand above location, independent of men
  assert.ok(h.indexOf('id="localInfo"')<h.indexOf('id="location"'));
  assert.match(c,/#localInfo\{[^}]*background:transparent/);assert.match(c,/#localTemperature\{[^}]*background:transparent/);
  assert.doesNotMatch(c.match(/body\.menu-hidden #menuControls[^{}]+\{display:none!important\}/)[0],/localInfo/);
- assert.match(h,/localTemperature[^>]*>—°F/);
+ assert.match(h,/localTemperature[^>]*>Enable SF weather/);
+ assert.doesNotMatch(h,/src="\.\/local-info\.js/);
  const ids=['localClock','localDate','localWeatherCondition','localTemperature'];
  for(let i=1;i<ids.length;i++)assert.ok(h.indexOf('id="'+ids[i-1]+'"')<h.indexOf('id="'+ids[i]+'"'));
  assert.match(h,/id="localWeatherCondition"[^>]*>Clear<\/span>/);
