@@ -1154,7 +1154,7 @@ function openGuestMenu(){
  if(exitFloorMode())return;
  const wrap=el('div');wrap.append(el('h2','Online guest mode'),el('p','Choose an avatar, then explore with other guests. No account or password required.'));
  const status=el('p',guestOnline.status);status.id='guestStatus';status.setAttribute('aria-live','polite');wrap.append(status);
- const join=el('button','Join public world');join.id='guestJoin';join.onclick=()=>{if(!started){started=true;mode='third';$('intro').hidden=true;setView();}guestOnline.join();};
+ const join=el('button','Join public world');join.id='guestJoin';join.onclick=async()=>{if(!started){started=true;mode='third';$('intro').hidden=true;setView();}await guestOnline.join();if(guestOnline.active&&parkChessActive)parkVRChess.enterGuestFreestyle();};
  const leave=el('button','Go offline');leave.onclick=()=>guestOnline.leave();
  const list=el('ul');list.id='guestPlayerList';list.setAttribute('aria-label','Guests in your world');list.hidden=true;
  const explore=el('button','Explore world');explore.id='guestExplore';explore.onclick=closePanel;
@@ -1188,7 +1188,7 @@ function focusParkChess(){
  const [dx,dz]=[[0,-1],[1,0],[0,1],[-1,0]][parkVRChess.seat];
  pos.x=park.x+dx*d;pos.z=park.z+offset+dz*d;yaw=Math.atan2(dx,dz);pitch=parkChessCarpet?-.22:-.48;setView();
 }
-function openParkChess(){if(exitFloorMode()||riding||renderer.xr.isPresenting||!parkVRChess)return;started=true;mode='first';$('intro').hidden=true;document.exitPointerLock?.();pressed.clear();closePanel();parkChessActive=true;document.body.classList.add('park-chess-playing');parkChessCarpet=true;parkVRChess.hud.hidden=false;parkVRChess.setActive(true);focusParkChess();}
+function openParkChess(){if(exitFloorMode()||riding||renderer.xr.isPresenting||!parkVRChess)return;started=true;mode='first';$('intro').hidden=true;document.exitPointerLock?.();pressed.clear();closePanel();parkChessActive=true;document.body.classList.add('park-chess-playing');parkChessCarpet=true;parkVRChess.hud.hidden=false;if(guestOnline.active)parkVRChess.enterGuestFreestyle();parkVRChess.setActive(true);focusParkChess();}
 parkVRChess?.setViewAction((action)=>{
  if(action==='exit'){leaveParkChess();return;}
  if(action==='settings'){if(document.body.classList.contains('menu-hidden'))return;if(!$('panel').hidden&&$('panelContent').contains(parkVRChess.panel))closePanel();else showPanel(parkVRChess.panel);return;}
