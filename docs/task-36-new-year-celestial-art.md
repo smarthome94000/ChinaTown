@@ -1,0 +1,3 @@
+# Task 36 — New Year 2027 celestial artwork
+
+December 31, 2026 (Pacific). User supplied golden moon and festive sun pictures, asked to swap the current sky artwork and remove backgrounds. The square WebP source textures are loaded with transparent runtime masks that preserve the supplied lettering; the sun's rays still obey the existing weather and occlusion mask. Existing original art files remain untouched and can be restored by setting `NEW_YEAR_ART_ENABLED=false` in `public/day-night-cycle.js`. No automatic date-based removal was requested. Existing sky orbit, day/night timing, lighting, star rotation, and camera/VR sky implementation are unchanged. New mask geometry and syntax checks passed locally; Render full build and visual verification pending.
