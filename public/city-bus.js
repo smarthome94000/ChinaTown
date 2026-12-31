@@ -72,6 +72,7 @@ export async function loadCityBus(){
  const {scene}=await new GLTFLoader().parseAsync(data,new URL('./assets/task49/',import.meta.url).href);
  sealCityBusWheelWells(T,scene);
  addBusWindowTrim(T,scene);
+ rememberBusDoors(T,scene);
  const wheels=['front_left','front_right','rear_left','rear_right'].map(name=>scene.getObjectByName('Wheel_'+name));
  if(wheels.some(w=>!w))throw new Error('City bus wheel pivots missing');
  scene.userData.roll=distance=>{for(const wheel of wheels)wheel.rotation.x-=distance/.51;};
@@ -93,6 +94,7 @@ export async function loadArticulatedBus(){
  const {scene}=await new GLTFLoader().parseAsync(data,new URL('./assets/task49/',import.meta.url).href);
  const T=await import('./vendor/three.module.js');
  addBusWindowTrim(T,scene);
+ rememberBusDoors(T,scene);
  const wheels=['front','middle','rear'].flatMap(axle=>['left','right'].map(side=>scene.getObjectByName('Wheel_'+axle+'_'+side)));
  if(wheels.some(w=>!w))throw Error('Articulated bus wheel pivots missing');
  scene.userData.roll=distance=>{for(const wheel of wheels)wheel.rotation.x-=distance/.51;};
@@ -181,4 +183,39 @@ export function addBusWindowTrim(T,bus){
    const h=size.clone(),d=center.clone();h[axis]=depth;h[across]=trim;h.y=size.y;d[axis]=face;d[across]+=side*size[across]/2;bar(h,d);
   }
  }
+}
+
+// Bus-local free passenger movement. The central aisle and side door bays
+// are walkable; seats and body panels are not. Local +X is curb side.
+export function busInteriorPlan(bus){
+ const long=bus.variant==='articulated';
+ return {minZ:long?-8.25:-4.85,maxZ:long?7.85:4.65,eyeY:long?2.30:2.28,
+  doors:bus.g?.userData?.passengerDoorZ??(long?[-8.12,-3.93,3.44]:[-4.4,.7])};
+}
+export function busNearDoor(bus,walk){
+ if(!walk||walk.x<.42)return false;
+ return busInteriorPlan(bus).doors.some(z=>Math.abs(walk.z-z)<=.85);
+}
+export function moveBusPassenger(bus,walk,{forward=0,side=0,yaw=0,run=false,dt=0}={}){
+ const plan=busInteriorPlan(bus),speed=(run?3.4:1.9)*Math.min(.05,Math.max(0,dt))/Math.max(1,Math.hypot(forward,side));
+ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+ const z=clamp(walk.z+(-Math.cos(yaw)*forward-Math.sin(yaw)*side)*speed,plan.minZ,plan.maxZ);
+ const door=plan.doors.some(d=>Math.abs(z-d)<=.78);
+ const x=clamp(walk.x+(-Math.sin(yaw)*forward+Math.cos(yaw)*side)*speed,-.32,door?1.02:.32);
+ return {x,z,y:plan.eyeY};
+}
+export function busDoorCurbPoint(p,offset=4.2,localZ=0){
+ const curb=busCurbPoint(p,offset);
+ return {x:curb.x+Math.sin(p.yaw)*localZ,z:curb.z+Math.cos(p.yaw)*localZ};
+}
+function rememberBusDoors(T,scene){
+ const group=scene.getObjectByName('Door_assemblies');if(!group)return;
+ scene.updateMatrixWorld(true);
+ const doors=[];
+ for(const child of group.children){
+  const box=new T.Box3().setFromObject(child);if(box.isEmpty())continue;
+  const size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
+  if(center.x>.55&&size.y>.7&&size.z>.25&&size.z<2.5)doors.push(center.z);
+ }
+ if(doors.length){doors.sort((a,b)=>a-b);scene.userData.passengerDoorZ=doors.filter((z,i)=>i===0||Math.abs(z-doors[i-1])>.65);}
 }
