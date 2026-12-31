@@ -124,13 +124,13 @@ test('mouse drag on empty space and right stick look remain available in park ch
  assert.match(game,/yaw-=pad.lookX\*2.15\*dt;pitch=clamp\(pitch-pad.lookY/);
 });
 
-test('new park settings layout follows screenshot order, keeps history and defers online and offline actions',()=>{
+test('park settings retain local chess and history without a separate online sign-in',()=>{
  const table=readFileSync('public/park-vr-chess-table.js','utf8'),css=readFileSync('public/style.css','utf8');
  const menu=table.slice(table.indexOf("panel.append(node('h2','Park VR Chess'"),table.indexOf('function drawPanel()'));
- const labels=['New game','Play Online','Online players','Create room','Download Offline','Players','Your seat','First player','Turn direction','Board color','Move history','Take back moves'];
+ const labels=['New game','Download Offline','Players','Your seat','First player','Turn direction','Board color','Move history','Take back moves'];
  let cursor=-1;
  for(const label of labels){const next=menu.indexOf("'"+label+"'",cursor+1);assert.ok(next>cursor,label);cursor=next;}
- for(const label of ['Create room','Download Offline'])assert.ok(menu.includes("button('"+label+"',null)"));
+ for(const label of ['Download Offline'])assert.ok(menu.includes("button('"+label+"',null)"));
  assert.match(menu,/s\.disabled=true/);assert.match(menu,/b\.disabled=true/);
  assert.match(menu,/state=newGame\(first,direction\)/);assert.match(menu,/undo\.onclick=undoMove/);
  assert.match(css,/\.park-vr-chess \.controls\{display:flex;flex-direction:column/);
