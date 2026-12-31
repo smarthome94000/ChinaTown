@@ -33,7 +33,8 @@ import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
 import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
-import {createWaymoLights} from './waymo-lights.js?v=bus-beams1';
+import {createWaymoLights} from './waymo-lights.js?v=perf1';
+import {createRenderGovernor,VR_FRAMEBUFFER_SCALE,shouldRedrawMiniMap} from './render-performance.js';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
@@ -47,7 +48,8 @@ import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GAT
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
 let renderer;
 try{const canvas=document.createElement('canvas');const context=createXRContext(canvas);if(!context)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context,antialias:true});}catch(e){$('status').textContent='WebGL unavailable — enable hardware acceleration in your browser.';throw e}
-renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;$('world').append(renderer.domElement);
+const renderGovernor=createRenderGovernor(devicePixelRatio);
+renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.setPixelRatio(renderGovernor.scale);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;$('world').append(renderer.domElement);
 scene.background=new T.Color('#a7c7db');scene.fog=new T.Fog('#a7c7db',180,950);
 const hemi=new T.HemisphereLight('#dcefff','#75664e',2.2), sun=new T.DirectionalLight('#fff1d1',2.8);sun.position.set(-230,360,170);scene.add(hemi,sun);
 const [imported]=await Promise.all([loadImportedAssets(),loadSignFont()]);
@@ -1050,6 +1052,8 @@ vrBtn.onclick=async()=>{
   stage='graphics context';await prepareXRGraphics(renderer.getContext());
   // Match Cyber Chess: establish the headset render layer before requesting floor tracking.
   renderer.xr.setReferenceSpaceType('local');
+  // Set before entering a session; never resize an active headset framebuffer.
+  renderer.xr.setFramebufferScaleFactor(VR_FRAMEBUFFER_SCALE);
   document.exitPointerLock?.();closePanel();pressed.clear();touch.clear();
   started=true;mode='first';$('intro').hidden=true;setView();player.visible=false;
   xrRig.position.set(pos.x,1.67,pos.z);xrRig.rotation.set(0,yaw,0);xrRig.add(camera);camera.position.set(0,0,0);camera.quaternion.identity();xrTurning=false;
@@ -1230,7 +1234,7 @@ let padInteractDown=false;
 function desktopPad(){
  try{return readDesktopPad(navigator.getGamepads?.()||[])}catch{return readDesktopPad([])}
 }
-let lastMap=0;setView();$('status').textContent='Ready · '+imported.size+' imported asset types · Choose how to explore';
+let lastMap=0,lastMapPosition=null;setView();$('status').textContent='Ready · '+imported.size+' imported asset types · Choose how to explore';
 
 // Shared surface detail and atmospheric scattering for street-level views.
 function dressCity(){
@@ -1620,7 +1624,10 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else if(riding){}
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const floor=playerFloor(),lift=jumpOffset(jumpTime),base=new T.Vector3(pos.x,floor+EYE_HEIGHT[playerStance]+lift,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,playerStance==='prone'?.3:playerStance==='sit'?1.3:2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.position.y=floor+lift;player.rotation.y=yaw;}
- if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':parkChessActive?'Chess · WASD move · Drag empty space or right-drag to look · Left-drag pieces · Z/X/C stance · Space jump':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look')+' · Z/X/C stance · Space jump';}
+ if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);const locationLabel=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);if($('street').textContent!==locationLabel)$('street').textContent=locationLabel;
+ const miniVisible=!renderer.xr.isPresenting&&!document.body.classList.contains('menu-hidden');
+ if(shouldRedrawMiniMap(lastMapPosition,pos,miniVisible)){drawMap($('miniCanvas'));lastMapPosition={x:pos.x,z:pos.z};}
+ if(!miniVisible)lastMapPosition=null;if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':parkChessActive?'Chess · WASD move · Drag empty space or right-drag to look · Left-drag pieces · Z/X/C stance · Space jump':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look')+' · Z/X/C stance · Space jump';}
  if(pedestriansActive)cornerCleaners?.update(pedestrianTime,viewCamera);
  updateStreetLife(dt);updateGarden(streetTime);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
@@ -1635,6 +1642,9 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  const skyAngle=cycleState.skyAngleDegrees.toFixed(1),skyTitle='Sky rotation: '+skyAngle+'° · Cycle Auto, Day, Night, Real Time (San Francisco)';
  if($('light').title!==skyTitle)$('light').title=skyTitle;
  waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
+ // Respond to sustained slow frames, never to an isolated hitch or during VR.
+ const scale=renderGovernor.sample(time,!document.hidden&&!renderer.xr.isPresenting&&!xrBusy);
+ if(scale!==null)renderer.setPixelRatio(scale);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
 

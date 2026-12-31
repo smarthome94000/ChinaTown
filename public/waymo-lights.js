@@ -44,18 +44,19 @@ export function rayBlock(x,z,dx,dz,box,pad=PAD){
  const c=box.cos??Math.cos(box.yaw||0),s=box.sin??Math.sin(box.yaw||0);
  const ox=(x-box.x)*c-(z-box.z)*s,oz=(x-box.x)*s+(z-box.z)*c;
  const ux=dx*c-dz*s,uz=dx*s+dz*c;
+ // Work directly on the two slabs rather than allocating arrays per ray.
  let lo=0,hi=HEADLIGHT_RANGE;
- for(const [o,u,r] of [[ox,ux,box.w/2+pad],[oz,uz,box.d/2+pad]]){
-  if(Math.abs(u)<1e-9){if(Math.abs(o)>r)return Infinity;continue;}
-  const a=(-r-o)/u,b=(r-o)/u;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));
-  if(hi<lo)return Infinity;
- }
+ const rx=box.w/2+pad,rz=box.d/2+pad;
+ if(Math.abs(ux)<1e-9){if(Math.abs(ox)>rx)return Infinity;}
+ else{const a=(-rx-ox)/ux,b=(rx-ox)/ux;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));if(hi<lo)return Infinity;}
+ if(Math.abs(uz)<1e-9){if(Math.abs(oz)>rz)return Infinity;}
+ else{const a=(-rz-oz)/uz,b=(rz-oz)/uz;lo=Math.max(lo,Math.min(a,b));hi=Math.min(hi,Math.max(a,b));if(hi<lo)return Infinity;}
  return lo;
 }
 export function clippedDistance(p,angle,boxes,owner){
  const a=p.yaw+angle,dx=-Math.sin(a),dz=-Math.cos(a);
  let max=HEADLIGHT_RANGE;
- for(const b of boxes)if(owner==null||b.owner!==owner)max=Math.min(max,rayBlock(p.x,p.z,dx,dz,b));
+ for(const b of boxes)if(owner==null||b.owner!==owner){max=Math.min(max,rayBlock(p.x,p.z,dx,dz,b));if(max===0)break;}
  return Math.max(0,max);
 }
 export function blockerIndex(boxes){
@@ -109,20 +110,40 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
   points[j]=p.x+dir.x*d;points[j+1]=ROAD_Y;points[j+2]=p.z+dir.z*d;
   colors[j]=b;colors[j+1]=b*.88;colors[j+2]=b*.65;
  }
+ // Copy identical triangle corners instead of recalculating their lighting.
+ function repeatVertex(index){
+  const src=index*3,dst=n++*3;
+  points[dst]=points[src];points[dst+1]=points[src+1];points[dst+2]=points[src+2];
+  colors[dst]=colors[src];colors[dst+1]=colors[src+1];colors[dst+2]=colors[src+2];
+ }
+ const step=2*GROUND_AZIMUTH/STRIPS;
+ const directionsByHeight=new Map();
+ function beamDirections(height){
+  if(!directionsByHeight.has(height)){
+   const samples=[];let a=-GROUND_AZIMUTH;
+   for(let k=0;k<=STRIPS;k++,a+=step){
+    samples.push({angle:a,sin:Math.sin(a),cos:Math.cos(a),...(groundBeamInterval(a,height-ROAD_Y)||{near:0,far:0})});
+   }
+   directionsByHeight.set(height,samples);
+  }
+  return directionsByHeight.get(height);
+ }
  function wash(p,boxes,owner){
   const s=Math.sin(p.yaw),c=Math.cos(p.yaw),tangent=Math.tan(GROUND_AZIMUTH);
   boxes=boxes.filter(b=>{const dx=b.x-p.x,dz=b.z-p.z,f=-dx*s-dz*c,side=dx*c-dz*s,r=b.radius??Math.hypot(b.w,b.d)/2+PAD;return b.owner!==owner&&f+r>=0&&f-r<=range&&Math.abs(side)<=Math.max(0,f+r)*tangent+r;});
-  const dir=a=>({x:-Math.sin(p.yaw+a),z:-Math.cos(p.yaw+a),cos:Math.cos(a),...(groundBeamInterval(a,p.y-ROAD_Y)||{near:0,far:0})});
-  const step=2*GROUND_AZIMUTH/STRIPS;
-  let a=-GROUND_AZIMUTH,da=dir(a),left=clippedDistance(p,a,boxes,owner);
+  const directions=beamDirections(p.y);
+  const dir=q=>({x:-(s*q.cos+c*q.sin),z:-(c*q.cos-s*q.sin),cos:q.cos,near:q.near,far:q.far});
+  let a=directions[0].angle,da=dir(directions[0]),left=clippedDistance(p,a,boxes,owner);
   for(let k=0;k<STRIPS;k++){
-   const b=a+step,db=dir(b),right=clippedDistance(p,b,boxes,owner);
+   const sample=directions[k+1],b=sample.angle,db=dir(sample),right=clippedDistance(p,b,boxes,owner);
    const clip=Math.min(left,right,clippedDistance(p,(a+b)/2,boxes,owner));
    for(let j=0;j<segments.length-1;j++){
     const at=(v,u)=>Math.min(clip,v.near+(v.far-v.near)*u);
     const a0=at(da,segments[j]),a1=at(da,segments[j+1]),b0=at(db,segments[j]),b1=at(db,segments[j+1]);
-    vertex(p,da,a0,clip);vertex(p,db,b0,clip);vertex(p,db,b1,clip);
-    vertex(p,da,a0,clip);vertex(p,db,b1,clip);vertex(p,da,a1,clip);
+    const start=n;
+    if(j===0){vertex(p,da,a0,clip);vertex(p,db,b0,clip);}
+    else{repeatVertex(start-1);repeatVertex(start-4);}
+    vertex(p,db,b1,clip);repeatVertex(start);repeatVertex(start+2);vertex(p,da,a1,clip);
    }
    a=b;da=db;left=right;
   }
@@ -148,7 +169,12 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
    }
   }
   for(;i<pool.length;i++)pool[i].visible=false;
-  geo.setDrawRange(0,n);geo.attributes.position.needsUpdate=true;geo.attributes.color.needsUpdate=true;
+  geo.setDrawRange(0,n);
+  // Upload only the used portion of the fixed buffers. Draw range excludes the rest.
+  for(const attribute of [geo.attributes.position,geo.attributes.color]){
+   attribute.clearUpdateRanges();
+   if(n){attribute.addUpdateRange(0,n*3);attribute.needsUpdate=true;}
+  }
  }
  return {setNight,update,road,pool};
 }
