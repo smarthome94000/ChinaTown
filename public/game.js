@@ -27,7 +27,7 @@ import {cityRoster,advanceStreetWalkers} from './task21-pedestrian-roster.js';
 import {createKings} from './king.js';
 import * as T from './vendor/three.module.js';
 import {stickAxes,moveDelta,snapDirection} from './vr-input.js';
-import {xrEnvironment,probeVR,requestVR,vrMessage,vrError,createXRContext,prepareXRGraphics} from './vr-session.js';
+import {xrEnvironment,probeVR,requestVR,vrMessage,vrError,createXRContext,prepareXRGraphics,preferredVRProfile,alternateVRProfile,profileLabel} from './vr-session.js';
 import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement,allowBusinessBalcony} from './business-signs.js';
 import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
@@ -1020,6 +1020,7 @@ const vrEnvironment=()=>({xr:navigator.xr,secure:window.isSecureContext,allowed:
 function showVRHelp(message){
  const wrap=el('div');wrap.append(el('h2','Connect VR'),el('p',message),el('p','Valve / SteamVR: start SteamVR, confirm your headset and controllers are ready, and set SteamVR as your active OpenXR runtime in SteamVR Settings. Then open Chinatown directly in a WebXR-capable browser and retry.'));
  const direct=el('a','Open Chinatown in a new tab');direct.href=location.href;direct.target='_blank';direct.rel='noopener';wrap.append(direct);
+ const sample=el('a','Test headset independently (WebXR)');sample.href='https://immersive-web.github.io/webxr-samples/vr-barebones.html';sample.target='_blank';sample.rel='noopener';wrap.append(el('p','If the independent headset test also cannot enter VR, the browser or SteamVR runtime must be fixed before a web game can connect.'),sample);
  const retry=el('button','Retry Enter VR');retry.onclick=()=>{closePanel();vrBtn.click();};wrap.append(retry);showPanel(wrap);
 }
 function updateVRButton(){
@@ -1032,7 +1033,7 @@ async function checkVR(){
  if(g!==probeGeneration||xrBusy||renderer.xr.isPresenting)return;
  vrState=result;updateVRButton();
 }
-let vrMinimalRetry=false;
+let vrProfile=preferredVRProfile(navigator.userAgent);
 vrBtn.onclick=async()=>{
  if(xrBusy||riding)return;
  const existing=renderer.xr.getSession();
@@ -1043,9 +1044,9 @@ vrBtn.onclick=async()=>{
  let session,stage='session request';const previous={mode,started,yaw,pitch};
  try{
   // The request happens immediately in the click handler, preserving user activation.
-  // On a fresh user click, retry without optional features if the runtime rejected the first request.
-  session=await (vrMinimalRetry?env.xr.requestSession('immersive-vr'):requestVR(env.xr));
-  vrMinimalRetry=false;
+  // Use a basic session first on Windows; switch profiles only on a fresh
+  // user click after a rejected request, preserving transient activation.
+  session=await requestVR(env.xr,vrProfile);
   stage='graphics context';await prepareXRGraphics(renderer.getContext());
   // Match Cyber Chess: establish the headset render layer before requesting floor tracking.
   renderer.xr.setReferenceSpaceType('local');
@@ -1063,8 +1064,10 @@ vrBtn.onclick=async()=>{
  }catch(e){
   if(session)await session.end().catch(()=>{});
   vrEntered=false;scene.add(camera);camera.position.set(pos.x,1.67,pos.z);mode=previous.mode;started=previous.started;yaw=previous.yaw;pitch=previous.pitch;$('intro').hidden=started;setView();
-  if(stage==='session request'&&e?.name==='NotSupportedError')vrMinimalRetry=!vrMinimalRetry;
-  vrFailure=vrError(e,stage)+(stage==='session request'&&e?.message?' Browser detail: '+e.message:'')+(vrMinimalRetry?' Retry Enter VR to request a basic immersive session without optional features.':'');console.warn('Chinatown VR:',stage,e);$('status').textContent=vrFailure;showVRHelp(vrFailure);
+  const rejectedProfile=vrProfile;
+  const unsupported=stage==='session request'&&e?.name==='NotSupportedError';
+  if(unsupported)vrProfile=alternateVRProfile(vrProfile);
+  vrFailure=vrError(e,stage)+(stage==='session request'?' Attempted: '+profileLabel(rejectedProfile)+'.':'')+(stage==='session request'&&e?.message?' Browser detail: '+e.message:'')+(unsupported?' Retry Enter VR to try a '+profileLabel(vrProfile)+'.':'');console.warn('Chinatown VR:',stage,e);$('status').textContent=vrFailure;showVRHelp(vrFailure);
  }finally{xrBusy=false;updateVRButton();if(!renderer.xr.isPresenting)checkVR();}
 };
 renderer.xr.addEventListener('sessionend',()=>{

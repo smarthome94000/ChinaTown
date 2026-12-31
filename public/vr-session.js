@@ -11,9 +11,17 @@ export async function probeVR(env) {
  try {return await env.xr.isSessionSupported('immersive-vr')?'ready':'no-headset';}
  catch {return 'check-failed';}
 }
-export function requestVR(xr){
+// Windows PC headsets can be sensitive to feature negotiation. Keep the
+// existing floor-tracking request on other devices (including phone VR).
+export function preferredVRProfile(userAgent=''){
+ return /Windows NT/i.test(userAgent)&&!/Windows Phone/i.test(userAgent)?'basic':'floor';
+}
+export function alternateVRProfile(profile){return profile==='basic'?'floor':'basic';}
+export function requestVR(xr,profile='floor'){
+ if(profile==='basic')return xr.requestSession('immersive-vr');
  return xr.requestSession('immersive-vr',{optionalFeatures:['local-floor']});
 }
+export function profileLabel(profile){return profile==='basic'?'basic immersive session':'immersive session with optional floor tracking';}
 export async function chooseReferenceSpace(session){
  try {await session.requestReferenceSpace('local-floor');return {type:'local-floor',height:0};}
  catch {await session.requestReferenceSpace('local');return {type:'local',height:1.67};}
