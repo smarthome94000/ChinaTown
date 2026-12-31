@@ -1144,24 +1144,50 @@ const guestOnline=createGuestOnline(T,scene,outdoorPedestrians,()=>blockWalkers?
  x:pos.x,y:Math.max(0,playerFloor()+jumpOffset(jumpTime)),z:pos.z,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),
  stance:playerStance,avatar:selectedAvatar,visible:started&&mode!=='orbit'&&!riding
 }),status=>{$('online').textContent=guestOnline.active?'Online · '+status:'Online';updateGuestMenu();});
+let invitedWorldRoom=new URLSearchParams(location.search).get('worldRoom')||'public';
+if(!/^[a-z0-9-]{1,24}$/.test(invitedWorldRoom))invitedWorldRoom='public';
 function updateGuestMenu(){
  const badge=$('guestStatus');if(!badge)return;badge.textContent=guestOnline.status;
- const list=$('guestPlayerList');if(list){list.hidden=!guestOnline.active;list.replaceChildren(...guestOnline.players.map(p=>el('li',p.name+(p.you?' (you)':'')+' · '+(PLAYER_AVATARS.find(a=>a.id===p.avatar)?.name||'Avatar'))));}
- $('guestJoin').disabled=guestOnline.active||guestOnline.status.startsWith('Connecting');
- $('guestExplore').disabled=!guestOnline.active;
+ const active=guestOnline.active,connecting=guestOnline.status.startsWith('Connecting');
+ const list=$('guestPlayerList'),players=guestOnline.players;
+ const roster=players.map(p=>p.name+(p.you?' (you)':'')+' · '+(PLAYER_AVATARS.find(a=>a.id===p.avatar)?.name||'Avatar'));
+ const signature=JSON.stringify(roster);
+ if(list.dataset.signature!==signature){list.dataset.signature=signature;list.replaceChildren(...roster.map(name=>el('li',name)));}
+ $('guestJoin').disabled=active||connecting;$('guestCreate').disabled=active||connecting;$('guestNew').disabled=active||connecting;$('guestCapacity').disabled=active||connecting;
+ $('guestExplore').disabled=!active;$('guestSaveName').disabled=!active;$('guestLeave').disabled=!active&&!connecting;
+ const name=$('guestName');if(!name.dataset.edited)name.value=guestOnline.name||'';
+ const invite=$('guestInvite');if(active){const url=new URL(location.href);url.searchParams.set('worldRoom',guestOnline.room);url.hash='';invite.value=url.href;}else invite.value='';
+ $('guestCopyInvite').disabled=!active;$('guestRoomCount').textContent=active?players.length+' / '+guestOnline.capacity+' guests in this world':'No room joined';
 }
 function openGuestMenu(){
  if(exitFloorMode())return;
- const wrap=el('div');wrap.append(el('h2','Online guest mode'),el('p','Choose an avatar, then explore with other guests. No account or password required.'));
- const status=el('p',guestOnline.status);status.id='guestStatus';status.setAttribute('aria-live','polite');wrap.append(status);
- const join=el('button','Join public world');join.id='guestJoin';join.onclick=async()=>{if(!started){started=true;mode='third';$('intro').hidden=true;setView();}await guestOnline.join();if(guestOnline.active&&parkChessActive)parkVRChess.enterGuestFreestyle();};
- const leave=el('button','Go offline');leave.onclick=()=>guestOnline.leave();
- const list=el('ul');list.id='guestPlayerList';list.setAttribute('aria-label','Guests in your world');list.hidden=true;
- const explore=el('button','Explore world');explore.id='guestExplore';explore.onclick=closePanel;
-
- wrap.append(join,leave,list,explore);showPanel(wrap);updateGuestMenu();
+ const wrap=el('div');wrap.className='world-online-menu';wrap.append(el('h2','Play Online'),el('p','Join the shared Chinatown world with your avatar. No account or password required.'));
+ function control(tag,id,label){const n=el(tag,label);n.id=id;if(tag==='button')n.type='button';return n;}
+ function field(label,input){const l=el('label',label);l.append(input);return l;}
+ async function enter(create=false){
+  if(!started){started=true;mode='third';$('intro').hidden=true;setView();}
+  if(create)await guestOnline.join('public',Number($('guestCapacity').value));else await guestOnline.join(invitedWorldRoom);
+  if(guestOnline.active&&parkChessActive)parkVRChess.enterGuestFreestyle();
+ }
+ const fresh=control('button','guestNew','New Game');fresh.onclick=()=>{invitedWorldRoom='public';const url=new URL(location.href);url.searchParams.delete('worldRoom');history.replaceState(null,'',url);$('guestJoin').textContent='Play Online';$('guestCapacity').focus();$('guestFeedback').textContent='Select the number of players, then Create room.';};
+ const join=control('button','guestJoin',invitedWorldRoom==='public'?'Play Online':'Play Online · Join invited room');join.onclick=()=>enter();
+ const capacity=control('select','guestCapacity');for(const count of [2,3,4,5,8,12,16,24,32]){const option=el('option',count+' guests');option.value=String(count);capacity.append(option);}capacity.value=String(guestOnline.capacity||5);
+ const create=control('button','guestCreate','Create room');create.onclick=()=>enter(true);
+ const status=control('p','guestStatus',guestOnline.status);status.setAttribute('aria-live','polite');
+ const list=control('ul','guestPlayerList');list.setAttribute('aria-label','Guests in your world');
+ const count=control('p','guestRoomCount');
+ const name=control('input','guestName');name.type='text';name.maxLength=32;name.placeholder='Guest 1';name.oninput=()=>{name.dataset.edited='true';};
+ const save=control('button','guestSaveName','Save name');save.onclick=async()=>{if(await guestOnline.rename(name.value)){delete name.dataset.edited;updateGuestMenu();$('guestFeedback').textContent='Name saved.';}else $('guestFeedback').textContent='Name could not be saved. Try again.';};
+ const invite=control('input','guestInvite');invite.type='url';invite.readOnly=true;invite.placeholder='Create or join a room first';
+ const copy=control('button','guestCopyInvite','Copy invite');copy.onclick=async()=>{try{await navigator.clipboard.writeText(invite.value);$('guestFeedback').textContent='Invite copied.';}catch{invite.select();$('guestFeedback').textContent='Select and copy the link.';}};
+ const feedback=control('p','guestFeedback');feedback.setAttribute('aria-live','polite');
+ const explore=control('button','guestExplore','Explore world');explore.onclick=closePanel;
+ const leave=control('button','guestLeave','Leave room');leave.onclick=()=>{guestOnline.leave();delete name.dataset.edited;updateGuestMenu();};
+ wrap.append(fresh,join,field('Online players',capacity),create,status,el('h3','Player list'),count,list,field('Display name',name),save,field('Invite link',invite),copy,feedback,explore,leave);
+ showPanel(wrap);updateGuestMenu();
 }
 $('online').onclick=openGuestMenu;
+if(invitedWorldRoom!=='public')setTimeout(openGuestMenu,0);
 $('avatar').onclick=()=>{
  if(exitFloorMode())return;
  const wrap=el('div');wrap.append(el('h2','Choose your avatar'));
