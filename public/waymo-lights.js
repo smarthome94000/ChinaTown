@@ -23,9 +23,14 @@ export function groundBeamInterval(angle,drop=.68-ROAD_Y){
 }
 export const HEADLIGHT_HEIGHT=.68;
 const FRONT=2.30, SIDE=.74, PAD=.24, STRIPS=32, CELL=12;
+export function vehicleHeadlightGeometry(c){
+ if(c?.kind!=='bus')return {front:FRONT,side:SIDE,height:HEADLIGHT_HEIGHT,w:2.25,d:4.65};
+ // GLB front lens faces: standard z=-6.1975, articulated z=-9.21.
+ return c.variant==='articulated'?{front:9.24,side:.86,height:1.04,w:2.6,d:18.5}:{front:6.23,side:.83,height:1.03,w:2.6,d:12.5};
+}
 export function headlightPose(p,side){
- const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
- return {x:p.x+side*SIDE*c-FRONT*s,y:HEADLIGHT_HEIGHT,z:p.z-side*SIDE*s-FRONT*c,yaw:p.yaw-side*OUTWARD_YAW};
+ const s=Math.sin(p.yaw),c=Math.cos(p.yaw),lens=vehicleHeadlightGeometry(p.c);
+ return {x:p.x+side*lens.side*c-lens.front*s,y:lens.height,z:p.z-side*lens.side*s-lens.front*c,yaw:p.yaw-side*OUTWARD_YAW};
 }
 export function beamStrength(distance,angle){
  const t=distance/HEADLIGHT_RANGE;
@@ -93,7 +98,7 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
   scene.traverse(o=>{if(!o.isMesh||o===road)return;const mats=[].concat(o.material);if(mats.some(opaqueMaterial)){o.castShadow=true;o.receiveShadow=true;}});
  }
  function setNight(on){
-  night=Boolean(on);road.visible=night;for(const c of cars)c.g.userData.setNightLights(night);
+  night=Boolean(on);road.visible=night;for(const c of cars)c.g.userData.setNightLights?.(night);
   renderer.shadowMap.enabled=night;renderer.shadowMap.type=T.PCFSoftShadowMap;
   if(night){markShadows();lastScan=-Infinity;}
   else{for(const l of pool)l.visible=false;geo.setDrawRange(0,0);}
@@ -127,13 +132,13 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
   // Refresh for asynchronously loaded assets, not on every frame.
   if(time-lastScan>1){markShadows();lastScan=time;}
   camera.getWorldPosition(world);
-  const poses=cars.map(c=>({c,x:c.g.position.x,z:c.g.position.z,yaw:c.g.rotation.y,w:2.25,d:4.65,owner:c}));
+  const poses=cars.filter(c=>c.kind!=='bus'||c.g.visible!==false).map(c=>{const {w,d}=vehicleHeadlightGeometry(c);return {c,x:c.g.position.x,z:c.g.position.z,yaw:c.g.rotation.y,w,d,owner:c};});
   const ordered=poses.map(p=>({p,dist:Math.hypot(p.x-world.x,p.z-world.z)})).filter(x=>x.dist<55&&world.y<30).sort((a,b)=>a.dist-b.dist);
   const real=new Set((ridden?[poses.find(p=>p.c===ridden)].filter(Boolean):ordered.slice(0,MAX_NEAR).map(x=>x.p)).slice(0,MAX_NEAR));
   const dynamicNear=blockerIndex([...poses,...people.filter(p=>Number.isFinite(p.x)&&Number.isFinite(p.z)).map(p=>({x:p.x,z:p.z,w:.6,d:.6}))]);
   n=0;let i=0;
   for(const p of poses){
-   const boxes=real.has(p)?null:[...staticNear(p.x,p.z,range+4),...dynamicNear(p.x,p.z,range+4)];
+   const boxes=real.has(p)?null:[...staticNear(p.x,p.z,range+p.d/2+4),...dynamicNear(p.x,p.z,range+p.d/2+4)];
    for(const side of [-1,1]){
     const origin=headlightPose(p,side);
     if(real.has(p)){

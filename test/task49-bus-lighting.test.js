@@ -15,9 +15,9 @@ function checkCycle(bus,materials){
  const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);scene.add(bus);
  const cycle=createDayNight(T,scene,{toneMappingExposure:1},new T.HemisphereLight(),new T.DirectionalLight(),new T.MeshStandardMaterial(),[],materials,()=>{});
  const camera=new T.PerspectiveCamera(),focus=new T.Vector3(),now=performance.now();
- const cabin=materials.filter(m=>m.userData.busCabinRole),exterior=materials.filter(m=>!m.userData.busCabinRole);
+ const cabin=materials.filter(m=>m.userData.busCabinRole),exterior=materials.filter(m=>!m.userData.busCabinRole&&!m.userData.busBodyFill),body=materials.filter(m=>m.userData.busBodyFill);assert.ok(body.length>0);
  assert.ok(cabin.some(m=>m.userData.busCabinRole==='fixture'));assert.ok(cabin.some(m=>m.userData.busCabinRole==='fill'));assert.equal(exterior.length,2);
- const checkNight=()=>{for(const m of cabin)assert.equal(m.emissiveIntensity,m.userData.busCabinRole==='fixture'?BUS_CABIN_FIXTURE_INTENSITY:BUS_CABIN_FILL_INTENSITY);for(const m of exterior)assert.equal(m.emissiveIntensity,m.userData.busNightIntensity??3);};
+ const checkNight=()=>{for(const m of cabin)assert.equal(m.emissiveIntensity,m.userData.busCabinRole==='fixture'?BUS_CABIN_FIXTURE_INTENSITY:BUS_CABIN_FILL_INTENSITY);for(const m of [...exterior,...body])assert.equal(m.emissiveIntensity,m.userData.busNightIntensity??3);};
  assert.equal(cycle.update(now,camera,focus).night,true);checkNight();
  cycle.cycle();cycle.update(now,camera,focus);assert.ok(materials.every(m=>m.emissiveIntensity===(m.userData.busDayIntensity??0)));
  cycle.cycle();cycle.update(now,camera,focus);checkNight();
@@ -32,7 +32,8 @@ function checkArticulated(bus){
  assert.ok(!bus.getObjectByName('Task 36 bus headlamp')&&!bus.getObjectByName('Task 36 bus tail lamp'),'no floating bounds-based lamps');
  const fixtures=bus.getObjectByName('Task 49 articulated interior ceiling lights');assert.equal(fixtures.count,16);
  const matrix=new T.Matrix4(),p=new T.Vector3();for(let i=0;i<fixtures.count;i++){fixtures.getMatrixAt(i,matrix);p.setFromMatrixPosition(matrix);assert.ok(Math.abs(p.x)<1&&p.y<2.87&&(p.z<-.10||p.z>1.35));}
- for(const [o,m] of [...glass,...shell])assert.equal(o.material,m);
+ for(const [o,m] of glass)assert.equal(o.material,m);
+ for(const [o,m] of shell){if(m.name==='Warm silver body'){assert.notEqual(o.material,m);assert.ok(o.material.userData.busBodyFill);assert.equal(o.material.color.getHex(),m.color.getHex());}else assert.equal(o.material,m);}
  checkCycle(bus,materials);
 }
 test('standard bus actual cabin fixtures and seats glow at the raised cabin level, unchanged glass and original exterior lenses',async()=>{
@@ -59,3 +60,12 @@ test('actual articulated bus has no floating lamps and both cabin sections glow 
 
 import {addBusWindowTrim} from '../public/city-bus.js';
 test('black trim follows separate panes without changing the glazing material',()=>{const bus=new T.Group();const glass=new T.MeshStandardMaterial({transparent:true});glass.name='Clear light blue glass';for(const z of [-2,2]){const pane=new T.Mesh(new T.BoxGeometry(.04,1,1.4),glass);pane.position.set(1.2,2,z);bus.add(pane);}addBusWindowTrim(T,bus);const trim=bus.getObjectByName('Black bus window trim');assert.equal(trim.children.length,8);assert.ok(trim.children.every(m=>m.material.color.getHex()===0x090a0b));assert.equal(bus.children[0].material,glass);addBusWindowTrim(T,bus);assert.equal(trim.children.length,8);});
+
+import {headlightPose,headlightTarget,vehicleHeadlightGeometry,HEADLIGHT_RANGE} from '../public/waymo-lights.js';
+test('standard and long buses project the same 80-foot Waymo beams from their own molded lenses',()=>{
+ for(const [variant,front,side,height] of [['standard',6.23,.83,1.03],['articulated',9.24,.86,1.04]]){
+  const c={kind:'bus',variant},p={x:0,z:0,yaw:0,c};
+  for(const sign of [-1,1]){const a=headlightPose(p,sign),b=headlightTarget(a);assert.equal(a.z,-front);assert.equal(a.x,side*sign);assert.equal(a.y,height);assert.ok(b.y<a.y&&b.z<a.z);assert.ok(Math.abs(Math.hypot(a.x-b.x,a.y-b.y,a.z-b.z)-HEADLIGHT_RANGE)<1e-8);}
+  assert.ok(vehicleHeadlightGeometry(c).d>=front*2-.1);
+ }
+});

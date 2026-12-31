@@ -181,6 +181,20 @@ export function addBusCabinLights(T,bus){
  }
  return materials;
 }
+// A modest color-matched night fill keeps the exterior readable under the moonlight
+// without washing out the paint, glazing or tires. Daytime appearance is unchanged.
+export const BUS_BODY_NIGHT_INTENSITY=.42;
+export function addBusBodyFill(T,bus){
+ const paints=new Set(['Warm silver body','Transit red','Roof ivory','Accordion rubber','Accordion ribs','Destination amber']);
+ const clones=new Map();
+ const illuminate=m=>{
+  if(!m?.isMeshStandardMaterial||!paints.has(m.name)||m.transparent)return m;
+  if(!clones.has(m)){const copy=m.clone();copy.emissive.copy(m.color);copy.emissiveIntensity=0;copy.userData.busDayIntensity=0;copy.userData.busNightIntensity=m.name==='Destination amber'?1.6:BUS_BODY_NIGHT_INTENSITY;copy.userData.busBodyFill=true;clones.set(m,copy);}
+  return clones.get(m);
+ };
+ bus.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(illuminate):illuminate(o.material);});
+ return [...clones.values()];
+}
 // Both buses use existing modeled headlight and tail lenses, never floating bulbs.
 export function addBusCycleLights(T,bus){
  const articulated=bus.name==='Task 49 articulated trolleybus';
@@ -198,5 +212,5 @@ export function addBusCycleLights(T,bus){
   const parent=obj.parent?.name??'';
   obj.material=Array.isArray(obj.material)?obj.material.map(m=>illuminate(m,parent,obj.name)):illuminate(obj.material,parent,obj.name);
  });
- return [...lenses.values(),...addBusCabinLights(T,bus)];
+ return [...lenses.values(),...addBusCabinLights(T,bus),...addBusBodyFill(T,bus)];
 }

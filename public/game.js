@@ -2,7 +2,7 @@ import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lig
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=6';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
-import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
+import {createDayNight,addBusCycleLights} from './day-night-cycle.js?v=bus-body1';
 import {readDesktopPad} from './gamepad-input.js';
 import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer} from './player-stance.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
@@ -32,7 +32,7 @@ import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
 import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
-import {createWaymoLights} from './waymo-lights.js?v=pitch20-wide20';
+import {createWaymoLights} from './waymo-lights.js?v=bus-beams1';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
@@ -852,7 +852,7 @@ const crossingController=createCrossingController(cars);
  for(const items of batches.values())for(const [x,y,z,w,h,d,yaw] of items){
   if(y+h/2>.35&&y-h/2<.72&&w<8&&d<8)lightBlockers.push({x,z,w,d,yaw});
  }
- const waymoLights=createWaymoLights(T,scene,renderer,cars.filter(c=>c.kind!=='bus'),lightBlockers);
+ const waymoLights=createWaymoLights(T,scene,renderer,cars,lightBlockers);
 
  // Passenger-only ride mode. The autonomous route and speed remain untouched.
  // Numbering follows the reference photo looking back from the dashboard.
@@ -1620,8 +1620,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  if($('light').textContent!==cycleState.label)$('light').textContent=cycleState.label;
  const skyAngle=cycleState.skyAngleDegrees.toFixed(1),skyTitle='Sky rotation: '+skyAngle+'° · Cycle automatic time, fixed daylight lighting, fixed night lighting';
  if($('light').title!==skyTitle)$('light').title=skyTitle;
- if(riding?.kind==='bus')waymoLights.update(viewCamera,crossingController.people(),null,streetTime);
- else waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
+ waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
 
