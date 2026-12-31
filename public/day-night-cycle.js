@@ -156,7 +156,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   return {mode,time:live?live.time:t,night:s.night,skyAngleDegrees:live?live.time*360:(orbit.progress%1)*360,label:live?'Real Time · '+live.clock:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
  }
  scene.add(sun.target);
- return {update,cycle(){mode=nextMode(mode);manualStartProgress=null;return mode;},get mode(){return mode;}};
+ return {update,setMode(value){if(['auto','day','night','real'].includes(value)){mode=value;manualStartProgress=null;}return mode;},cycle(){mode=nextMode(mode);manualStartProgress=null;return mode;},get mode(){return mode;}};
 }
 // Cabin lighting is an inexpensive local emissive fill rather than world-space
 // point lights, so it stays inside the vehicles and does not light the street.
