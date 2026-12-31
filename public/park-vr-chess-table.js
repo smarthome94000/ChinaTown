@@ -61,7 +61,8 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
  const button=(label,fn,cls='')=>{const b=node('button',label,{type:'button',class:cls});if(fn)b.onclick=fn;else{b.disabled=true;b.title='Available in a later update';}controls.append(b);return b};
  button('New game',()=>{clearTimeout(timer);state=newGame(first,direction);matchFirst=first;humans=chosenHumans;chosenSeat=seat;started=true;aiPaused=false;selected=null;legalIds=[];refresh();schedule();viewAction('close')},'new-match');
  const roomPreview=createParkChessRoomPreview(document,{onMenuToggle:()=>viewAction('room-menu')});
- const playOnline=button('Play Online',()=>{roomPreview.updatePlayers(+onlinePlayers.value,seat);roomPreview.open();});playOnline.title='Preview online room layout only';
+ const openOnline=()=>{roomPreview.updatePlayers(+onlinePlayers.value,seat);roomPreview.open();};
+ const playOnline=button('Play Online',openOnline);playOnline.title='Preview online room layout only';
  const onlinePlayers=select('Online players',[[2,'2 humans + 2 AI bots'],[3,'3 humans + 1 AI bot'],[4,'4 humans']],2,v=>roomPreview.updatePlayers(+v,seat));
  button('Create room',null);
  controls.append(roomPreview.room);
@@ -134,7 +135,7 @@ export function mountParkVRChess(T,group,{top,span,deck=.32}){
   },3000+Math.floor(Math.random()*3001));
  }
  function choose(id){if(!id||state.winner!==null||state.draw)return;if(!started)started=true;if(!isHuman(state.turn))return;if(selected&&legalIds.includes(id)){play(state,selected,id);selected=null;legalIds=[];refresh();schedule();return}selected=state.board[id]?.seat===state.turn?id:null;legalIds=selected?targets(state.board,selected):[];refresh()}
- refresh();schedule();return {panel,hud,roomPreview,name:'Park VR Chess',choose,setNight:glow.setNight,setViewAction(fn){viewAction=fn},setActive(on){if(humans===0)return;if(on)schedule();else{clearTimeout(timer);timer=null;}},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
+ refresh();schedule();return {panel,hud,roomPreview,name:'Park VR Chess',openOnline,choose,setNight:glow.setNight,setViewAction(fn){viewAction=fn},setActive(on){if(humans===0)return;if(on)schedule();else{clearTimeout(timer);timer=null;}},get selected(){return selected},get seat(){return seat},inspectPoint,inspectSelected,moveHeld,dropHeld,cancelHeld,pick(ray){root.updateWorldMatrix(true,true);rug.updateWorldMatrix(true,true);
   const objects=[surface,rugSurface,...Array.from(discs.values(),g=>g.children[0]),...Array.from(rugDiscs.values(),g=>g.children[0])];
   for(const hit of ray.intersectObjects(objects,false)){if(hit.object.userData.pointId)return {id:hit.object.userData.pointId,carpet:hit.object.parent.parent===rug};
    const carpet=hit.object===rugSurface;if(carpet&&hit.face?.normal.y<.99)continue;const local=(carpet?rug:root).worldToLocal(hit.point.clone());const id=boardPointAt(local.x,local.z,span);if(id)return {id,carpet};
