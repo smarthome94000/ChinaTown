@@ -86,3 +86,22 @@ test('fourth mode switches the same lighting callback, sky and clock at one real
  state=cycle.update(now+43200000,camera,focus,{wallTime:base+43200000});assert.equal(state.label,'Real Time · 00:00');assert.equal(state.night,true);assert.deepEqual(transitions,[false,true]);
  assert.equal(cycle.cycle(),'auto');
 });
+
+test('weather removes outer sun rays, retains its core and leaves lighting and moon untouched',()=>{
+ const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);
+ const camera=new T.PerspectiveCamera(),focus=new T.Vector3(),light=new T.DirectionalLight();
+ const cycle=createDayNight(T,scene,{toneMappingExposure:1},new T.HemisphereLight(),light,new T.MeshStandardMaterial(),[],[],()=>{});
+ cycle.setMode('day');const now=performance.now(),sun=scene.getObjectByName('Task 36 sun'),moon=scene.getObjectByName('Task 36 moon');
+ cycle.update(now,camera,focus,{cityView:true,sunArtworkOpacity:1,sunRaysVisible:true});assert.ok(sun.visible&&moon.visible);assert.equal(sun.material.alphaMap,null);const intensity=light.intensity,moonOpacity=moon.material.opacity;
+ cycle.update(now,camera,focus,{cityView:true,sunArtworkOpacity:.5,sunRaysVisible:false});assert.equal(sun.visible,true);assert.equal(sun.material.opacity,.5);assert.equal(moon.visible,true);assert.equal(moon.material.opacity,moonOpacity);assert.equal(light.intensity,intensity);
+ const mask=sun.material.alphaMap.image;assert.equal(mask.data[4*(64*128+64)+1],255);assert.equal(mask.data[4*(64*128+4)+1],0);assert.equal(mask.data[1],0);
+ cycle.update(now,camera,focus,{sunArtworkOpacity:1,sunRaysVisible:true});assert.ok(sun.visible);assert.equal(sun.material.opacity,1);assert.equal(sun.material.alphaMap,null);
+});
+
+test('clear weather still suppresses rays behind an opaque object; removing the occlusion restores them',()=>{
+ const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);
+ const camera=new T.PerspectiveCamera(),focus=new T.Vector3(),light=new T.DirectionalLight(),cycle=createDayNight(T,scene,{toneMappingExposure:1},new T.HemisphereLight(),light,new T.MeshStandardMaterial(),[],[],()=>{});
+ cycle.setMode('day');const now=performance.now(),sun=scene.getObjectByName('Task 36 sun');
+ cycle.update(now,camera,focus,{sunRaysVisible:true,sunOcclusion:()=>true});assert.ok(sun.material.alphaMap);assert.ok(sun.visible);
+ cycle.update(now,camera,focus,{sunRaysVisible:true,sunOcclusion:()=>false});assert.equal(sun.material.alphaMap,null);
+});

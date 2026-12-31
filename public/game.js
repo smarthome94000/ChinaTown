@@ -6,7 +6,8 @@ import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=6';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js?v=3';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
-import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=sf1';
+import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=sf3';
+import {createSunOcclusion} from './sun-occlusion.js?v=1';
 import {installSFWeather} from './sf-weather.js?v=1';
 import {createCitySound} from './city-sound.js?v=11';
 import {readDesktopPad} from './gamepad-input.js';
@@ -808,6 +809,7 @@ for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.mat
 let roadWeatherMaterial=null;
 const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);if(color==='#53595a')roadWeatherMaterial=m.material;registerWindows(m,color,items);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 storefrontPhotos.build();
+const sunOcclusion=createSunOcclusion(T,batches,scene);
 // Capture small, solid non-batched scenery before adding moving pedestrians.
 const fixedLightObjects=[];
 scene.updateMatrixWorld(true);
@@ -1686,7 +1688,7 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  clayTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  waymoTV.update(camera,!!riding&&riding.kind!=='bus'&&!renderer.xr.isPresenting);
  if(parkChessHold?.controller)parkChessDrag(null,parkChessHold.controller);
- const cycleState=dayNight.update(performance.now(),viewCamera,mode==='orbit'?cityCenter:pos,{cityView:mode==='orbit',wallTime:sfWeather.wallTime()});
+ const cycleState=dayNight.update(performance.now(),viewCamera,mode==='orbit'?cityCenter:pos,{cityView:mode==='orbit',wallTime:sfWeather.wallTime(),sunArtworkOpacity:weatherEffects.sunArtworkOpacity,sunRaysVisible:weatherEffects.sunRaysVisible,sunOcclusion});
  weatherEffects.update(dt,viewCamera,{night:cycleState.night,hemi,sun,showRain:mode!=='orbit'&&!riding&&!inChessRoom()});
  viewCamera.getWorldPosition(soundListener);viewCamera.getWorldDirection(soundForward);
  const wildlifeHidden=cycleState.night||weatherEffects.mode==='rain';

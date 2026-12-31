@@ -103,6 +103,15 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  };
  const sunDisk=disk('sun',0xffe2a5,28),moonDisk=disk('moon',0xe2edff,9);
  sunDisk.name='Task 36 sun';moonDisk.name='Task 36 moon';
+ // The ray extensions are baked into the texture. A soft circular alpha mask
+ // retains the sunglasses face whilst hiding the exterior spokes; original
+ // texture is unchanged and returns immediately when clear conditions settle.
+ const coreSize=128,corePixels=new Uint8Array(coreSize*coreSize*4);
+ for(let y=0;y<coreSize;y++)for(let x=0;x<coreSize;x++){
+  const d=Math.hypot((x+.5)/coreSize-.5,(y+.5)/coreSize-.5),a=Math.round(255*Math.max(0,Math.min(1,(.337-d)/.012))),i=(y*coreSize+x)*4;
+  corePixels[i]=corePixels[i+1]=corePixels[i+2]=a;corePixels[i+3]=255;
+ }
+ const sunCoreMask=new T.DataTexture(corePixels,coreSize,coreSize,T.RGBAFormat);sunCoreMask.needsUpdate=true;sunCoreMask.minFilter=T.LinearFilter;sunCoreMask.magFilter=T.LinearFilter;
  const stars=makeStarField(T);sky.add(stars);
  const c0=new T.Color(),c1=new T.Color(),dir=new T.Vector3(),eye=new T.Vector3();
  // Normal of the same tilted celestial orbit; rotate the star sphere as one rig.
@@ -114,7 +123,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  const galaxyBase=new T.Quaternion().setFromUnitVectors(galaxyPole,new T.Vector3(0,Math.cos(25*Math.PI/180),-Math.sin(25*Math.PI/180)));
  const moonDirection=new T.Vector3(),galaxyAlignment=new T.Quaternion();
  const epoch=performance.now(),orbitClock=createOrbitClock();let mode='auto',prevNight=null,manualStartProgress=null,realSecond=null,realState=null;
- function update(now,camera,focus,{cityView=false,wallTime=Date.now()}={}){
+ function update(now,camera,focus,{cityView=false,wallTime=Date.now(),sunArtworkOpacity=1,sunRaysVisible=true,sunOcclusion=null}={}){
   const elapsed=Math.max(0,(now-epoch)/1000),orbit=orbitClock.sample(elapsed);
   if(mode==='real'&&Math.floor(wallTime/1000)!==realSecond){realSecond=Math.floor(wallTime/1000);realState=sampleRealTime(wallTime);}
   const live=mode==='real'?realState:null;
@@ -137,7 +146,10 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   sunDisk.position.copy(dir).multiplyScalar(CELESTIAL_DISTANCE);moonDirection.copy(dir).negate();
   moonDisk.position.copy(moonDirection).multiplyScalar(CELESTIAL_DISTANCE);
   // Aerial view shows the full sphere; street view hides the disk below the horizon.
-  sunDisk.visible=cityView||celestial.y>=-0.018;moonDisk.visible=cityView||celestial.y<=0.006;
+  const raysAllowed=sunRaysVisible&&(!sunOcclusion||!sunOcclusion(eye,dir));
+  const alphaMap=raysAllowed?null:sunCoreMask;if(sunDisk.material.alphaMap!==alphaMap){sunDisk.material.alphaMap=alphaMap;sunDisk.material.needsUpdate=true;}
+  sunDisk.material.opacity=Math.max(0,Math.min(1,Number.isFinite(sunArtworkOpacity)?sunArtworkOpacity:0));
+  sunDisk.visible=sunDisk.material.opacity>.015&&(cityView||celestial.y>=-0.018);moonDisk.visible=cityView||celestial.y<=0.006;
   stars.material.opacity=s.lamps*Math.max(0,Math.min(1,-d.y*5));stars.visible=stars.material.opacity>.01;
   galaxy.material.opacity=stars.material.opacity;galaxy.visible=stars.visible;
   skyAxis.set(-NE*Math.cos(starTilt),Math.sin(starTilt),NE*Math.cos(starTilt));

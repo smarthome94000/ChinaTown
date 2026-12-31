@@ -28,3 +28,17 @@ test('Snow mode displays drifting flakes, no rain, bounded geometry and no indoo
  sky.update(.05,camera,{showRain:false});assert.equal(sky.snow.visible,false);
  sky.setMode('clear');for(let i=0;i<160;i++)sky.update(.05,camera);assert.equal(sky.snow.visible,false);
 });
+
+test('sun rays are removed in every non-clear mode; the face remains and recovers in clear',()=>{
+ const scene=new T.Scene(),camera=new T.PerspectiveCamera(),weather=createWeatherEffects(T,scene);
+ assert.equal(weather.sunArtworkOpacity,1);assert.equal(weather.sunRaysVisible,true);
+ for(const mode of ['cloudy','rain','snow']){
+  assert.ok(weather.setMode(mode));assert.equal(weather.sunRaysVisible,false);assert.ok(weather.sunArtworkOpacity>0&&weather.sunArtworkOpacity<1);
+  for(let i=0;i<100;i++)weather.update(.05,camera);
+  assert.equal(weather.sunRaysVisible,false);assert.ok(weather.sunArtworkOpacity>0&&weather.sunArtworkOpacity<1);
+  weather.setMode('clear');assert.equal(weather.sunRaysVisible,false);
+  let prior=0;for(let i=0;i<160;i++){weather.update(.05,camera);assert.ok(weather.sunArtworkOpacity>=prior-1e-10);prior=weather.sunArtworkOpacity;}
+  assert.equal(prior,1);assert.equal(weather.sunRaysVisible,true);
+ }
+ const game=readFileSync('public/game.js','utf8');assert.ok(game.includes('sunArtworkOpacity:weatherEffects.sunArtworkOpacity,sunRaysVisible:weatherEffects.sunRaysVisible'));
+});

@@ -7,6 +7,10 @@ export const WEATHER_PRESETS=Object.freeze({
 });
 export const weatherConditionWord=mode=>({clear:'Clear',cloudy:'Cloudy',rain:'Rainy',snow:'Snowy'})[mode];
 const clamp=(n,a=0,b=1)=>Math.max(a,Math.min(b,n));
+// Weather keeps the solar face behind cloud geometry, but removes its bright rays.
+const residualWeather=state=>Math.max(state?.cloud??0,state?.rain??0,state?.snow??0);
+export function sunRaysVisible(mode,state){return mode==='clear'&&residualWeather(state)<=.02;}
+export function sunArtworkOpacity(mode,state){const residual=residualWeather(state);return 1-.55*clamp(mode==='clear'?residual:Math.max(.55,residual));}
 export const RAIN_MAX=1100,RAIN_RADIUS=19,RAIN_HEIGHT=16,SNOW_MAX=800;
 export function transitionWeather(current,target,dt){
  const blend=1-Math.exp(-Math.max(0,Math.min(.1,dt))/.7);
@@ -126,5 +130,5 @@ export function createWeatherEffects(T,scene,{random=Math.random,roadMaterial=nu
   rain.material.opacity=state.rain*(night?.75:.52);
  }
  onConditionChange(weatherConditionWord(mode));
- return {setMode,update,clouds,rain,snow,get mode(){return mode;},get state(){return {...state};}};
+ return {setMode,update,clouds,rain,snow,get mode(){return mode;},get sunArtworkOpacity(){return sunArtworkOpacity(mode,state);},get sunRaysVisible(){return sunRaysVisible(mode,state);},get state(){return {...state};}};
 }
