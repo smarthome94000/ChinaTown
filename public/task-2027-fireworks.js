@@ -15,6 +15,8 @@ export const launchSites=sitesFor(FIREWORKS_BLOCK),secondLaunchSites=sitesFor(FI
 export const FIREWORKS_PORTS=Object.freeze([launchSites,secondLaunchSites]);
 export function burstHeight(random,roof=0,text=false){return text?Math.max(roof+22,MAX_PEAK+10)-29+100*FT:Math.max(roof+22,MIN_PEAK+(MAX_PEAK-MIN_PEAK)*random);}
 export const YEAR_SCALE=4;
+export function portBurstScale(port,kind){return port===1&&kind!=='year'?2:1;}
+export function portPeak(random,roof,kind,port){return burstHeight(random,roof,kind==='year')*portBurstScale(port,kind);}
 export function burstRepeat(random){return BURST_REPEAT_MIN+(BURST_REPEAT_MAX-BURST_REPEAT_MIN)*Math.max(0,Math.min(1,random));}
 export function nightAllowsFireworks(state){return !!state?.night&&state.mode!=='day';}
 const burstKinds=['gold','color','willow'];
@@ -50,8 +52,8 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
   particles.push({x,y,z,vx,vy,vz,color,life,max:life,size,age:0,...extra});
  }
  function launch(site,kind,port=0){
-  const p=roots[port][site],h=burstHeight(random(),roofs[port],kind==='year'),duration=kind==='year'?2:1.6+random()*.65;
-  rockets.push({x:p.x,y:p.y,z:p.z,startY:p.y,h,age:0,duration,kind,trail:0,color:col(kind==='color'?palette(RAINBOW):palette(GOLD))});
+  const p=roots[port][site],h=portPeak(random(),roofs[port],kind,port),duration=kind==='year'?2:1.6+random()*.65;
+  rockets.push({x:p.x,y:p.y,z:p.z,startY:p.y,h,age:0,duration,kind,scale:portBurstScale(port,kind),trail:0,color:col(kind==='color'?palette(RAINBOW):palette(GOLD))});
  }
  function explode(r){
   if(r.kind==='year'&&targets.length){
@@ -65,9 +67,9 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
   }
   const willow=r.kind==='willow',count=willow?150:r.kind==='gold'?130:112,base=col(palette(r.kind==='color'?RAINBOW:GOLD));
   for(let i=0;i<count;i++){
-   const u=2*random()-1,a=TAU*random(),s=Math.sqrt(1-u*u),v=(willow?12:16)+(willow?7:13)*random();
+   const u=2*random()-1,a=TAU*random(),s=Math.sqrt(1-u*u),v=((willow?12:16)+(willow?7:13)*random())*r.scale;
    const color=r.kind==='color'&&i%5===0?col(palette(RAINBOW)):base;
-   particle(r.x,r.h,r.z,v*s*Math.cos(a),v*u,v*s*Math.sin(a),color,willow?3.4+random():2+random()*1.3,willow?1.2:.91,{willow,trail:0,spark:true});
+   particle(r.x,r.h,r.z,v*s*Math.cos(a),v*u,v*s*Math.sin(a),color,willow?3.4+random():2+random()*1.3,willow?1.2:.91,{willow,trail:0,spark:true,scale:r.scale});
   }
  }
  function stop(){particles=[];rockets=[];elapsed=0;nextYear=0;nextBursts.fill(0);active=false;points.visible=false;geo.setDrawRange(0,0);}
@@ -88,7 +90,7 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
    const p=particles[i];p.age+=dt;p.life-=dt;
    if(p.life<=0){particles.splice(i,1);continue;}
    if(p.text&&p.age<2.25){const t=Math.min(1,p.age/.65),e=t*t*(3-2*t);p.x=p.origin.x+(p.target.x-p.origin.x)*e;p.y=p.origin.y+(p.target.y-p.origin.y)*e;p.z=p.origin.z+(p.target.z-p.origin.z)*e;}
-   else{const drag=Math.exp(-dt*(p.willow?.65:.33));p.vx*=drag;p.vy=p.vy*drag-dt*(p.text?4:p.willow?5:7);p.vz*=drag;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;}
+   else{const drag=Math.exp(-dt*(p.willow?.65:.33));p.vx*=drag;p.vy=p.vy*drag-dt*(p.text?4:p.willow?5:7)*(p.scale||1);p.vz*=drag;p.x+=p.vx*dt;p.y+=p.vy*dt;p.z+=p.vz*dt;}
    if(p.spark){p.trail+=dt;if(p.trail>(p.willow?.075:.13)){p.trail=0;particle(p.x,p.y,p.z,0,-1,0,p.color,p.willow?.72:.36,.55);}}
   }
   let n=0;
