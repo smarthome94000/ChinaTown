@@ -126,9 +126,27 @@ export function cityBusRoute(index=0){
  return {points:segments.flatMap(seg=>[seg.a,[seg.a[0]+seg.dx,seg.a[1]]]),segments,length:span*2,legs,
   turnZones:[],warpPoints:[span,2*span],warpPause:.8,transferWarp:true};
 }
+// Final passenger corners are approached from the safe mid-block side; the
+// existing vehicle-only route and hidden transfers continue unchanged.
+export function busTerminalStops(route,halfLength){
+ const stops=[];
+ for(const [i,leg] of route.legs.entries()){
+  const seg=route.segments[i];if(!seg)continue;
+  let corner;
+  if(leg.name==='Kearny St'&&leg.direction==='north')corner=eastWest.indexOf('Broadway')*STEP_Z;
+  else if(leg.name==='Stockton St')corner=eastWest.indexOf(leg.direction==='north'?'Broadway':'Bush St')*STEP_Z;
+  else if(leg.name==='Clay St'&&leg.direction==='east')corner=northSouth.indexOf('Sansome St')*STEP_X;
+  else if(leg.name==='Sacramento St'&&leg.direction==='west')corner=northSouth.indexOf('Mason St')*STEP_X;
+  else continue;
+  const coordinate=leg.axis==='ns'?-seg.a[1]:seg.a[0],sign=leg.direction==='north'||leg.direction==='east'?1:-1;
+  const distance=(corner-coordinate)*sign-(halfLength+10);
+  if(distance>=0&&distance<seg.l)stops.push(seg.start+distance);
+ }
+ return stops;
+}
 export function cityBusPlan(index=0){
  const route=cityBusRoute(index),stop=3*STEP_X-30,span=route.length/2;
- return {name:'City Bus '+(index+1),kind:'bus',route,distance:stop-10,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops:[stop,span+stop]};
+ return {name:'City Bus '+(index+1),kind:'bus',route,distance:stop-10,speed:5.2,halfLength:6.25,halfWidth:1.6,passengerStops:[stop,span+stop],terminalStops:busTerminalStops(route,6.25)};
 }
 export function cityBusFleetPlan(){return [cityBusPlan(0),cityBusPlan(1)];}
 
@@ -148,5 +166,5 @@ export function articulatedBusRoute(){
 export function articulatedBusFleetPlan(){
  const route=articulatedBusRoute(),span=route.length/2,count=6,spacing=route.length/count;
  return Array.from({length:count},(_,i)=>({name:'Articulated Bus '+(i+1),kind:'bus',variant:'articulated',route,
-  distance:(i+.5)*spacing,speed:5.2,halfLength:9.45,halfWidth:1.6,passengerStops:[360,span+360]}));
+  distance:(i+.5)*spacing,speed:5.2,halfLength:9.45,halfWidth:1.6,passengerStops:[360,span+360],terminalStops:busTerminalStops(route,9.45)}));
 }
