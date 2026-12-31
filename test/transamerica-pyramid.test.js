@@ -20,7 +20,7 @@ test('Transamerica occupies only the Montgomery/Sansome, Clay/Washington block',
 test('Pyramid reserves its block and follows night lighting without disrupting existing controllers',async()=>{
  const {readFile}=await import('node:fs/promises');
  const g=await readFile(new URL('../public/game.js',import.meta.url),'utf8');
- assert.ok(g.includes('if(parkLot(row,col,k)||isPyramidLot(row,col))'));
+ assert.ok(g.includes('if(parkLot(row,col,k)||isPyramidLot(row,col)||isMerchantBlock(row,col))'));
  assert.ok(g.includes('const pyramid=buildTransamericaPyramid(T,scene,rect);'));
  assert.ok(g.includes('night=on;setWindowLights(night);waymoLights.setNight(night);parkVRChess?.setNight(night);pyramid.setNight(night);'));
 });
