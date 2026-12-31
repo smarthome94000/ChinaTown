@@ -1,6 +1,6 @@
 import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lighting.js?v=2';
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
-import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=4';
+import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=5';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {readDesktopPad} from './gamepad-input.js';
