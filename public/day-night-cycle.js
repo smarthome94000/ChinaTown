@@ -126,7 +126,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   // Force fresh world matrices for the small celestial rig on every rendered frame.
   sky.updateMatrixWorld(true);
   gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
-  for(const mat of busLights)mat.emissiveIntensity=(mat.userData.busNightIntensity??BUS_EXTERIOR_NIGHT_INTENSITY)*s.lamps;
+  for(const mat of busLights)mat.emissiveIntensity=(mat.userData.busDayIntensity??0)*(1-s.lamps)+(mat.userData.busNightIntensity??BUS_EXTERIOR_NIGHT_INTENSITY)*s.lamps;
   if(s.night!==prevNight){prevNight=s.night;onNight(s.night);}
   return {mode,time:t,night:s.night,skyAngleDegrees:(orbit.progress%1)*360,label:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
  }
@@ -185,18 +185,18 @@ export function addBusCabinLights(T,bus){
 export function addBusCycleLights(T,bus){
  const articulated=bus.name==='Task 49 articulated trolleybus';
  const lenses=new Map();
- const illuminate=(mat,parent)=>{
-  const head=mat?.name==='White lamps'&&parent===(articulated?'Front_section':'Exterior_details'),tail=mat?.name==='Red lenses'&&parent===(articulated?'Rear_section':'Exterior_details');
+ const illuminate=(mat,parent,name)=>{
+  const head=/white lamps/i.test(mat?.name??'')&&(parent===(articulated?'Front_section':'Exterior_details')||/headlight/i.test(name)),tail=/red lenses/i.test(mat?.name??'')&&parent===(articulated?'Rear_section':'Exterior_details');
   if(!head&&!tail)return mat;
   if(!lenses.has(mat)){
-   const lens=mat.clone();lens.emissive.setHex(head?0xfff2d2:0xff2828);lens.emissiveIntensity=0;lenses.set(mat,lens);
+   const lens=mat.clone();lens.emissive.setHex(head?0xfff2d2:0xff2828);lens.emissiveIntensity=head?.35:0;lens.userData.busDayIntensity=head?.35:0;lens.userData.busNightIntensity=head?5:BUS_EXTERIOR_NIGHT_INTENSITY;lenses.set(mat,lens);
   }
   return lenses.get(mat);
  };
  bus.traverse(obj=>{
   if(!obj.isMesh)return;
   const parent=obj.parent?.name??'';
-  obj.material=Array.isArray(obj.material)?obj.material.map(m=>illuminate(m,parent)):illuminate(obj.material,parent);
+  obj.material=Array.isArray(obj.material)?obj.material.map(m=>illuminate(m,parent,obj.name)):illuminate(obj.material,parent,obj.name);
  });
  return [...lenses.values(),...addBusCabinLights(T,bus)];
 }
