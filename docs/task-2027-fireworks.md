@@ -2,7 +2,7 @@
 
 **Project:** Chinatown C.0.1  
 **Recorded:** December 31, 2026 (Pacific time)  
-**Status:** Reference saved; pending implementation.
+**Status:** Initial world-space implementation committed; deployment and visual/VR validation pending.
 
 ## User-provided technical reference
 
@@ -172,3 +172,9 @@ animate();
 - Target roughly 200–400 feet (61–122 m) above the local ground, with higher bursts allowed as needed to reach or clear the nearby in-game skyscraper rooflines for a good view.
 - Prefer world-space Three.js fireworks, with visible rocket trails, golden chrysanthemum-style radial bursts, multicolored displays and cascading golden sparks, using the four user-provided animated references as visual guidance only.
 - Exact number of launch points, launch schedule, burst size, duration, and sound configuration remain open. Location and altitude are confirmed; implementation and deployment are not part of this documentation change.
+
+## Initial implementation
+
+- Runtime commit `07f45522019d41e28483c2f0118656fd1fa331c3`: world-space Three.js points with depth testing, rising rockets, gold chrysanthemum, multicolor and cascading bursts, and glowing 2027 formations in two perpendicular planes.
+- The Fireworks 2027 menu button starts a provisional 35-second preview and can stop it. Nighttime only: explicit Night and actual night in Auto/Real Time; Day disables it and clears active particles. Timing/frequency beyond manual preview is not yet approved. No fireworks audio has been added.
+- Five launch origins inside the chosen block, roof-aware origins and 200–400 ft general burst heights or higher for clearance/text, capped particle count and delta-time updates. Three targeted Node tests and both JS syntax checks passed locally; live visual/VR check remains pending.
