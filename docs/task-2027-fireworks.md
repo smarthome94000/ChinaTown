@@ -165,3 +165,10 @@ animate();
 - Separate update, draw, spawn, and lifecycle functions. Limit active rockets/sparks, clean up arrays, and stop the overlay animation when the celebration ends.
 - Keep the overlay non-interactive and compatible with the existing game's UI and immersive modes. Test whether screen-space or in-world, sky-anchored Three.js fireworks better match the desired effect before implementing.
 - Test night/day visibility, high refresh rates, resize, paused tabs, text readability, repeated launches, and performance. No audio choice or exact celebration timing has been confirmed.
+
+## Confirmed launch location and height (December 31, 2026)
+
+- User selected the in-game city block bounded by Montgomery Street, Sansome Street, California Street, and Pine Street as the launch area.
+- Target roughly 200–400 feet (61–122 m) above the local ground, with higher bursts allowed as needed to reach or clear the nearby in-game skyscraper rooflines for a good view.
+- Prefer world-space Three.js fireworks, with visible rocket trails, golden chrysanthemum-style radial bursts, multicolored displays and cascading golden sparks, using the four user-provided animated references as visual guidance only.
+- Exact number of launch points, launch schedule, burst size, duration, and sound configuration remain open. Location and altitude are confirmed; implementation and deployment are not part of this documentation change.
