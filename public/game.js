@@ -6,7 +6,7 @@ import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=6';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js?v=3';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
-import {createFireworks,nightAllowsFireworks} from './task-2027-fireworks.js?v=2';
+import {createFireworks,nightAllowsFireworks} from './task-2027-fireworks.js?v=3';
 import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=sf3';
 import {createSunOcclusion} from './sun-occlusion.js?v=1';
 import {installSFWeather} from './sf-weather.js?v=1';
