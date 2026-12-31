@@ -1,6 +1,6 @@
-import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lighting.js';
+import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lighting.js?v=2';
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
-import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=2';
+import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=4';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {readDesktopPad} from './gamepad-input.js';
@@ -629,7 +629,7 @@ function buildTask39Block(row){
  }
 }
 for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
- const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(isMerchantBlock(row,col)){buildMerchantBlock(T,{box,mesh,rect,label,streetNamePole});}else if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const [slot,lot] of alleyLots(alley).entries())if(!parkLot(row,col,slot)){
+ const cx=col*90+45,cz=-row*80-40,isCommercial=row===4&&col===commercial.westCol,alley=alleyForBlock(col,row);if(isMerchantBlock(row,col)){buildMerchantBlock(T,{box,mesh,rect,label,streetNamePole,arrow});}else if(alley){const lo=col*STEP_X+8,hi=(col+1)*STEP_X-8,zn=-(row+1)*STEP_Z+ewRules[row+1].half,zs=-row*STEP_Z-ewRules[row].half;for(const [l,h] of [[lo,alley.x-alley.half],[alley.x+alley.half,hi]])box((l+h)/2,.07,(zn+zs)/2,h-l,.20,zs-zn,sidewalk);for(const [slot,lot] of alleyLots(alley).entries())if(!parkLot(row,col,slot)){
    if(isEmpressLot(row,col,1,slot,alley.name)){
     // Keep the neighboring buildings' raised plinths, but the passage floor is the existing level sidewalk.
     const f=frontage(row,1),b3=task39Plan(lot.x,lot.width,f.center-f.depth/2,-row*STEP_Z-facadeSetback(ewRules[row])).find(b=>b.id==='B3');
@@ -1623,6 +1623,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else waymoLights.update(viewCamera,crossingController.people(),riding,streetTime);
  renderer.render(scene,camera);
 }renderer.setAnimationLoop(tick);
+
 
 
 
