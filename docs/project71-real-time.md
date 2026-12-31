@@ -1,0 +1,3 @@
+# Project 71 — Real Time (Task 36 extension)
+
+The existing Chinatown C.0.1 lighting button cycles Auto → Day → Night → Real Time → Auto. Auto remains the original randomized two-hour orbit; Day and Night remain fixed illumination modes. Real Time displays San Francisco local time using America/Los_Angeles (including DST), with seasonal approximate local solar position and sunrise/sunset, and feeds the existing lights and sky. Uses the device's UTC clock, requiring no weather API or location permission. The existing artistic Moon remains opposite the Sun; actual lunar ephemeris and live weather are deferred. No changes to traffic or vehicle assets. Visual inspection pending.

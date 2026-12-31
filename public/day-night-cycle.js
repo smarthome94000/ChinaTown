@@ -17,8 +17,31 @@ export const wrapTime=t=>((t%1)+1)%1;
 export const timeAt=(elapsed,start=AUTO_START_TIME)=>wrapTime(start+elapsed/DAY_LENGTH_SECONDS);
 export const isNight=t=>{t=wrapTime(t);return t<.25||t>=.75;};
 export const formatClock=t=>{const m=Math.floor(wrapTime(t)*1440+1e-8)%1440;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');};
-export const nextMode=m=>({auto:'day',day:'night',night:'auto'}[m]||'auto');
-export const effectiveTime=(mode,elapsed)=>mode==='day'?.5:mode==='night'?0:timeAt(elapsed);
+export const nextMode=m=>({auto:'day',day:'night',night:'real',real:'auto'}[m]||'auto');
+export const REAL_TIME_ZONE='America/Los_Angeles';
+const realClockFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:REAL_TIME_ZONE,hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+const RAD=Math.PI/180, SF_LAT=37.79*RAD,SF_LON=-122.4;
+// Approximate solar position from UTC, independent of the player's time zone.
+// The local clock is exact (as reported by the device); the solar orbit uses
+// a seasonal equation-of-time/declination approximation and standard horizon.
+export function sampleRealTime(wallTime=Date.now()){
+ const date=new Date(wallTime),clock=realClockFormatter.format(date),[h,m,s]=clock.split(':').map(Number);
+ const time=(h*3600+m*60+s)/86400;
+ const n=(Date.UTC(date.getUTCFullYear(),date.getUTCMonth(),date.getUTCDate())-Date.UTC(date.getUTCFullYear(),0,1))/86400000;
+ const minutes=date.getUTCHours()*60+date.getUTCMinutes()+date.getUTCSeconds()/60;
+ const yearDays=(Date.UTC(date.getUTCFullYear()+1,0,1)-Date.UTC(date.getUTCFullYear(),0,1))/86400000;
+ const gamma=2*Math.PI/yearDays*(n+(minutes/60-12)/24);
+ const equation=229.18*(.000075+.001868*Math.cos(gamma)-.032077*Math.sin(gamma)-.014615*Math.cos(2*gamma)-.040849*Math.sin(2*gamma));
+ const dec=.006918-.399912*Math.cos(gamma)+.070257*Math.sin(gamma)-.006758*Math.cos(2*gamma)+.000907*Math.sin(2*gamma)-.002697*Math.cos(3*gamma)+.00148*Math.sin(3*gamma);
+ const solarMinutes=((minutes+equation+4*SF_LON)%1440+1440)%1440;
+ const ha=(solarMinutes/4-180)*RAD;
+ const horizon=Math.acos(Math.max(-1,Math.min(1,(Math.sin(-.833*RAD)-Math.sin(SF_LAT)*Math.sin(dec))/(Math.cos(SF_LAT)*Math.cos(dec)))));
+ // Align the existing lighting keyframes with the local season's sunrise/sunset.
+ const phase=Math.abs(ha)<=horizon?.5+ha/(4*horizon):ha<0?.25*(ha+Math.PI)/(Math.PI-horizon):.75+.25*(ha-horizon)/(Math.PI-horizon);
+ const direction={x:-Math.cos(dec)*Math.sin(ha),y:Math.sin(SF_LAT)*Math.sin(dec)+Math.cos(SF_LAT)*Math.cos(dec)*Math.cos(ha),z:Math.sin(SF_LAT)*Math.cos(dec)*Math.cos(ha)-Math.cos(SF_LAT)*Math.sin(dec)};
+ return {time,phase,clock:clock.slice(0,5),direction,night:Math.abs(ha)>horizon};
+}
+export const effectiveTime=(mode,elapsed,wallTime)=>mode==='day'?.5:mode==='night'?0:mode==='real'?sampleRealTime(wallTime).time:timeAt(elapsed);
 // Sky, ambient sky, sun color, ambient intensity, sun intensity, exposure, lamp intensity.
 export const KEYFRAMES=[
  [0,0x17283c,0x7898ce,0x9eb9ee,.65,.22,1,1],
@@ -90,25 +113,27 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  const galaxyPole=new T.Vector3(-.88,.22,.42).normalize(),up=new T.Vector3(0,1,0);
  const galaxyBase=new T.Quaternion().setFromUnitVectors(galaxyPole,new T.Vector3(0,Math.cos(25*Math.PI/180),-Math.sin(25*Math.PI/180)));
  const moonDirection=new T.Vector3(),galaxyAlignment=new T.Quaternion();
- const epoch=performance.now(),orbitClock=createOrbitClock();let mode='auto',prevNight=null,manualStartProgress=null;
- function update(now,camera,focus,{cityView=false}={}){
+ const epoch=performance.now(),orbitClock=createOrbitClock();let mode='auto',prevNight=null,manualStartProgress=null,realSecond=null,realState=null;
+ function update(now,camera,focus,{cityView=false,wallTime=Date.now()}={}){
   const elapsed=Math.max(0,(now-epoch)/1000),orbit=orbitClock.sample(elapsed);
-  const t=mode==='day'?.5:mode==='night'?0:orbit.time,s=sampleTime(t),{a,b,w}=s;
+  if(mode==='real'&&Math.floor(wallTime/1000)!==realSecond){realSecond=Math.floor(wallTime/1000);realState=sampleRealTime(wallTime);}
+  const live=mode==='real'?realState:null;
+  const t=live?live.phase:mode==='day'?.5:mode==='night'?0:orbit.time,s=sampleTime(t),{a,b,w}=s;
   const tilt=mode==='auto'?skyTiltAt(orbit.progress*DAY_LENGTH_SECONDS):SKY_TILT;
   blend(scene.background,a[1],b[1],w);scene.fog.color.copy(scene.background);
   blend(hemi.color,a[2],b[2],w);blend(sun.color,a[3],b[3],w);
   hemi.intensity=s.ambient;sun.intensity=s.direct;renderer.toneMappingExposure=s.exposure;
-  const starPose=starOrientation(orbit),starTilt=starPose.tilt;
+  const starPose=live?{angle:skyRotation(live.time),tilt:SKY_TILT}:starOrientation(orbit),starTilt=starPose.tilt;
   // Manual modes hold illumination only, never the celestial orbit.
-  const d=solarDirection(t,celestialTilt(t,tilt));dir.set(d.x,d.y,d.z).normalize();
+  const d=live?live.direction:solarDirection(t,celestialTilt(t,tilt));dir.set(d.x,d.y,d.z).normalize();
   sun.target.position.copy(focus);sun.position.copy(focus).addScaledVector(dir,s.night?-360:360);
   camera.getWorldPosition(eye);sky.position.copy(eye);
   // Manual Day starts at noon (Sun overhead); manual Night starts at midnight
   // (Moon overhead). Both continue their orbit while lighting remains fixed.
   // Auto starts at midnight and cycles naturally through dawn, noon and dusk.
-  if(mode!=='auto'&&manualStartProgress===null)manualStartProgress=orbit.progress;
-  const bodyTime=mode==='auto'?orbit.time:wrapTime((mode==='day'?.5:0)+orbit.progress-manualStartProgress);
-  const celestial=solarDirection(bodyTime,mode==='auto'?celestialTilt(bodyTime,starTilt):0);dir.set(celestial.x,celestial.y,celestial.z).normalize();
+  if((mode==='day'||mode==='night')&&manualStartProgress===null)manualStartProgress=orbit.progress;
+  const bodyTime=live?live.time:mode==='auto'?orbit.time:wrapTime((mode==='day'?.5:0)+orbit.progress-manualStartProgress);
+  const celestial=live?live.direction:solarDirection(bodyTime,mode==='auto'?celestialTilt(bodyTime,starTilt):0);dir.set(celestial.x,celestial.y,celestial.z).normalize();
   sunDisk.position.copy(dir).multiplyScalar(CELESTIAL_DISTANCE);moonDirection.copy(dir).negate();
   moonDisk.position.copy(moonDirection).multiplyScalar(CELESTIAL_DISTANCE);
   // Aerial view shows the full sphere; street view hides the disk below the horizon.
@@ -128,7 +153,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   gateGlow.emissiveIntensity=.08+2.42*s.lamps;for(const l of gateLights)l.intensity=650*s.lamps;
   for(const mat of busLights)mat.emissiveIntensity=(mat.userData.busDayIntensity??0)*(1-s.lamps)+(mat.userData.busNightIntensity??BUS_EXTERIOR_NIGHT_INTENSITY)*s.lamps;
   if(s.night!==prevNight){prevNight=s.night;onNight(s.night);}
-  return {mode,time:t,night:s.night,skyAngleDegrees:(orbit.progress%1)*360,label:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
+  return {mode,time:live?live.time:t,night:s.night,skyAngleDegrees:live?live.time*360:(orbit.progress%1)*360,label:live?'Real Time · '+live.clock:mode==='auto'?'Auto · '+formatClock(t):mode==='day'?'☀ Day':'☾ Night'};
  }
  scene.add(sun.target);
  return {update,cycle(){mode=nextMode(mode);manualStartProgress=null;return mode;},get mode(){return mode;}};

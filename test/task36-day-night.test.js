@@ -1,15 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as T from 'three';
-import {DAY_LENGTH_SECONDS,timeAt,formatClock,isNight,effectiveTime,nextMode,sampleTime,solarDirection,DAY_VARIATION_SECONDS,createOrbitClock,skyTiltAt,starOrientation,createDayNight,celestialTilt,CELESTIAL_SIZE_MULTIPLIER,AUTO_START_TIME} from '../public/day-night-cycle.js';
+import {DAY_LENGTH_SECONDS,timeAt,formatClock,isNight,effectiveTime,nextMode,sampleTime,solarDirection,DAY_VARIATION_SECONDS,createOrbitClock,skyTiltAt,starOrientation,createDayNight,celestialTilt,CELESTIAL_SIZE_MULTIPLIER,AUTO_START_TIME,sampleRealTime} from '../public/day-night-cycle.js';
 test('nominal two-hour time helper preserves clock formatting',()=>{assert.equal(DAY_LENGTH_SECONDS,7200);assert.equal(AUTO_START_TIME,0);assert.equal(formatClock(timeAt(0)),'00:00');assert.equal(formatClock(timeAt(1800)),'06:00');assert.equal(formatClock(timeAt(3600)),'12:00');assert.equal(formatClock(timeAt(5400)),'18:00');assert.equal(formatClock(timeAt(7200)),'00:00');});
-test('night and manual overrides are consistent',()=>{assert.equal(isNight(.25),false);assert.equal(isNight(.75),true);assert.equal(isNight(0),true);assert.equal(nextMode('auto'),'day');assert.equal(nextMode('day'),'night');assert.equal(nextMode('night'),'auto');assert.equal(effectiveTime('night',1800),0);assert.equal(effectiveTime('day',7200),.5);});
+test('night and manual overrides are consistent',()=>{assert.equal(isNight(.25),false);assert.equal(isNight(.75),true);assert.equal(isNight(0),true);assert.equal(nextMode('auto'),'day');assert.equal(nextMode('day'),'night');assert.equal(nextMode('night'),'real');assert.equal(nextMode('real'),'auto');assert.equal(effectiveTime('night',1800),0);assert.equal(effectiveTime('day',7200),.5);});
 test('lighting interpolates continuously at midnight',()=>{const a=sampleTime(1-1e-8),b=sampleTime(0);assert.ok(Math.abs(a.ambient-b.ambient)<1e-5);assert.ok(Math.abs(a.exposure-b.exposure)<1e-5);assert.ok(sampleTime(.5).direct>sampleTime(0).direct);assert.equal(sampleTime(.5).lamps,0);assert.equal(sampleTime(0).lamps,1);});
 test('northeast tilted solar arc rises southeast, culminates northeast and sets northwest',()=>{const dawn=solarDirection(.25),noon=solarDirection(.5),dusk=solarDirection(.75),midnight=solarDirection(0);assert.ok(dawn.x>.7&&dawn.z>.7);assert.ok(noon.x>0&&noon.z<0&&noon.y>.8);assert.ok(dusk.x<-.7&&dusk.z<-.7);assert.ok(midnight.y<-.8);});
 test('every full orbit has a random duration between 120 and 134 minutes, with continuous phase',()=>{assert.equal(DAY_VARIATION_SECONDS,840);let i=0;const r=createOrbitClock(()=>[0,.5,.999][i++%3]);assert.equal(r.sample(0).period,7200);assert.ok(Math.abs(r.sample(7199.999).time-1)<1e-5);const next=r.sample(7200);assert.equal(next.time,0);assert.equal(next.period,7620);assert.equal(next.turn,1);assert.equal(r.sample(14820).turn,2);assert.ok(r.sample(14820).period<=8040);});
 test('sun and moon remain antipodal and the northeast tilt smoothly alternates over eight degrees',()=>{const deg=180/Math.PI;assert.ok(Math.abs(skyTiltAt(0)*deg-26)<1e-10);assert.ok(Math.abs(skyTiltAt(7200)*deg-34)<1e-10);assert.ok(Math.abs(skyTiltAt(14400)*deg-26)<1e-10);for(let i=0;i<100;i++){const tilt=skyTiltAt(i*150),a=solarDirection(i/100,tilt),b=solarDirection(i/100+.5,tilt);assert.ok(Math.abs(Math.hypot(a.x,a.y,a.z)-1)<1e-12);assert.ok(Math.hypot(a.x+b.x,a.y+b.y,a.z+b.z)<1e-12);}});
 
-test('forced night keeps stars and separated Milky Way rotating while holding the night lighting',()=>{const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);const renderer={toneMappingExposure:1},hemi=new T.HemisphereLight(),sun=new T.DirectionalLight(),gateGlow=new T.MeshStandardMaterial(),camera=new T.PerspectiveCamera(),focus=new T.Vector3();const cycle=createDayNight(T,scene,renderer,hemi,sun,gateGlow,[],[],()=>{});assert.equal(cycle.cycle(),'day');assert.equal(cycle.cycle(),'night');const now=performance.now(),a=cycle.update(now,camera,focus),stars=scene.getObjectByName('Task 36 rotating star field'),galaxy=scene.getObjectByName('Task 36 Milky Way panorama');assert.equal(a.time,0);assert.ok(stars.visible&&galaxy.visible);const before=stars.quaternion.clone(),galaxyBefore=galaxy.quaternion.clone(),light=sun.position.clone();const b=cycle.update(now+60000,camera,focus);assert.equal(b.time,0);assert.ok(stars.quaternion.angleTo(before)>.04);assert.ok(galaxy.quaternion.angleTo(galaxyBefore)>.04);assert.ok(sun.position.distanceTo(light)<1e-9);const after=stars.quaternion.clone();cycle.cycle();cycle.update(now+60000,camera,focus);assert.ok(stars.quaternion.angleTo(after)<1e-6);});
+test('forced night keeps stars and separated Milky Way rotating while holding the night lighting',()=>{const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);const renderer={toneMappingExposure:1},hemi=new T.HemisphereLight(),sun=new T.DirectionalLight(),gateGlow=new T.MeshStandardMaterial(),camera=new T.PerspectiveCamera(),focus=new T.Vector3();const cycle=createDayNight(T,scene,renderer,hemi,sun,gateGlow,[],[],()=>{});assert.equal(cycle.cycle(),'day');assert.equal(cycle.cycle(),'night');const now=performance.now(),a=cycle.update(now,camera,focus),stars=scene.getObjectByName('Task 36 rotating star field'),galaxy=scene.getObjectByName('Task 36 Milky Way panorama');assert.equal(a.time,0);assert.ok(stars.visible&&galaxy.visible);const before=stars.quaternion.clone(),galaxyBefore=galaxy.quaternion.clone(),light=sun.position.clone();const b=cycle.update(now+60000,camera,focus);assert.equal(b.time,0);assert.ok(stars.quaternion.angleTo(before)>.04);assert.ok(galaxy.quaternion.angleTo(galaxyBefore)>.04);assert.ok(sun.position.distanceTo(light)<1e-9);const after=stars.quaternion.clone();cycle.cycle();cycle.cycle();cycle.update(now+60000,camera,focus);assert.ok(stars.quaternion.angleTo(after)<1e-6);});
 
 function skyTestHarness(){
  const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);
@@ -33,11 +33,11 @@ function skyTestHarness(){
 }
 test('first-person Night mode continues visible projected motion after three separate mode cycles',()=>{
  const h=skyTestHarness();h.camera.position.set(150,1.7,-100);h.camera.lookAt(150,9,-150);h.focus.set(150,0,-100);
- for(let i=0;i<3;i++){h.night();h.checkMotion(i*180000);assert.equal(h.cycle.cycle(),'auto');h.frame(i*180000+70000);assert.equal(h.cycle.cycle(),'day');h.frame(i*180000+80000);}
+ for(let i=0;i<3;i++){h.night();h.checkMotion(i*180000);assert.equal(h.cycle.cycle(),'real');assert.equal(h.cycle.cycle(),'auto');h.frame(i*180000+70000);assert.equal(h.cycle.cycle(),'day');h.frame(i*180000+80000);}
 });
 test('city view Night mode remains visibly animated after three separate mode cycles',()=>{
  const h=skyTestHarness();h.camera.position.set(200,500,300);h.camera.lookAt(0,0,0);
- for(let i=0;i<3;i++){h.night();h.checkMotion(i*180000);assert.equal(h.cycle.cycle(),'auto');h.frame(i*180000+70000);assert.equal(h.cycle.cycle(),'day');h.frame(i*180000+80000);}
+ for(let i=0;i<3;i++){h.night();h.checkMotion(i*180000);assert.equal(h.cycle.cycle(),'real');assert.equal(h.cycle.cycle(),'auto');h.frame(i*180000+70000);assert.equal(h.cycle.cycle(),'day');h.frame(i*180000+80000);}
 });
 test('switching between City View and First Person repeatedly never stops the night stars',()=>{
  const h=skyTestHarness();h.night();
@@ -63,4 +63,26 @@ test('new game is Auto Night and repeated manual Day entries start with the Sun 
  const camera=new T.PerspectiveCamera(),focus=new T.Vector3(),light=new T.DirectionalLight(),cycle=createDayNight(T,scene,{toneMappingExposure:1},new T.HemisphereLight(),light,new T.MeshStandardMaterial(),[],[],()=>{});
  const sun=scene.getObjectByName('Task 36 sun'),moon=scene.getObjectByName('Task 36 moon'),now=performance.now(),start=cycle.update(now,camera,focus);assert.equal(start.mode,'auto');assert.equal(start.night,true);assert.ok(start.time<.001);assert.ok(moon.visible&&moon.position.y>1599);
  for(let i=0;i<3;i++){const time=now+i*240000;while(cycle.mode!=='day')cycle.cycle();const state=cycle.update(time,camera,focus);assert.equal(state.time,.5);assert.equal(state.night,false);assert.ok(sun.visible);assert.ok(sun.position.distanceTo(new T.Vector3(0,1600,0))<1e-7);assert.ok(light.position.distanceTo(new T.Vector3(0,360,0))<1e-7);cycle.update(time+60000,camera,focus);assert.ok(sun.position.distanceTo(new T.Vector3(0,1600,0))>50);cycle.cycle();cycle.cycle();}
+});
+
+
+test('Real Time uses the San Francisco clock and daylight saving time independently of the host',()=>{
+ const winter=sampleRealTime(Date.parse('2026-12-31T07:53:00Z'));assert.equal(winter.clock,'23:53');assert.ok(winter.night&&winter.direction.y<0);
+ const summer=sampleRealTime(Date.parse('2026-07-01T19:00:00Z'));assert.equal(summer.clock,'12:00');assert.ok(!summer.night&&summer.direction.y>.8);
+ assert.equal(sampleRealTime(Date.parse('2026-03-08T09:59:00Z')).clock,'01:59');
+ assert.equal(sampleRealTime(Date.parse('2026-03-08T10:00:00Z')).clock,'03:00');
+ const winterMorning=sampleRealTime(Date.parse('2026-12-30T14:30:00Z'));assert.equal(winterMorning.clock,'06:30');assert.ok(winterMorning.night);
+ const summerMorning=sampleRealTime(Date.parse('2026-07-01T13:30:00Z'));assert.equal(summerMorning.clock,'06:30');assert.ok(!summerMorning.night);
+});
+test('fourth mode switches the same lighting callback, sky and clock at one real hour per hour',()=>{
+ const scene=new T.Scene();scene.background=new T.Color();scene.fog=new T.Fog(0,5,3000);
+ const camera=new T.PerspectiveCamera(),focus=new T.Vector3(),transitions=[];
+ const cycle=createDayNight(T,scene,{toneMappingExposure:1},new T.HemisphereLight(),new T.DirectionalLight(),new T.MeshStandardMaterial(),[],[],on=>transitions.push(on));
+ assert.equal(cycle.cycle(),'day');assert.equal(cycle.cycle(),'night');assert.equal(cycle.cycle(),'real');
+ const now=performance.now(),base=Date.parse('2026-12-30T20:00:00Z');
+ let state=cycle.update(now,camera,focus,{wallTime:base});assert.equal(state.label,'Real Time · 12:00');assert.equal(state.night,false);
+ const a=scene.getObjectByName('Task 36 sun').position.clone();
+ state=cycle.update(now+3600000,camera,focus,{wallTime:base+3600000});assert.equal(state.label,'Real Time · 13:00');assert.ok(Math.abs(state.time-13/24)<1e-10);assert.ok(a.distanceTo(scene.getObjectByName('Task 36 sun').position)>100);
+ state=cycle.update(now+43200000,camera,focus,{wallTime:base+43200000});assert.equal(state.label,'Real Time · 00:00');assert.equal(state.night,true);assert.deepEqual(transitions,[false,true]);
+ assert.equal(cycle.cycle(),'auto');
 });
