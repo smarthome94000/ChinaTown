@@ -33,7 +33,7 @@ export function createCitySound({win=globalThis.window,doc=globalThis.document,f
  win?.addEventListener('pointerdown',unlock,{passive:true});win?.addEventListener('keydown',unlock);
  doc?.addEventListener('visibilitychange',()=>{setGain(doc.hidden?0:desired);if(doc.hidden){vehicleSound.update({active:false});pigeonSound.update({active:false});}});
  return {
-  update(input){desired=weatherGain({...input,muted});setGain(doc?.hidden?0:desired);if(input.cars){vehicleInput=input;if(context){void vehicleSound.load(context);vehicleSound.update({...input,active:input.active&&!doc?.hidden});}}if(input.pigeonGroups){pigeonInput=input;if(context){void pigeonSound.load(context);pigeonSound.update({...input,active:input.active&&!doc?.hidden});}}},
+  update(input){desired=weatherGain({...input,muted});setGain(doc?.hidden?0:desired);if(input.cars){vehicleInput=input;if(context){void vehicleSound.load(context);vehicleSound.update({...input,active:input.active&&!doc?.hidden});}}if(input.pigeonGroups){pigeonInput=input;if(context){void pigeonSound.load(context);pigeonSound.update({...input,active:input.active&&!doc?.hidden&&!input.wildlifeHidden});}}},
   setPigeonsMuted:pigeonSound.setMuted,get pigeonsMuted(){return pigeonSound.muted;},
   setCarsMuted:vehicleSound.setCarsMuted,setBusesMuted:vehicleSound.setBusesMuted,
   get carsMuted(){return vehicleSound.carsMuted;},get busesMuted(){return vehicleSound.busesMuted;},
