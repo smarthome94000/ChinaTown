@@ -8,7 +8,7 @@ import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=sf1';
 import {installSFWeather} from './sf-weather.js?v=1';
-import {createCitySound} from './city-sound.js?v=4';
+import {createCitySound} from './city-sound.js?v=5';
 import {readDesktopPad} from './gamepad-input.js';
 import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer,floorRobotExitKey} from './player-stance.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';

@@ -8,7 +8,7 @@ export function distanceGain(distance,near=2,far=25){
  const t=clamp((distance-near)/(far-near));return (1-t)*(1-t);
 }
 export function weatherGain({rain=0,active=true,sheltered=false,muted=false}={}){
- return !active||muted?0:.62*clamp(Number.isFinite(rain)?rain:0)*(sheltered?.25:1);
+ return !active||muted?0:.465*clamp(Number.isFinite(rain)?rain:0)*(sheltered?.25:1);
 }
 export function createCitySound({win=globalThis.window,doc=globalThis.document,fetcher=globalThis.fetch,storage}={}){
  let context=null,source=null,gain=null,pending=null,failed=false,desired=0,last=-1,muted=false,vehicleInput=null;
