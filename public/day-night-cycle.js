@@ -1,3 +1,5 @@
+import festiveSun from './new-year-sun-art.js?v=1';
+import festiveMoon from './new-year-moon-art.js?v=1';
 import {makeMilkyWayDome,makeStarField} from './milky-way.js';
 // Task 36: one continuously advancing two-hour day, independent of physics dt.
 export const DAY_LENGTH_SECONDS=7200;
@@ -64,6 +66,14 @@ export const SKY_TILT=Math.PI/6;
 export const CELESTIAL_SIZE_MULTIPLIER=6.5;
 export const CELESTIAL_DISTANCE=1600;
 export const CELESTIAL_TEXTURES={sun:'./assets/sky/sun-sunglasses.webp',moon:'./assets/sky/moon-mineral.webp'};
+// Switch off to restore the original sky artwork without changing the celestial cycle.
+export const NEW_YEAR_ART_ENABLED=true;
+const activeCelestialTextures=NEW_YEAR_ART_ENABLED?{sun:festiveSun,moon:festiveMoon}:CELESTIAL_TEXTURES;
+// UVs correspond to the square, padded user-supplied images. Masks keep the uploaded lettering intact.
+export function newYearMoonAlpha(x,y){const d=Math.hypot((x-.5)/.491,(y-.5)/.477);return Math.max(0,Math.min(1,(1-d)/.008));}
+const sunTips=[[770,10],[927,31],[1052,88],[1189,205],[1253,345],[1289,500],[1249,655],[1171,780],[1050,899],[917,990],[757,1013],[611,990],[482,911],[344,791],[274,660],[241,500],[270,351],[348,204],[467,89],[615,31]];
+const sunSilhouette=sunTips.flatMap((tip,i)=>{const next=sunTips[(i+1)%sunTips.length],angle=Math.atan2(tip[1]-512,tip[0]-768),nextAngle=Math.atan2(next[1]-512,next[0]-768),delta=((nextAngle-angle+Math.PI*3)%(Math.PI*2))-Math.PI,mid=angle+delta/2;return [tip,[768+316*Math.cos(mid),512+316*Math.sin(mid)]];});
+export function newYearSunAlpha(x,y){const px=x*1100+218,py=(1-y)*1100-38; if(Math.hypot(px-768,py-512)<=315)return 1;let inside=false;for(let i=0,j=sunSilhouette.length-1;i<sunSilhouette.length;j=i++){const [ax,ay]=sunSilhouette[i],[bx,by]=sunSilhouette[j];if((ay>py)!==(by>py)&&px<(bx-ax)*(py-ay)/(by-ay)+ax)inside=!inside;}return inside?1:0;}
 // The visible automatic orbit reaches zenith at noon and midnight, retaining its
 // changing lateral tilt between those culminations.
 export const celestialTilt=(time,tilt)=>tilt*Math.abs(Math.sin(wrapTime(time)*2*Math.PI));
@@ -94,8 +104,8 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   const fallback=new T.DataTexture(pixels,size,size,T.RGBAFormat);fallback.needsUpdate=true;fallback.magFilter=T.LinearFilter;
   const mat=new T.SpriteMaterial({map:fallback,color,fog:false,toneMapped:false,depthWrite:false,transparent:true,alphaTest:.015});
   const m=new T.Sprite(mat),diameter=2*r*CELESTIAL_SIZE_MULTIPLIER;
-  m.scale.set(diameter,diameter,1);m.renderOrder=2;m.userData.texture=CELESTIAL_TEXTURES[kind];sky.add(m);
-  if(typeof document!=='undefined')new T.TextureLoader().load(new URL(CELESTIAL_TEXTURES[kind],import.meta.url).href,texture=>{
+  m.scale.set(diameter,diameter,1);m.renderOrder=2;m.userData.texture=NEW_YEAR_ART_ENABLED?'Task 36 New Year '+kind:CELESTIAL_TEXTURES[kind];sky.add(m);
+  if(typeof document!=='undefined')new T.TextureLoader().load(new URL(activeCelestialTextures[kind],import.meta.url).href,texture=>{
    texture.colorSpace=T.SRGBColorSpace;texture.minFilter=T.LinearMipmapLinearFilter;texture.magFilter=T.LinearFilter;
    mat.map=texture;mat.color.setHex(0xffffff);mat.needsUpdate=true;fallback.dispose();
   },undefined,error=>console.warn('Task 36 sky artwork unavailable; retaining circular fallback',error));
@@ -108,10 +118,13 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
  // texture is unchanged and returns immediately when clear conditions settle.
  const coreSize=128,corePixels=new Uint8Array(coreSize*coreSize*4);
  for(let y=0;y<coreSize;y++)for(let x=0;x<coreSize;x++){
-  const d=Math.hypot((x+.5)/coreSize-.5,(y+.5)/coreSize-.5),a=Math.round(255*Math.max(0,Math.min(1,(.337-d)/.012))),i=(y*coreSize+x)*4;
+  const d=Math.hypot((x+.5)/coreSize-.5,(y+.5)/coreSize-.5),a=Math.round(255*Math.max(0,Math.min(1,((NEW_YEAR_ART_ENABLED?.29:.337)-d)/.012))),i=(y*coreSize+x)*4;
   corePixels[i]=corePixels[i+1]=corePixels[i+2]=a;corePixels[i+3]=255;
  }
  const sunCoreMask=new T.DataTexture(corePixels,coreSize,coreSize,T.RGBAFormat);sunCoreMask.needsUpdate=true;sunCoreMask.minFilter=T.LinearFilter;sunCoreMask.magFilter=T.LinearFilter;
+ const makeArtMask=fn=>{const size=256,pixels=new Uint8Array(size*size*4);for(let y=0;y<size;y++)for(let x=0;x<size;x++){let a=0;for(const dy of [.25,.75])for(const dx of [.25,.75])a+=fn((x+dx)/size,(y+dy)/size);const k=(y*size+x)*4;pixels[k]=pixels[k+1]=pixels[k+2]=Math.round(255*a/4);pixels[k+3]=255;}const texture=new T.DataTexture(pixels,size,size,T.RGBAFormat);texture.minFilter=T.LinearFilter;texture.magFilter=T.LinearFilter;texture.needsUpdate=true;return texture;};
+ const sunArtMask=NEW_YEAR_ART_ENABLED?makeArtMask(newYearSunAlpha):null;
+ if(NEW_YEAR_ART_ENABLED){moonDisk.material.alphaMap=makeArtMask(newYearMoonAlpha);moonDisk.material.needsUpdate=true;}
  const stars=makeStarField(T);sky.add(stars);
  const c0=new T.Color(),c1=new T.Color(),dir=new T.Vector3(),eye=new T.Vector3();
  // Normal of the same tilted celestial orbit; rotate the star sphere as one rig.
@@ -147,7 +160,7 @@ export function createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,bus
   moonDisk.position.copy(moonDirection).multiplyScalar(CELESTIAL_DISTANCE);
   // Aerial view shows the full sphere; street view hides the disk below the horizon.
   const raysAllowed=sunRaysVisible&&(!sunOcclusion||!sunOcclusion(eye,dir));
-  const alphaMap=raysAllowed?null:sunCoreMask;if(sunDisk.material.alphaMap!==alphaMap){sunDisk.material.alphaMap=alphaMap;sunDisk.material.needsUpdate=true;}
+  const alphaMap=raysAllowed?sunArtMask:sunCoreMask;if(sunDisk.material.alphaMap!==alphaMap){sunDisk.material.alphaMap=alphaMap;sunDisk.material.needsUpdate=true;}
   sunDisk.material.opacity=Math.max(0,Math.min(1,Number.isFinite(sunArtworkOpacity)?sunArtworkOpacity:0));
   sunDisk.visible=sunDisk.material.opacity>.015&&(cityView||celestial.y>=-0.018);moonDisk.visible=cityView||celestial.y<=0.006;
   stars.material.opacity=s.lamps*Math.max(0,Math.min(1,-d.y*5));stars.visible=stars.material.opacity>.01;
