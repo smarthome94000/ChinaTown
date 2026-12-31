@@ -71,6 +71,7 @@ export async function loadCityBus(){
  const T=await import('./vendor/three.module.js');
  const {scene}=await new GLTFLoader().parseAsync(data,new URL('./assets/task49/',import.meta.url).href);
  sealCityBusWheelWells(T,scene);
+ addBusWindowTrim(T,scene);
  const wheels=['front_left','front_right','rear_left','rear_right'].map(name=>scene.getObjectByName('Wheel_'+name));
  if(wheels.some(w=>!w))throw new Error('City bus wheel pivots missing');
  scene.userData.roll=distance=>{for(const wheel of wheels)wheel.rotation.x-=distance/.51;};
@@ -90,18 +91,79 @@ export async function loadArticulatedBus(){
  if(new DataView(data).getUint32(0,true)!==0x46546c67)throw Error('Invalid articulated bus GLB');
  const {GLTFLoader}=await import('./vendor/loaders/GLTFLoader.js');
  const {scene}=await new GLTFLoader().parseAsync(data,new URL('./assets/task49/',import.meta.url).href);
+ const T=await import('./vendor/three.module.js');
+ addBusWindowTrim(T,scene);
  const wheels=['front','middle','rear'].flatMap(axle=>['left','right'].map(side=>scene.getObjectByName('Wheel_'+axle+'_'+side)));
  if(wheels.some(w=>!w))throw Error('Articulated bus wheel pivots missing');
  scene.userData.roll=distance=>{for(const wheel of wheels)wheel.rotation.x-=distance/.51;};
  scene.name='Task 49 articulated trolleybus';return scene;
 }
-// Door clearance is checked at passenger stops only, not at a crosswalk.
+// Boarding and exits are allowed along the route wherever the curb is clear.
 export function busCurbPoint(p,offset=4.2){
  const s=Math.sin(p.yaw),c=Math.cos(p.yaw);
  return {x:p.x+offset*c,z:p.z-offset*s};
 }
 export function canBoardBus(bus,player,clear){
- if(!bus.atPassengerStop||bus.actualSpeed>.05)return false;
- const curb=busCurbPoint(bus.pose??{x:bus.g.position.x,z:bus.g.position.z,yaw:bus.g.rotation.y});
- return Math.hypot(player.x-curb.x,player.z-curb.z)<3&&clear(curb);
+ if(!busInPassengerService(bus)||busAtTerminal(bus))return false;
+ const pose=bus.pose??{x:bus.g.position.x,z:bus.g.position.z,yaw:bus.g.rotation.y};
+ return [4.2,5.2,6.2].some(offset=>{const curb=busCurbPoint(pose,offset);return Math.hypot(player.x-curb.x,player.z-curb.z)<3&&clear(curb);});
+}
+
+// A passenger never boards during an invisible street transfer or after the
+// last usable corner of a leg. The bus may continue empty to its turnaround.
+export function busInPassengerService(bus){
+ if(bus.warpRemaining>0||bus.warpTargetDistance!=null||bus.g?.visible===false)return false;
+ if(!bus.terminalStops?.length||!bus.route)return true;
+ const leg=bus.route.segments.find(s=>bus.distance>=s.start&&bus.distance<s.start+s.l);
+ return !leg||bus.terminalStops.some(d=>d>=bus.distance-.05&&d<leg.start+leg.l);
+}
+export function busAtTerminal(bus){
+ return !!bus.atPassengerStop&&(bus.actualSpeed??0)<=.05&&!!bus.terminalStops?.some(d=>Math.abs(d-bus.distance)<.05);
+}
+
+// Add a narrow, opaque black gasket at the actual edges of each exported
+// glass pane. GLB batches separate panes by material, so recover connected
+// components rather than outlining an entire window wall or covering glass.
+export function addBusWindowTrim(T,bus){
+ if(bus.getObjectByName('Black bus window trim'))return;
+ bus.updateMatrixWorld(true);
+ const inv=new T.Matrix4().copy(bus.matrixWorld).invert(),panes=[];
+ bus.traverse(obj=>{
+  if(!obj.isMesh||!obj.geometry?.attributes.position)return;
+  const mats=Array.isArray(obj.material)?obj.material:[obj.material];
+  if(!mats.some(m=>/glass|glazing/i.test(m?.name??'')))return;
+  const geo=obj.geometry,p=geo.attributes.position,idx=geo.index;
+  const v=new T.Vector3(),transform=new T.Matrix4().multiplyMatrices(inv,obj.matrixWorld);
+  const roots=[],points=[],lookup=new Map(),ids=[];
+  const find=i=>{while(roots[i]!==i){roots[i]=roots[roots[i]];i=roots[i];}return i;};
+  const union=(a,b)=>{a=find(a);b=find(b);if(a!==b)roots[b]=a;};
+  for(let i=0;i<p.count;i++){
+   v.fromBufferAttribute(p,i).applyMatrix4(transform);
+   const key=[v.x,v.y,v.z].map(x=>Math.round(x*10000)).join(',');
+   let id=lookup.get(key);
+   if(id===undefined){id=roots.length;roots.push(id);points.push(v.clone());lookup.set(key,id);}
+   ids.push(id);
+  }
+  const count=idx?.count??p.count,get=i=>ids[idx?idx.getX(i):i];
+  for(let i=0;i+2<count;i+=3){union(get(i),get(i+1));union(get(i),get(i+2));}
+  const groups=new Map();
+  for(let i=0;i<points.length;i++){const root=find(i);if(!groups.has(root))groups.set(root,new T.Box3());groups.get(root).expandByPoint(points[i]);}
+  for(const box of groups.values()){
+   const size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3());
+   const axis=size.x<size.z?'x':'z',across=axis==='x'?'z':'x';
+   if(size[axis]>.25||size[across]<.28||size.y<.28)continue;
+   panes.push({size,center,axis,across});
+  }
+ });
+ const group=new T.Group();group.name='Black bus window trim';bus.add(group);
+ const mat=new T.MeshStandardMaterial({color:0x090a0b,roughness:.76});
+ const trim=.055,depth=.038;
+ const bar=(size,center)=>{const m=new T.Mesh(new T.BoxGeometry(size.x,size.y,size.z),mat);m.position.copy(center);group.add(m);};
+ for(const {size,center,axis,across} of panes){
+  const face=center[axis]+Math.sign(center[axis]||1)*(size[axis]/2+.013);
+  for(const side of [-1,1]){
+   const w=size.clone(),c=center.clone();w[axis]=depth;w.y=trim;w[across]+=trim;c[axis]=face;c.y+=side*size.y/2;bar(w,c);
+   const h=size.clone(),d=center.clone();h[axis]=depth;h[across]=trim;h.y=size.y;d[axis]=face;d[across]+=side*size[across]/2;bar(h,d);
+  }
+ }
 }
