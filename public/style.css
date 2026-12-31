@@ -27,3 +27,13 @@ body.park-chess-playing.park-chess-aiming #world::after{content:"";position:fixe
 #busSeats button{min-width:46px}
 #busSeats button[aria-pressed="true"]{background:#ac392c;border-color:#e7c38b}
 body.menu-hidden #busSeats{display:none!important}
+
+/* Project 71: readable transparent local information in the top-left gap. */
+.brand-stack{display:flex;flex-direction:column;align-items:flex-start;align-self:flex-start;flex:none;gap:5px;min-width:0}
+#localInfo{display:flex;align-items:center;gap:5px;white-space:nowrap;font-size:12px;font-weight:650;font-variant-numeric:tabular-nums;line-height:17px;color:#fff;background:transparent;text-shadow:0 1px 3px #000,0 0 5px #000;min-height:17px}
+#localInfo time{display:inline}
+#localTemperature{padding:0;border:0;border-radius:2px;background:transparent;font:inherit;line-height:inherit;color:inherit;text-shadow:inherit;min-width:0}
+#localTemperature:hover,#localTemperature:focus-visible{background:transparent;outline:1px solid #f6f2e8;outline-offset:2px}
+body.menu-hidden .brand-stack{gap:3px}
+@media(max-width:700px){.brand-stack{gap:5px}#localInfo{font-size:10px;gap:3px;line-height:15px;min-height:15px}}
+@media(max-width:400px){#localInfo{font-size:9px;gap:2px}}
