@@ -1,6 +1,6 @@
 // Task 73 sound system: weather ambience first; independent categories for future 3D emitters.
 import {createVehicleSound} from './vehicle-sound.js?v=2';
-import {createPigeonSound} from './pigeon-sound.js?v=2';
+import {createPigeonSound} from './pigeon-sound.js?v=3';
 import {createCityAmbience} from './city-ambience.js?v=1';
 export const SOUND_CATEGORIES=Object.freeze(['weather','vehicles','pedestrians','wildlife','ambience']);
 export const WEATHER_SOUND_URL=new URL('./assets/sound/weather/rain-loop.mp3?v=2',import.meta.url);

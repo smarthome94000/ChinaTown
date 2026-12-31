@@ -22,8 +22,24 @@ test('walking and flight stay within the lawn and clear of the central pavilion,
   assert.ok(p.y>=0&&p.y<=1.7);
  }
 });
-test('nearby player triggers a short flight and the bird settles without repeated triggering',()=>{
+test('nearby player sustains flight and moving away permits smooth landing',()=>{
  const b=parkPigeonPlan(park)[0];advancePigeon(b,.1,{x:b.x,z:b.z});assert.ok(b.flight>0);
  for(let t=0;t<5.5;t+=.1)advancePigeon(b,.1,{x:b.x,z:b.z});
- assert.equal(b.flight,0);assert.ok(b.cooldown>0);
+ assert.ok(b.flight>5.4);assert.equal(b.flightHeight,1);
+ for(let t=0;t<20;t+=.1)advancePigeon(b,.1,{x:b.x,z:b.z});
+ assert.ok(b.flight>20);assert.equal(b.flightHeight,1);
+ for(let t=0;t<1.7;t+=.1)advancePigeon(b,.1,{x:b.x+10,z:b.z});
+ assert.equal(b.flight,0);assert.ok(b.cooldown>0);assert.equal(b.flightHeight,0);
+});
+test('both parks share indefinite flight and landing state for every pigeon',async()=>{
+ const {pyramidPigeonPlan}=await import('../public/transamerica-park.js');
+ for(const b of [...parkPigeonPlan(park),...pyramidPigeonPlan()]){
+  const atHome={x:b.x,z:b.z};
+  for(let i=0;i<600;i++)advancePigeon(b,.1,atHome);
+  assert.ok(b.flight>59);assert.equal(b.flightHeight,1);
+  const airborne=pigeonPose(b,60);assert.ok(airborne.y>1.69&&airborne.y<=1.7);
+  advancePigeon(b,.1,{x:b.x+10,z:b.z});assert.ok(b.flightHeight<1&&b.flightHeight>0);
+  for(let i=0;i<16;i++)advancePigeon(b,.1,{x:b.x+10,z:b.z});
+  assert.equal(b.flight,0);assert.equal(pigeonPose(b,62).y,0);
+ }
 });

@@ -17,16 +17,18 @@ export function parkPigeonPlan(park){
  return birds;
 }
 export function pigeonPose(b,t){
- const u=t*b.speed+b.phase,f=b.flight>0?Math.min(1,b.flight/5.4):0,lift=Math.sin(Math.PI*f);
+ const u=t*b.speed+b.phase,f=b.flight>0?b.flight/5.4:0;
+ const rawLift=b.flightHeight??Math.sin(Math.PI*Math.min(1,f)),lift=rawLift*rawLift*(3-2*rawLift);
  const walking=.25*Math.cos(u*.76),wanderX=.28*Math.sin(u*.67),wanderZ=.29*Math.cos(u*.81);
- const dx=1.05*Math.sin(2*Math.PI*f)*Math.cos(b.phase),dz=1.05*Math.sin(2*Math.PI*f)*Math.sin(b.phase);
- return {x:b.x+wanderX+dx,z:b.z+wanderZ+dz,y:1.7*lift,yaw:b.phase+.6*Math.sin(u*.7)+f*Math.PI*2,
+ const dx=1.05*lift*Math.sin(2*Math.PI*f)*Math.cos(b.phase),dz=1.05*lift*Math.sin(2*Math.PI*f)*Math.sin(b.phase);
+ return {x:b.x+wanderX+dx,z:b.z+wanderZ+dz,y:1.7*lift,yaw:b.phase+.6*Math.sin(u*.7)+Math.sin(f*Math.PI*2)*lift,
  peck:Math.pow(Math.max(0,Math.sin(u*3)),6)*(1-lift),wing:Math.min(1,lift*5),flap:Math.sin(u*29),step:walking,lift};
 }
 export function advancePigeon(b,dt,player){
  b.cooldown=Math.max(0,b.cooldown-dt);
- if(!b.flight&&!b.cooldown&&player&&Math.hypot(player.x-b.x,player.z-b.z)<2.6)b.flight=.001;
- if(b.flight){b.flight+=dt;if(b.flight>=5.4){b.flight=0;b.cooldown=2.5;}}
+ const disturbed=!!player&&Math.hypot(player.x-b.x,player.z-b.z)<2.6;
+ if(!b.flight&&!b.cooldown&&disturbed){b.flight=.001;b.flightHeight=0;}
+ if(b.flight){b.flight+=dt;b.flightHeight=Math.max(0,Math.min(1,(b.flightHeight??0)+dt*(disturbed?1/1.2:-1/1.5)));if(!disturbed&&b.flightHeight<=0){b.flight=0;b.cooldown=2.5;}}
 }
 export function createParkPigeons(T,scene,park,birds=parkPigeonPlan(park),name='Project 3 · Clay Street Park pigeons'){
  const mesh=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.82}),birds.length*PIGEON_PARTS);
