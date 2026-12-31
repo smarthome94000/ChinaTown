@@ -103,7 +103,7 @@ export function priorityPedestrianCrossing(key){
 const GROUP_JOIN_SECONDS=5;
 export const NPC_GAPS_FT=Object.freeze([2,2.1,2.2,2.4,2.5,2.6,2.8,3]);
 export function createCrossingController(cars,random=Math.random){
- let people=[],first=true,prior=new Map(),seen=new Map();
+ let people=[],first=true,prior=new Map(),seen=new Map(),pedestriansEnabled=true,suspendedPeople=[];
  const gaps=new WeakMap();
  function gap(agent){
   if(!gaps.has(agent))gaps.set(agent,NPC_GAPS_FT[Math.min(7,Math.floor(random()*8))]*.3048);
@@ -141,7 +141,7 @@ export function createCrossingController(cars,random=Math.random){
  const reservations=new Map();
  const sweepHits=(zone,p)=>zone.samples.some(sample=>carsOverlap(sample,p,.18));
  const stopped=new WeakMap(),passengerDwell=new WeakMap();
- const waiting=new WeakMap(),crossings=new Map(),active=new WeakMap();
+ let waiting=new WeakMap(),active=new WeakMap();const crossings=new Map();
  const vehicleWait=new WeakMap();
  let frame=0,elapsed=0;
  function gate(key){
@@ -188,6 +188,15 @@ export function createCrossingController(cars,random=Math.random){
   }
  }
 
+ function setPedestriansEnabled(on){
+  if(!on&&pedestriansEnabled){suspendedPeople=people.map(p=>({x:p.x,z:p.z}));pedestriansEnabled=false;people=[];prior=new Map();seen=new Map();waiting=new WeakMap();active=new WeakMap();crossings.clear();}
+  if(on&&!pedestriansEnabled){
+   // Do not respawn a frozen walker inside a passing vehicle. Retry each frame.
+   if(suspendedPeople.some(p=>cars.some(c=>carHitsPerson(c.pose??pose(c),p,.45))))return false;
+   pedestriansEnabled=true;suspendedPeople=[];
+  }
+  return pedestriansEnabled;
+ }
  function begin(){
   people=[];prior=seen;seen=new Map();frame++;
   for(const c of cars)c.pose=pose(c);
@@ -206,6 +215,7 @@ export function createCrossingController(cars,random=Math.random){
   }
  }
  function allow(agent,current,next){
+  if(!pedestriansEnabled)return false;
   const dx=next.x-current.x,dz=next.z-current.z,dist=Math.hypot(dx,dz);
   const moving=dist>1e-6,ux=moving?dx/dist:0,uz=moving?dz/dist:0;
   let stop=false;
@@ -387,5 +397,5 @@ export function createCrossingController(cars,random=Math.random){
   }
   return cars.map(c=>({...c.pose,moved:c.moved}));
  }
- return {begin,allow,clock,mutable,advance,people:()=>people};
+ return {begin,allow,clock,mutable,advance,setPedestriansEnabled,people:()=>people};
 }

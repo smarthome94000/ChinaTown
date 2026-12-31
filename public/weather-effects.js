@@ -10,22 +10,27 @@ export function transitionWeather(current,target,dt){
  const blend=1-Math.exp(-Math.max(0,Math.min(.1,dt))/.7);
  return {cloud:current.cloud+(target.cloud-current.cloud)*blend,rain:current.rain+(target.rain-current.rain)*blend,wind:current.wind+(target.wind-current.wind)*blend};
 }
+// Seamless fractal noise is generated once on the CPU, not 10 noise octaves per screen pixel.
+export function makeCloudNoise(size=128){
+ const data=new Uint8Array(size*size),smooth=t=>t*t*(3-2*t);
+ const hash=(x,y)=>{let n=Math.imul(x,374761393)^Math.imul(y,668265263);n=Math.imul(n^(n>>>13),1274126177);return ((n^(n>>>16))>>>0)/4294967295;};
+ const noise=(x,y,period)=>{const i=Math.floor(x),j=Math.floor(y),u=smooth(x-i),v=smooth(y-j);const h=(a,b)=>hash((a%period+period)%period,(b%period+period)%period);return (h(i,j)*(1-u)+h(i+1,j)*u)*(1-v)+(h(i,j+1)*(1-u)+h(i+1,j+1)*u)*v;};
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){let sum=0,weight=0,amp=.52;for(const period of [4,8,16,32,64]){sum+=amp*noise(x/size*period,y/size*period,period);weight+=amp;amp*=.5;}data[y*size+x]=Math.round(sum/weight*255);}
+ return data;
+}
 const cloudVertex=`
  varying vec3 vDirection;
  void main(){vDirection=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}
 `;
 const cloudFragment=`
  varying vec3 vDirection;
- uniform float coverage;uniform float drift;uniform float nightMix;
- float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}
- float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
- float fbm(vec2 p){float total=0.0,amp=.52;mat2 rot=mat2(.8,-.6,.6,.8);for(int i=0;i<5;i++){total+=amp*noise(p);p=rot*p*2.02+vec2(11.5,7.3);amp*=.5;}return total;}
+ uniform float coverage;uniform float drift;uniform float nightMix;uniform sampler2D noiseMap;
  void main(){
   vec3 d=normalize(vDirection);
   float horizon=smoothstep(-.045,.15,d.y);
   if(horizon<.001||coverage<.002)discard;
   vec2 p=d.xz/max(.14,d.y+.17)*2.1+vec2(drift*.024,drift*.008);
-  float broad=fbm(p);float detail=fbm(p*2.5+vec2(5.0,13.0));
+  float broad=texture2D(noiseMap,p*.25).r;float detail=texture2D(noiseMap,p*.625+vec2(.31,.73)).r;
   float cloudField=.78*broad+.22*detail;
   float edge=mix(.82,.15,coverage);
   float density=smoothstep(edge,edge+.17,cloudField);
@@ -40,21 +45,23 @@ const cloudFragment=`
   #include <colorspace_fragment>
  }
 `;
-export function createWeatherEffects(T,scene,{random=Math.random}={}){
+export function createWeatherEffects(T,scene,{random=Math.random,roadMaterial=null}={}){
  let mode='clear',target=WEATHER_PRESETS.clear,state={...target},drift=0,nightMix=0,previous=null;
  const eye=new T.Vector3(),lastEye=new T.Vector3();
- const clouds=new T.Mesh(new T.SphereGeometry(1450,48,24),new T.ShaderMaterial({
-  uniforms:{coverage:{value:0},drift:{value:0},nightMix:{value:0}},
+ const cloudNoise=new T.DataTexture(makeCloudNoise(),128,128,T.RedFormat,T.UnsignedByteType);cloudNoise.wrapS=cloudNoise.wrapT=T.RepeatWrapping;cloudNoise.minFilter=T.LinearMipmapLinearFilter;cloudNoise.magFilter=T.LinearFilter;cloudNoise.generateMipmaps=true;cloudNoise.needsUpdate=true;
+ const clouds=new T.Mesh(new T.SphereGeometry(1450,40,20),new T.ShaderMaterial({
+  uniforms:{coverage:{value:0},drift:{value:0},nightMix:{value:0},noiseMap:{value:cloudNoise}},
   vertexShader:cloudVertex,fragmentShader:cloudFragment,side:T.BackSide,transparent:true,depthWrite:false,fog:false
  }));
  clouds.name='Project 71 drifting cloud sky';clouds.renderOrder=5;clouds.visible=false;clouds.frustumCulled=false;scene.add(clouds);
- const rainGeo=new T.BufferGeometry(),positions=new Float32Array(RAIN_MAX*6),drops=new Float32Array(RAIN_MAX*4);
- rainGeo.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));rainGeo.setDrawRange(0,0);
- const rain=new T.LineSegments(rainGeo,new T.LineBasicMaterial({color:0xaac5dc,transparent:true,opacity:0,depthWrite:false,fog:true}));
+ const rainGeo=new T.BufferGeometry(),positions=new Float32Array(RAIN_MAX*6),colors=new Float32Array(RAIN_MAX*6),drops=new Float32Array(RAIN_MAX*5);
+ rainGeo.setAttribute('position',new T.BufferAttribute(positions,3).setUsage(T.DynamicDrawUsage));rainGeo.setAttribute('color',new T.BufferAttribute(colors,3).setUsage(T.DynamicDrawUsage));rainGeo.setDrawRange(0,0);
+ const rain=new T.LineSegments(rainGeo,new T.LineBasicMaterial({color:0xffffff,vertexColors:true,transparent:true,opacity:0,depthWrite:false,fog:true}));
  rain.name='Project 71 local rain streaks';rain.visible=false;rain.frustumCulled=false;rain.renderOrder=10;scene.add(rain);
+ const dryRoad=roadMaterial?.color?.clone(),wetRoad=dryRoad?.clone().multiplyScalar(.63),dryRoughness=roadMaterial?.roughness;
  const dayOvercast=new T.Color(0x939fa9),nightOvercast=new T.Color(0x202d3d),overcast=new T.Color();
  function spawn(i,top=false){
-  const p=i*4;drops[p]=eye.x+(random()*2-1)*RAIN_RADIUS;drops[p+1]=top?eye.y+RAIN_HEIGHT:eye.y-2+random()*(RAIN_HEIGHT+2);drops[p+2]=eye.z+(random()*2-1)*RAIN_RADIUS;drops[p+3]=7+random()*5;
+  const p=i*5;drops[p]=eye.x+(random()*2-1)*RAIN_RADIUS;drops[p+1]=top?eye.y+RAIN_HEIGHT:eye.y-2+random()*(RAIN_HEIGHT+2);drops[p+2]=eye.z+(random()*2-1)*RAIN_RADIUS;drops[p+3]=6+random()*7;drops[p+4]=.3+random()*.7;
  }
  function setMode(id){if(!WEATHER_PRESETS[id])return false;mode=id;target=WEATHER_PRESETS[id];return true;}
  function update(dt,camera,{night=false,hemi,sun,showRain=true}={}){
@@ -74,6 +81,7 @@ export function createWeatherEffects(T,scene,{random=Math.random}={}){
    if(sun)sun.intensity*=1-state.cloud*.55;
    if(hemi)hemi.intensity*=1-state.cloud*.14;
   }
+  if(dryRoad){const wet=clamp(state.rain/.82);roadMaterial.color.copy(dryRoad).lerp(wetRoad,wet);roadMaterial.roughness=dryRoughness+( .32-dryRoughness)*wet;}
   const count=showRain?Math.round(RAIN_MAX*state.rain):0;
   rain.visible=count>0;rainGeo.setDrawRange(0,count*2);
   if(!count){previous=null;return;}
@@ -81,15 +89,18 @@ export function createWeatherEffects(T,scene,{random=Math.random}={}){
   lastEye.copy(eye);
   const wind=state.wind*.30;
   for(let i=0;i<count;i++){
-   const p=i*4,j=i*6,speed=drops[p+3];
+   const p=i*5,j=i*6,speed=drops[p+3];
    drops[p]+=wind*dt;drops[p+1]-=speed*dt;drops[p+2]+=wind*.45*dt;
    if(drops[p+1]<eye.y-2||Math.abs(drops[p]-eye.x)>RAIN_RADIUS||Math.abs(drops[p+2]-eye.z)>RAIN_RADIUS)spawn(i,true);
-   const x=drops[p],y=drops[p+1],z=drops[p+2],length=.18+speed*.022;
+   const x=drops[p],y=drops[p+1],z=drops[p+2],length=.12+speed*.025+drops[p+4]*.13;
    positions[j]=x;positions[j+1]=y;positions[j+2]=z;
-   positions[j+3]=x-wind*.028;positions[j+4]=y+length;positions[j+5]=z-wind*.013;
+   positions[j+3]=x-wind*length/speed;positions[j+4]=y+length;positions[j+5]=z-wind*.45*length/speed;
+   const distance=Math.hypot(x-eye.x,z-eye.z),strength=drops[p+4]*clamp((distance-.30)/1.5)*clamp((RAIN_RADIUS-distance)/4,.2,1);
+   colors[j]=.52*strength;colors[j+1]=.68*strength;colors[j+2]=.82*strength;
+   colors[j+3]=.15*strength;colors[j+4]=.22*strength;colors[j+5]=.30*strength;
   }
-  rainGeo.attributes.position.needsUpdate=true;
-  rain.material.opacity=state.rain*(night?.58:.37);
+  rainGeo.attributes.position.needsUpdate=true;rainGeo.attributes.color.needsUpdate=true;
+  rain.material.opacity=state.rain*(night?.75:.52);
  }
  return {setMode,update,clouds,rain,get mode(){return mode;},get state(){return {...state};}};
 }

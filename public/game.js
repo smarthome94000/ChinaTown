@@ -3,7 +3,7 @@ import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=6';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
-import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=1';
+import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=2';
 import {readDesktopPad} from './gamepad-input.js';
 import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer} from './player-stance.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
@@ -41,7 +41,7 @@ import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,facadeSetback,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH,commercialGapFootprint} from './road-rules.js';
 import {fleetPlan,cityBusFleetPlan,articulatedBusFleetPlan,trafficPose} from './traffic.js?v=passenger2';
 import {loadCityBus,loadArticulatedBus,BUS_SEATS,ARTICULATED_BUS_SEATS,busCurbPoint,busBoardDistance,busAtTerminal,busInteriorPlan,busNearDoor,moveBusPassenger,busDoorCurbPoint} from './city-bus.js?v=passenger4';
-import {createCrossingController,carHitsPerson,inRoad} from './task26-crossings.js?v=passenger2';
+import {createCrossingController,carHitsPerson,inRoad} from './task26-crossings.js?v=rain-suspend1';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LION_Z,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
@@ -798,7 +798,8 @@ for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-ewRules[r].half-.2;if(placeAsset(imp
 // Batch identical shop sign textures/meshes for VR-friendly rendering.
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
-const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);registerWindows(m,color,items);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
+let roadWeatherMaterial=null;
+const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);if(color==='#53595a')roadWeatherMaterial=m.material;registerWindows(m,color,items);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 storefrontPhotos.build();
 // Capture small, solid non-batched scenery before adding moving pedestrians.
 const fixedLightObjects=[];
@@ -816,25 +817,27 @@ const retiredPedestrianCount=Math.round(COLS*ROWS*1.5);
 let retiredPedestrianSpeedTotal=0;
 for(let i=0;i<retiredPedestrianCount;i++){rand();retiredPedestrianSpeedTotal+=.65+rand()*.7;}
 const legacyMeanWalkerSpeed=retiredPedestrianSpeedTotal/retiredPedestrianCount;
+const outdoorPedestrians=new T.Group();outdoorPedestrians.name='Outdoor pedestrians and sidewalk riders';scene.add(outdoorPedestrians);
 const streetWalkers=cityRoster(batches.get(sidewalk));
-let streetTime=0;
+let streetTime=0,pedestrianTime=0;
 advanceStreetWalkers(streetWalkers,streetTime);
 let animateStreet;
-try{animateStreet=await createStreetAnimation(T,scene,streetWalkers);}catch(e){console.warn("Using fallback walkers",e);}
+try{animateStreet=await createStreetAnimation(T,outdoorPedestrians,streetWalkers);}catch(e){console.warn("Using fallback walkers",e);}
 let cobaltWalker;
-try{cobaltWalker=await createLongWalkerAnimation(T,scene);}catch(e){console.warn('Blue Boy One asset unavailable; rest of city preserved',e);}
+try{cobaltWalker=await createLongWalkerAnimation(T,outdoorPedestrians);}catch(e){console.warn('Blue Boy One asset unavailable; rest of city preserved',e);}
 let cyberTrio;
-try{cyberTrio=await createCyberTrio(T,scene,batches.get(sidewalk));}catch(e){console.warn('Task 21 cyber trio unavailable; rest of city preserved',e);}
+try{cyberTrio=await createCyberTrio(T,outdoorPedestrians,batches.get(sidewalk));}catch(e){console.warn('Task 21 cyber trio unavailable; rest of city preserved',e);}
 let futureMen;
-try{futureMen=await createFutureMen(T,scene,batches.get(sidewalk));}catch(e){console.warn('Future Man asset unavailable; rest of city preserved',e);}
+try{futureMen=await createFutureMen(T,outdoorPedestrians,batches.get(sidewalk));}catch(e){console.warn('Future Man asset unavailable; rest of city preserved',e);}
 let newTask21Characters;
-try{newTask21Characters=await createNewCharacters(T,scene,batches.get(sidewalk));}catch(e){console.warn("New Task 21 character assets unavailable; rest of city preserved",e);}
+try{newTask21Characters=await createNewCharacters(T,outdoorPedestrians,batches.get(sidewalk));}catch(e){console.warn("New Task 21 character assets unavailable; rest of city preserved",e);}
 let cornerCleaners;
-try{cornerCleaners=await createCornerCleaners(T,scene);}catch(e){console.warn('Grant cleaner artwork unavailable; rest of city preserved',e);}
-const npcCrowd=createNpcCrowd(T,scene,animateStreet?clerks:[...clerks,...streetWalkers]);
+try{cornerCleaners=await createCornerCleaners(T,outdoorPedestrians);}catch(e){console.warn('Grant cleaner artwork unavailable; rest of city preserved',e);}
+const npcCrowd=createNpcCrowd(T,scene,clerks);
+const fallbackStreetCrowd=animateStreet?null:createNpcCrowd(T,outdoorPedestrians,streetWalkers);
 // Keep the remaining clerks and 37 independent block-style walkers.
 let blockWalkers=null;
-try{blockWalkers=await createBlockWalkers(T,scene);}catch(e){console.warn('Additional block walkers could not load; original city retained',e);}
+try{blockWalkers=await createBlockWalkers(T,outdoorPedestrians);}catch(e){console.warn('Additional block walkers could not load; original city retained',e);}
 function car(color,name,wrap){const g=makeAutonomousCar(T,color,name,wrap);scene.add(g);return g;}
 const cars=fleetPlan().map(spec=>{const g=car(spec.color,spec.name,spec.wrap),p=trafficPose(spec.route,spec.distance);g.position.set(p.x,0,p.z);g.rotation.y=p.yaw;return {...spec,g};});
 // Load failure must never interrupt the existing neighborhood.
@@ -1091,7 +1094,7 @@ const dayNight=createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busC
 });
 $('light').title='Cycle Auto, Day, Night, Real Time (San Francisco); sky always rotates';
 $('light').onclick=()=>dayNight.cycle();
-const weatherEffects=createWeatherEffects(T,scene);
+const weatherEffects=createWeatherEffects(T,scene,{roadMaterial:roadWeatherMaterial});
 function showPanel(content){document.exitPointerLock?.();pressed.clear();$('panelContent').replaceChildren(content);$('panel').hidden=false;}
 function closePanel(){$('panel').hidden=true;}
 $('close').onclick=closePanel;
@@ -1546,7 +1549,7 @@ function createHoverboardRiders(photoViews){
   if(p.partner&&photoViews?.length===8){
    const frame=photoViews[0],mat=new T.MeshBasicMaterial({map:frame.texture,alphaTest:.35,side:T.FrontSide});
    p.photo=new T.Mesh(photoPlane,mat);p.photo.position.y=frame.centerY;p.photo.scale.set(frame.width,frame.height,1);
-   p.photoFrame=0;root.add(p.photo);p.root=root;scene.add(root);continue;
+   p.photoFrame=0;root.add(p.photo);p.root=root;outdoorPedestrians.add(root);continue;
   }
   const logo=new T.Mesh(print,decal),light=new T.Mesh(bar,led);
   logo.position.y=22.7;light.position.set(0,6.63,3.62);
@@ -1554,7 +1557,7 @@ function createHoverboardRiders(photoViews){
   p.wheels=[-1,1].map(s=>{
    const tire=new T.Mesh(wheel,cloth);tire.position.set(s*8.6,5.4,0);root.add(tire);return tire;
   });
-  p.root=root;scene.add(root);
+  p.root=root;outdoorPedestrians.add(root);
  }
  return (dt,controller)=>{
   (renderer.xr.isPresenting?renderer.xr.getCamera():camera).getWorldPosition(viewer);
@@ -1573,24 +1576,29 @@ let photoRiderViews=null;
 try{photoRiderViews=await loadPhotoRiderViews(T);}catch(e){console.warn('Photo riders unavailable; retaining original 3D rider fallback',e);}
 const updateHoverboards=createHoverboardRiders(photoRiderViews);
 let updateKings;
-createKings(T,scene,batches.get(sidewalk)).then(update=>{updateKings=update;}).catch(error=>console.warn('King pedestrians unavailable',error));
+createKings(T,outdoorPedestrians,batches.get(sidewalk)).then(update=>{updateKings=update;}).catch(error=>console.warn('King pedestrians unavailable',error));
 
 const updateStreetLife=streetLife();
 function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  const pad=desktopPad(),padEnabled=started&&mode==='first'&&!renderer.xr.isPresenting&&!xrBusy&&!riding&&$('panel').hidden;
  if(padEnabled){yaw-=pad.lookX*2.15*dt;pitch=clamp(pitch-pad.lookY*1.75*dt,-1.27,1.27);if(pad.interact&&!padInteractDown)interact();}
  padInteractDown=pad.interact;
+ streetTime+=dt;
+ const pedestriansActive=crossingController.setPedestriansEnabled(weatherEffects.mode!=='rain');
+ outdoorPedestrians.visible=pedestriansActive;
  crossingController.begin();
  const viewCamera=renderer.xr.isPresenting?renderer.xr.getCamera():camera;
- advanceStreetWalkers(streetWalkers,streetTime+=dt,crossingController,dt);
- npcCrowd.update();blockWalkers?.update(dt,crossingController);
- updateHoverboards(dt,crossingController);
- animateStreet?.(streetTime,viewCamera,crossingController,dt);
- cobaltWalker?.update(dt,viewCamera,crossingController);
- newTask21Characters?.update(dt,viewCamera,crossingController);
- cyberTrio?.update(dt,viewCamera,crossingController);
- futureMen?.update(dt,viewCamera,crossingController);
- updateKings?.(dt,viewCamera,crossingController);
+ if(pedestriansActive){
+  advanceStreetWalkers(streetWalkers,pedestrianTime+=dt,crossingController,dt);
+  fallbackStreetCrowd?.update();blockWalkers?.update(dt,crossingController);
+  updateHoverboards(dt,crossingController);
+  animateStreet?.(pedestrianTime,viewCamera,crossingController,dt);
+  cobaltWalker?.update(dt,viewCamera,crossingController);
+  newTask21Characters?.update(dt,viewCamera,crossingController);
+  cyberTrio?.update(dt,viewCamera,crossingController);
+  futureMen?.update(dt,viewCamera,crossingController);
+  updateKings?.(dt,viewCamera,crossingController);
+ }
  crossingController.advance(dt);
  for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;if(c.kind==='bus')c.g.visible=c===riding||!(c.warpRemaining>0||c.warpTargetDistance!=null);}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
@@ -1610,7 +1618,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
  else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const floor=playerFloor(),lift=jumpOffset(jumpTime),base=new T.Vector3(pos.x,floor+EYE_HEIGHT[playerStance]+lift,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,playerStance==='prone'?.3:playerStance==='sit'?1.3:2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.position.y=floor+lift;player.rotation.y=yaw;}
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);$('street').textContent=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);drawMap($('miniCanvas'));if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':parkChessActive?'Chess · WASD move · Drag empty space or right-drag to look · Left-drag pieces · Z/X/C stance · Space jump':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look')+' · Z/X/C stance · Space jump';}
- cornerCleaners?.update(streetTime,viewCamera);
+ if(pedestriansActive)cornerCleaners?.update(pedestrianTime,viewCamera);
  updateStreetLife(dt);updateGarden(streetTime);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  clayTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
