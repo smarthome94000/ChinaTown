@@ -4,7 +4,8 @@ import {PYRAMID} from './transamerica-pyramid.js';
 import {STEP_X,STEP_Z,northSouth,eastWest} from './layout.js';
 const col=northSouth.indexOf('Kearny St'),row=eastWest.indexOf('Clay St');
 export const isMerchantBlock=(r,c)=>r===row&&c===col;
-export const HILTON_HEIGHT=PYRAMID.height/2;
+// User-approved map proportion: 35% of the Transamerica Pyramid height (~298 ft).
+export const HILTON_HEIGHT=PYRAMID.height*.35;
 export function merchantBlockPlan(){
  const x0=col*STEP_X+15,x1=(col+1)*STEP_X-15,z=-(row+.5)*STEP_Z,w=(x1-x0)/3;
  const lots=[{id:1,x:x0+w,z:z-17,w:2*w,d:24,h:HILTON_HEIGHT},
