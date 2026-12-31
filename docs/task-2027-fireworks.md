@@ -196,3 +196,8 @@ animate();
 
 - Verified previous two-port runtime LIVE on Render deployment `dep-dcrck4nnifrs73corvo0`, commit `aa3bd6c57f521606dcf5d713c9bc154969072f90`.
 - User requested only the Pine–Bush–Grant–Kearny decorative fireworks launch twice as high and expand twice as large. The original Montgomery/Sansome port and large Happy New Year's / 2027 greeting remain unchanged. General Bush bursts now target about 400–800 ft (or roof-clearance adjusted); spark size and count unchanged. Five focused tests passed.
+
+## Final height and brightness revision
+
+- Supersedes the preliminary 2× Bush height: user selected **2.5× original height** (approximately 500–1,000 ft, with roof clearance) and **2× burst diameter** at the Pine/Bush/Grant/Kearny port only.
+- Both ports' decorative bursts and trails use 2× emission brightness; greeting launch, text size, placement, and brightness remain unchanged. Five focused tests passed including brightness differentiation and height scaling.
