@@ -1189,6 +1189,12 @@ parkVRChess?.setViewAction((action)=>{
  if(action!=='seat')closePanel();focusParkChess();
 });
 $('parkChess').onclick=openParkChess;
+$('playOnline').onclick=()=>{
+ if(!parkChessActive)openParkChess();
+ if(!parkChessActive)return;
+ showPanel(parkVRChess.panel);
+ parkVRChess.openOnline();
+};
 function interact(){if(exitFloorMode())return;if(riding||!near||(!parkChessActive&&near!==parkVRChess&&near!==marketChess&&nearestRideCar()?.kind==='bus')){rideAction();return;}if(near===parkVRChess){if(parkChessActive){if(!document.body.classList.contains('menu-hidden'))showPanel(parkVRChess.panel);}else openParkChess();return;}if(near===marketChess){chessEntered=true;if(chessOpen())closePanel();else showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
 $('interactTouch').onclick=interact;$('prompt').style.cursor='pointer';$('prompt').setAttribute('role','button');$('prompt').onclick=interact;
 window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code)||($('panel').hidden&&RESERVED_PLAYER_KEYS.includes(e.code)))e.preventDefault();if(e.repeat)return;if(floorRobotExitKey(playerStance,e.code,keys)){exitFloorMode();return;}if(e.code==='Escape'){if($('panel').hidden&&parkChessActive)leaveParkChess();else closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(playerStanceKey(e.code))return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact){if(!near||(near!==marketChess&&near!==parkVRChess))interact();}else pressed.add(e.code);});

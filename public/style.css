@@ -73,3 +73,6 @@ body.park-online-preview #panel:has(.park-vr-chess){top:205px;max-height:calc(10
 .park-room-preview .room-player-list{margin:0;padding-left:20px;line-height:1.65}
 @media(max-width:700px){#parkRoomChatDock{top:auto;bottom:12px;width:min(260px,calc(100vw - 28px));flex-direction:column-reverse}#parkRoomChat{max-height:36vh;overflow:auto}body.park-online-preview #panel:has(.park-vr-chess){max-height:calc(100dvh - 260px)}}
 @media(max-height:550px){#parkRoomMenuToggle,#parkRoomChatDock{top:90px}body.park-online-preview #panel:has(.park-vr-chess){top:140px;max-height:calc(100dvh - 155px)}}
+
+/* Keep the main online entry next to VR, including on wrapped rows. */
+.online-vr-controls{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;max-width:100%;min-width:0}
