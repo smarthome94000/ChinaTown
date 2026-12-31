@@ -105,8 +105,23 @@ export function busCurbPoint(p,offset=4.2){
 }
 export function canBoardBus(bus,player,clear){
  if(!busInPassengerService(bus)||busAtTerminal(bus))return false;
+ return Number.isFinite(busBoardDistance(bus,player,clear));
+}
+// Project onto the whole passenger-side flank, not only the vehicle center.
+// A player at either door can board even if the bus is a long articulated one.
+export function busBoardDistance(bus,player,clear){
+ if(!busInPassengerService(bus)||busAtTerminal(bus))return Infinity;
  const pose=bus.pose??{x:bus.g.position.x,z:bus.g.position.z,yaw:bus.g.rotation.y};
- return [4.2,5.2,6.2].some(offset=>{const curb=busCurbPoint(pose,offset);return Math.hypot(player.x-curb.x,player.z-curb.z)<3&&clear(curb);});
+ const sin=Math.sin(pose.yaw),cos=Math.cos(pose.yaw),length=bus.halfLength??6.25;
+ const dx=player.x-pose.x,dz=player.z-pose.z;
+ const along=Math.max(-length,Math.min(length,dx*sin+dz*cos));
+ let best=Infinity;
+ for(const offset of [3.2,4.2,5.2,6.2,7.2]){
+  const curb={x:pose.x+along*sin+offset*cos,z:pose.z+along*cos-offset*sin};
+  const d=Math.hypot(player.x-curb.x,player.z-curb.z);
+  if(d<=4.5&&clear(curb))best=Math.min(best,d);
+ }
+ return best;
 }
 
 // A passenger never boards during an invisible street transfer or after the
