@@ -39,7 +39,7 @@ import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
 import {renderStreetSigns} from './street-signs.js';
 import {nsRules,ewRules,commercial,laneCenters,frontage,northSouthAlleys,alleyForBlock,alleyAtPosition,alleyLots,ALLEY_SIDEWALK_WIDTH,grantSidewalkSegments,facadeSetback,EW_SIDEWALK_WIDTH,COMMERCIAL_SIDEWALK_WIDTH,commercialGapFootprint} from './road-rules.js';
 import {fleetPlan,cityBusFleetPlan,articulatedBusFleetPlan,trafficPose} from './traffic.js?v=passenger2';
-import {loadCityBus,loadArticulatedBus,BUS_SEATS,ARTICULATED_BUS_SEATS,busCurbPoint,busBoardDistance,busAtTerminal} from './city-bus.js?v=passenger3';
+import {loadCityBus,loadArticulatedBus,BUS_SEATS,ARTICULATED_BUS_SEATS,busCurbPoint,busBoardDistance,busAtTerminal,busInteriorPlan,busNearDoor,moveBusPassenger,busDoorCurbPoint} from './city-bus.js?v=passenger4';
 import {createCrossingController,carHitsPerson,inRoad} from './task26-crossings.js?v=passenger2';
 import {loadImportedAssets,placeAsset} from './imported-assets.js';
 import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GATE_ROW,GATE_POSTS,GATE_LIONS,GATE_LION_Z,GATE_LANTERNS,gateColliders,keepHydrant,SPAWN_X,SPAWN_Z,SHOP_COL,northSouth,eastWest,shops,identify,bounds,clamp,blocked} from './layout.js';
@@ -862,19 +862,19 @@ const crossingController=createCrossingController(cars);
   ['Rear center',0,1.52,1.01],
   ['Rear left',-.539,1.52,1.01]
  ];
- let rideSeat=0;
+ let rideSeat=0,busWalk=null;
  function selectRideSeat(e){
   if(!riding || !$('panel').hidden || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || e.repeat || e.isComposing || e.target.isContentEditable) return false;
   const key=/^(?:Digit|Numpad)([1-4])$/.exec(e.code);
   if(!key || (e.code.startsWith('Numpad') && e.key!==key[1])) return false;
-  rideSeat=Number(key[1])-1;
+  rideSeat=Number(key[1])-1;busWalk=null;
   e.preventDefault();
   return true;
  }
  let riding=null,exitRequested=false,rideYaw=0,ridePitch=0;
  // Task 13: shared open cabin for passenger mode only. Local -Z points forward.
  const busSeatPanel=document.createElement('div');busSeatPanel.id='busSeats';busSeatPanel.hidden=true;busSeatPanel.setAttribute('aria-label','City bus passenger seats');
- const busSeatButtons=BUS_SEATS.map(([name],i)=>{const b=document.createElement('button');b.textContent=String(i+1);b.title=name;b.setAttribute('aria-label','Seat '+(i+1)+' '+name);b.onclick=()=>{if(riding?.kind==='bus')rideSeat=i;};busSeatPanel.append(b);return b;});
+ const busSeatButtons=BUS_SEATS.map(([name],i)=>{const b=document.createElement('button');b.textContent=String(i+1);b.title=name;b.setAttribute('aria-label','Seat '+(i+1)+' '+name);b.onclick=()=>{if(riding?.kind==='bus'){rideSeat=i;busWalk=null;}};busSeatPanel.append(b);return b;});
  document.body.append(busSeatPanel);
  const rideCabin=new T.Group();scene.add(rideCabin);rideCabin.visible=false;
  const waymoTV=createWaymoTV(T,rideCabin,renderer);
@@ -952,13 +952,12 @@ const crossingController=createCrossingController(cars);
   return p.x>=bounds.minX&&p.x<=bounds.maxX&&p.z>=bounds.minZ&&p.z<=bounds.maxZ&&!inRoad(p,.65)&&!blocked(p.x,p.z,rects,.48)&&cars.every(q=>!carHitsPerson(q.pose??{x:q.g.position.x,z:q.g.position.z,yaw:q.g.rotation.y,halfLength:q.halfLength,halfWidth:q.halfWidth},p,.25));
  }
  function nearestRideCar(){let closest=null,dist=7.6;for(const c of cars){
-  if(c.kind==='bus'&&!canBoardBus(c,pos,busSidewalkClear))continue;
-  const d=Math.hypot(c.g.position.x-pos.x,c.g.position.z-pos.z);if(d<dist){closest=c;dist=d;}}return closest;}
+  const d=c.kind==='bus'?busBoardDistance(c,pos,busSidewalkClear):Math.hypot(c.g.position.x-pos.x,c.g.position.z-pos.z);if(d<dist){closest=c;dist=d;}}return closest;}
  function pickRideExit(c){
   if(c.kind==='bus'){
    if(c.warpRemaining>0||c.warpTargetDistance!=null)return;
-   for(const offset of [4.2,5.2,6.2]){
-    const p=busCurbPoint(c.pose,offset);
+   for(const localZ of busAtTerminal(c)?[busWalk?.z??0,0]:[busWalk?.z??0])for(const offset of [4.2,5.2,6.2,7.2]){
+    const p=busDoorCurbPoint(c.pose,offset,localZ);
     if(busSidewalkClear(p))return p;
    }
    return;
@@ -975,25 +974,26 @@ const crossingController=createCrossingController(cars);
  }
  function rideAction(){
   if(!started||mode==='orbit'||renderer.xr.isPresenting||!$('panel').hidden)return false;
-  if(riding){exitRequested=!exitRequested;return true;}
+  if(riding){if(riding.kind==='bus'&&busWalk&&!busNearDoor(riding,busWalk)&&!exitRequested)return true;exitRequested=!exitRequested;return true;}
   const c=nearestRideCar();if(!c)return false;
-  riding=c;rideSeat=0;exitRequested=false;rideYaw=ridePitch=0;pressed.clear();touch.clear();mode='first';setView();player.visible=false;if(c.kind==='bus'){rideCabin.visible=false;c.g.visible=true;}else{rideCabin.visible=true;c.g.visible=false;}busSeatPanel.hidden=c.kind!=='bus';vrBtn.disabled=true;
+  riding=c;rideSeat=0;busWalk=null;exitRequested=false;rideYaw=ridePitch=0;pressed.clear();touch.clear();mode='first';setView();player.visible=false;if(c.kind==='bus'){rideCabin.visible=false;c.g.visible=true;}else{rideCabin.visible=true;c.g.visible=false;}busSeatPanel.hidden=c.kind!=='bus';vrBtn.disabled=true;
   if(matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();
   return true;
  }
- function updateRide(){
+ function updateRide(dt){
   const c=riding;pos.copy(c.g.position);rideCabin.position.copy(c.g.position);rideCabin.rotation.y=c.g.rotation.y;
   if(c.kind==='bus'&&busAtTerminal(c))exitRequested=true;
-   if(exitRequested){const p=pickRideExit(c);if(p){c.g.visible=true;rideCabin.visible=false;busSeatPanel.hidden=true;riding=null;exitRequested=false;pos.set(p.x,0,p.z);yaw=c.g.rotation.y;pitch=0;pressed.clear();touch.clear();mode='first';setView();updateVRButton();return;}}
+   if(exitRequested){const p=pickRideExit(c);if(p){c.g.visible=true;rideCabin.visible=false;busSeatPanel.hidden=true;riding=null;busWalk=null;exitRequested=false;pos.set(p.x,0,p.z);yaw=c.g.rotation.y;pitch=0;pressed.clear();touch.clear();mode='first';setView();updateVRButton();return;}}
   const a=c.g.rotation.y+rideYaw;
   const isBus=c.kind==='bus';
   const [seatLabel,sx,sy,sz]=(isBus?(c.variant==='articulated'?ARTICULATED_BUS_SEATS:BUS_SEATS):rideSeats)[rideSeat];
+  if(isBus&&$('panel').hidden&&!exitRequested){const forward=Number(active('forward'))-Number(active('back')),side=Number(active('right'))-Number(active('left'));if(forward||side){if(!busWalk)busWalk=moveBusPassenger(c,{x:0,z:sz});busWalk=moveBusPassenger(c,busWalk,{forward,side,yaw:rideYaw,run:active('run'),dt});}}
   busSeatPanel.hidden=!isBus||!$('panel').hidden;
-  if(isBus)busSeatButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===rideSeat)));
-  const seat=new T.Vector3(sx,sy,sz).applyAxisAngle(new T.Vector3(0,1,0),c.g.rotation.y).add(c.g.position);
+  if(isBus)busSeatButtons.forEach((b,i)=>b.setAttribute('aria-pressed',String(!busWalk&&i===rideSeat)));
+  const seat=new T.Vector3(busWalk?.x??sx,busWalk?.y??sy,busWalk?.z??sz).applyAxisAngle(new T.Vector3(0,1,0),c.g.rotation.y).add(c.g.position);
   const forward=new T.Vector3(-Math.sin(a)*Math.cos(ridePitch),Math.sin(ridePitch),-Math.cos(a)*Math.cos(ridePitch));
   camera.position.copy(seat);camera.lookAt(seat.clone().add(forward));player.visible=false;
-  $('prompt').hidden=false;$('prompt').textContent=exitRequested?(isBus?'Waiting for a clear bus curb':'Waiting for a clear sidewalk')+' · '+keyName(keys.interact)+' to cancel':'Seat '+(rideSeat+1)+' · '+seatLabel+(isBus?'':' · Click dashboard TV / Mirror')+' · 1–4 Switch seats · '+keyName(keys.interact)+' Exit '+c.name;
+  $('prompt').hidden=false;$('prompt').textContent=exitRequested?(isBus?'Waiting for a clear bus curb':'Waiting for a clear sidewalk')+' · '+keyName(keys.interact)+' to cancel':isBus?(busWalk?(busNearDoor(c,busWalk)?keyName(keys.interact)+' · Exit bus':'Walk along aisle to a door'):'Seat '+(rideSeat+1)+' · '+seatLabel+' · WASD stand and walk')+' · 1–4 Seats':'Seat '+(rideSeat+1)+' · '+seatLabel+' · Click dashboard TV / Mirror · 1–4 Switch seats · '+keyName(keys.interact)+' Exit '+c.name;
  }
 
 const player=person('#4f7b77');scene.add(player);
@@ -1592,7 +1592,7 @@ function tick(time,frame){const dt=Math.min(clock.getDelta(),.05);
  crossingController.advance(dt);
  for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;if(c.kind==='bus')c.g.visible=c===riding||!(c.warpRemaining>0||c.warpTargetDistance!=null);}
  if(renderer.xr.isPresenting){updateXR(dt,frame);$('prompt').hidden=true;near=null;}
- else if(riding){near=null;updateRide();}
+ else if(riding){near=null;updateRide(dt);}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back'))-(padEnabled?pad.moveY:0),s=Number(active('right'))-Number(active('left'))+(padEnabled?pad.moveX:0),spd=(active('run')||(padEnabled&&pad.run)?7:3.7)*dt/Math.max(1,Math.hypot(f,s));let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
  if(inChessRoom())chessEntered=true;
  if(!inChessRoom()&&chessEntered){chessEntered=false;chessHold=null;marketChess.game.clearSelection();if(chessOpen())closePanel()}
