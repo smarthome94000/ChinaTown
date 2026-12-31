@@ -43,6 +43,6 @@ export async function createBlockWalkers(T,scene){
   batches.push(makeBatches(T,scene,model??template,others.filter(a=>a.design===name),model?undefined:blueMaterial));
  }
  const update=(dt,controller)=>{for(const a of all){if(controller)controller.mutable(a,dt,advanceBlockWalker);else advanceBlockWalker(a,dt);}for(const b of batches)b.update();};
- update(0);return {update,blues,others};
+ update(0);return {update,blues,others,createBlueAvatar(){const group=new T.Group();for(const name of partNames){const source=template.getObjectByName(name);const mesh=new T.Mesh(source.geometry,blueMaterial);mesh.name=name;mesh.position.copy(source.position);group.add(mesh);}return group;}};
 }
 

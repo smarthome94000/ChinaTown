@@ -1,3 +1,6 @@
+import {loadFloorRobotRear} from './task21-floor-robot.js';
+import {createGuestOnline} from './guest-online.js';
+import {PLAYER_AVATARS,validAvatar,createAvatarView} from './task21-player-avatars.js';
 import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lighting.js?v=2';
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=6';
@@ -5,7 +8,7 @@ import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=2';
 import {readDesktopPad} from './gamepad-input.js';
-import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer} from './player-stance.js';
+import {STANCE_KEYS,RESERVED_PLAYER_KEYS,EYE_HEIGHT,JUMP_DURATION,jumpOffset,applyPlayerPose,floorForPlayer,floorRobotExitKey} from './player-stance.js';
 import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
 import {isEmpressLot,modelEmpressOfChina} from './empress-of-china.js';
 import {task39Plan,buildTask39} from './task39-site.js';
@@ -979,6 +982,7 @@ const crossingController=createCrossingController(cars);
   return opts.filter(p=>p.x>=bounds.minX&&p.x<=bounds.maxX&&p.z>=bounds.minZ&&p.z<=bounds.maxZ&&!blocked(p.x,p.z,rects,.48)&&cars.every(q=>Math.hypot(q.g.position.x-p.x,q.g.position.z-p.z)>2.35)).sort((a,b)=>Math.hypot(a.x-x,a.z-z)-Math.hypot(b.x-x,b.z-z))[0];
  }
  function rideAction(){
+  if(exitFloorMode())return false;
   if(!started||mode==='orbit'||renderer.xr.isPresenting||!$('panel').hidden)return false;
   if(riding){if(riding.kind==='bus'&&busWalk&&!busNearDoor(riding,busWalk)&&!exitRequested)return true;exitRequested=!exitRequested;return true;}
   const c=nearestRideCar();if(!c)return false;
@@ -1003,8 +1007,18 @@ const crossingController=createCrossingController(cars);
  }
 
 const player=person('#4f7b77');scene.add(player);
+let floorRobotRear=null;
+loadFloorRobotRear(T).then(sprite=>{floorRobotRear=sprite;}).catch(error=>console.warn('Floor robot rear image unavailable; using original 3D fallback',error));
+const avatarView=createAvatarView(T,scene,outdoorPedestrians,()=>blockWalkers?.createBlueAvatar(),()=>floorRobotRear);
+let selectedAvatar=2;
+try{const saved=Number(localStorage.getItem('ct-player-avatar'));if(validAvatar(saved))selectedAvatar=saved;}catch{}
+avatarView.select(selectedAvatar);
 let playerStance='stand',jumpTime=JUMP_DURATION;
-function setPlayerStance(stance){playerStance=stance;applyPlayerPose(player,stance);}
+function setPlayerStance(stance){
+ playerStance=stance;applyPlayerPose(player,stance);
+ if(stance==='prone'){near=null;$('prompt').hidden=true;if(parkChessActive)leaveParkChess();chessHold=null;mode='third';setView();}
+}
+function exitFloorMode(){if(playerStance!=='prone')return false;setPlayerStance('stand');return true;}
 function playerFloor(){const y=floorForPlayer(pos.x,pos.z,batches.get(sidewalk)||[],park,gardenLift(pos.x,pos.z),CARPET_OFFSET,CARPET_SPAN);return inPyramidPark(pos.x,pos.z)?Math.max(y,pyramidPark.ground):y;}
 function playerStanceKey(code){
  if(!started||mode==='orbit'||riding||xrBusy||renderer.xr.isPresenting)return false;
@@ -1037,7 +1051,7 @@ async function checkVR(){
 }
 let vrProfile=preferredVRProfile(navigator.userAgent);
 vrBtn.onclick=async()=>{
- if(xrBusy||riding)return;
+ if(exitFloorMode()||xrBusy||riding)return;
  const existing=renderer.xr.getSession();
  if(existing){try{await existing.end();}catch(e){showVRHelp(vrError(e));}return;}
  const env=vrEnvironment(),state=xrEnvironment(env);
@@ -1096,14 +1110,14 @@ const pressed=new Set(), touch=new Set();
 function keyName(code){return code.replace('Key','').replace('ShiftLeft','Shift').replace('Arrow','');}
 function start(next='first'){vrFailure='';started=true;mode=next;$('intro').hidden=true;setView();if(mode!=='orbit'&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();}
 function setView(){$('view').textContent=(mode==='third'?'Third person':'First person')+' · '+keyName(keys.view);$('orbit').textContent=mode==='orbit'?'Return to street':'City view';player.visible=mode==='third';scene.fog.near=mode==='orbit'?4000:180;scene.fog.far=mode==='orbit'?6000:950;}
-function toggleView(){if(riding)return;if(mode==='orbit'){start('first');return;}mode=mode==='first'?'third':'first';setView();}
-function orbit(){if(riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
+function toggleView(){if(exitFloorMode()||riding)return;if(mode==='orbit'){start('first');return;}mode=mode==='first'?'third':'first';setView();}
+function orbit(){if(exitFloorMode()||riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
 const dayNight=createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busCycleLights,on=>{
  night=on;setWindowLights(night);waymoLights.setNight(night);parkVRChess?.setNight(night);pyramid.setNight(night);updateGarden.setNight(night);
 });
 $('light').title='Cycle Auto, Day, Night, Real Time (San Francisco); sky always rotates';
-$('light').onclick=()=>dayNight.cycle();
+$('light').onclick=()=>{if(!exitFloorMode())dayNight.cycle();};
 const weatherEffects=createWeatherEffects(T,scene,{roadMaterial:roadWeatherMaterial});
 function showPanel(content){document.exitPointerLock?.();pressed.clear();$('panelContent').replaceChildren(content);$('panel').hidden=false;}
 function closePanel(){$('panel').hidden=true;}
@@ -1111,10 +1125,32 @@ $('close').onclick=closePanel;
 function el(tag,txt){const n=document.createElement(tag);if(txt)n.textContent=txt;return n;}
 function drawMap(cv,big=false){const c=cv.getContext('2d'),w=cv.width,h=cv.height,pad=big?80:10,py=big?38:10,xx=x=>pad+x/CITY_WIDTH*(w-pad-(big?28:10)),zz=z=>h-py+z/CITY_DEPTH*(h-py*2);c.fillStyle='#202e2e';c.fillRect(0,0,w,h);for(let i=0;i<COLS;i++)for(let j=0;j<ROWS;j++){c.fillStyle=(i+j)%2?'#686b5a':'#52665c';c.fillRect(xx(i*STEP_X)+3,zz(-(j+1)*STEP_Z)+3,xx(STEP_X)-xx(0)-6,zz(0)-zz(-STEP_Z)-6);}c.fillStyle='#69a650';c.fillRect(xx(park.x-park.width/2),zz(park.z-park.depth/2),xx(park.width)-xx(0),zz(0)-zz(-park.depth));c.fillRect(xx(pyramidPark.x-pyramidPark.width/2),zz(pyramidPark.z-pyramidPark.depth/2),xx(pyramidPark.width)-xx(0),zz(0)-zz(-pyramidPark.depth));c.strokeStyle='#b8b1a1';c.lineWidth=big?1.5:1;for(let i=0;i<=COLS;i++){c.beginPath();c.moveTo(xx(i*STEP_X),zz(0));c.lineTo(xx(i*STEP_X),zz(-CITY_DEPTH));c.stroke();}for(let j=0;j<=ROWS;j++){c.beginPath();c.moveTo(xx(0),zz(-j*STEP_Z));c.lineTo(xx(CITY_WIDTH),zz(-j*STEP_Z));c.stroke();}
  c.beginPath();c.moveTo(xx(commercial.westCol*STEP_X),zz(-commercial.row*STEP_Z));c.lineTo(xx(commercial.eastCol*STEP_X),zz(-commercial.row*STEP_Z));c.stroke();for(const a of [...northSouthAlleys,...task39Walks]){c.beginPath();c.moveTo(xx(a.x),zz(-a.northRow*STEP_Z));c.lineTo(xx(a.x),zz(-a.southRow*STEP_Z));c.stroke();if(big){c.save();c.translate(xx(a.x)+4,zz(-(a.northRow+a.southRow)*STEP_Z/2));c.rotate(-Math.PI/2);c.font='9px system-ui';c.textAlign='center';c.fillStyle='#e9e3d5';c.fillText(a.name,0,0);c.restore();}}if(big)for(const s of shops){c.fillStyle='#e7b361';c.fillRect(xx(s.x)-2,zz(s.z)-2,4,4);}if(big)for(const p of realLocations){c.fillStyle='#67d9f0';c.beginPath();c.arc(xx(p.mapX),zz(p.mapZ),5,0,Math.PI*2);c.fill();}c.fillStyle='#db5843';c.fillRect(xx(GATE_X)-4,zz(GATE_Z)-3,8,6);c.fillStyle='#fff3b8';c.beginPath();c.arc(xx(pos.x),zz(pos.z),big?5:3,0,Math.PI*2);c.fill();if(big){c.font='10px system-ui';c.fillStyle='#ede4ce';c.textAlign='center';northSouth.forEach((s,i)=>c.fillText(s.replace(' Street',''),xx(i*STEP_X),22));c.textAlign='right';eastWest.forEach((s,i)=>c.fillText(s,pad-5,zz(-i*STEP_Z)+3));}}
-function map(){if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Cyan: real-world address · Gold: walkable shops · Red: Dragon Gate · Cream: your position.'));for(const p of realLocations){const b=el('button',p.name+' · '+p.address.split(',')[0]);b.onclick=()=>showRealLocation(p);wrap.append(b);}showPanel(wrap);drawMap(cv,true);}
+function map(){if(exitFloorMode())return;if(!$('panel').hidden){closePanel();return;}const wrap=el('div');wrap.append(el('h2','Neighborhood map'));const cv=el('canvas');cv.id='bigmap';cv.width=560;cv.height=630;wrap.append(cv,el('p','Cyan: real-world address · Gold: walkable shops · Red: Dragon Gate · Cream: your position.'));for(const p of realLocations){const b=el('button',p.name+' · '+p.address.split(',')[0]);b.onclick=()=>showRealLocation(p);wrap.append(b);}showPanel(wrap);drawMap(cv,true);}
 $('map').onclick=map;
-$('clayTV').onclick=()=>{if(clayTV)showPanel(clayTV.controls);};
-$('settings').onclick=()=>{const wrap=el('div');wrap.append(el('h2','Keyboard controls'),el('h3','Car seats'),
+const guestOnline=createGuestOnline(T,scene,outdoorPedestrians,()=>blockWalkers?.createBlueAvatar(),()=>({
+ x:pos.x,y:Math.max(0,playerFloor()+jumpOffset(jumpTime)),z:pos.z,yaw:Math.atan2(Math.sin(yaw),Math.cos(yaw)),
+ stance:playerStance,avatar:selectedAvatar,visible:started&&mode!=='orbit'&&!riding
+}),status=>{$('online').textContent=guestOnline.active?'Online · '+status:'Online';const badge=$('guestStatus');if(badge)badge.textContent=status;});
+$('online').onclick=()=>{
+ if(exitFloorMode())return;
+ const wrap=el('div');wrap.append(el('h2','Online guest mode'),el('p','Choose an avatar, then explore with other guests. No account or password required.'));
+ const status=el('p',guestOnline.status);status.id='guestStatus';status.setAttribute('aria-live','polite');wrap.append(status);
+ const join=el('button','Join public world');join.onclick=()=>{if(!started){started=true;mode='third';$('intro').hidden=true;setView();}guestOnline.join();};
+ const leave=el('button','Go offline');leave.onclick=()=>guestOnline.leave();
+ wrap.append(join,leave);showPanel(wrap);
+};
+$('avatar').onclick=()=>{
+ if(exitFloorMode())return;
+ const wrap=el('div');wrap.append(el('h2','Choose your avatar'));
+ for(const def of PLAYER_AVATARS){
+  const button=el('button',def.name);button.type='button';button.setAttribute('aria-pressed',String(def.id===selectedAvatar));
+  button.onclick=()=>{selectedAvatar=def.id;avatarView.select(def.id);try{localStorage.setItem('ct-player-avatar',String(def.id));}catch{}closePanel();if(!riding&&!renderer.xr.isPresenting){started=true;mode='third';$('intro').hidden=true;setView();}};
+  wrap.append(button);
+ }
+ showPanel(wrap);
+};
+$('clayTV').onclick=()=>{if(exitFloorMode())return;if(clayTV)showPanel(clayTV.controls);};
+$('settings').onclick=()=>{if(exitFloorMode())return;const wrap=el('div');wrap.append(el('h2','Keyboard controls'),el('h3','Car seats'),
  el('p','While riding, press 1–4 without Ctrl. The number pad works with Num Lock on.'),el('p','Desktop first person: connect a standard gamepad and press a button to enable it. Left stick walks, right stick looks, left-stick click runs, and A / Cross interacts.'));
  const seats=el('div');
  seats.style.cssText='display:grid;grid-template-columns:auto 1fr;gap:6px 14px;align-items:center';
@@ -1129,7 +1165,7 @@ function focusParkChess(){
  const [dx,dz]=[[0,-1],[1,0],[0,1],[-1,0]][parkVRChess.seat];
  pos.x=park.x+dx*d;pos.z=park.z+offset+dz*d;yaw=Math.atan2(dx,dz);pitch=parkChessCarpet?-.22:-.48;setView();
 }
-function openParkChess(){if(riding||renderer.xr.isPresenting||!parkVRChess)return;started=true;mode='first';$('intro').hidden=true;document.exitPointerLock?.();pressed.clear();closePanel();parkChessActive=true;document.body.classList.add('park-chess-playing');parkChessCarpet=true;parkVRChess.hud.hidden=false;parkVRChess.setActive(true);focusParkChess();}
+function openParkChess(){if(exitFloorMode()||riding||renderer.xr.isPresenting||!parkVRChess)return;started=true;mode='first';$('intro').hidden=true;document.exitPointerLock?.();pressed.clear();closePanel();parkChessActive=true;document.body.classList.add('park-chess-playing');parkChessCarpet=true;parkVRChess.hud.hidden=false;parkVRChess.setActive(true);focusParkChess();}
 parkVRChess?.setViewAction((action)=>{
  if(action==='exit'){leaveParkChess();return;}
  if(action==='settings'){if(document.body.classList.contains('menu-hidden'))return;if(!$('panel').hidden&&$('panelContent').contains(parkVRChess.panel))closePanel();else showPanel(parkVRChess.panel);return;}
@@ -1139,9 +1175,9 @@ parkVRChess?.setViewAction((action)=>{
  if(action!=='seat')closePanel();focusParkChess();
 });
 $('parkChess').onclick=openParkChess;
-function interact(){if(riding||!near||(!parkChessActive&&near!==parkVRChess&&near!==marketChess&&nearestRideCar()?.kind==='bus')){rideAction();return;}if(near===parkVRChess){if(parkChessActive){if(!document.body.classList.contains('menu-hidden'))showPanel(parkVRChess.panel);}else openParkChess();return;}if(near===marketChess){chessEntered=true;if(chessOpen())closePanel();else showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
+function interact(){if(exitFloorMode())return;if(riding||!near||(!parkChessActive&&near!==parkVRChess&&near!==marketChess&&nearestRideCar()?.kind==='bus')){rideAction();return;}if(near===parkVRChess){if(parkChessActive){if(!document.body.classList.contains('menu-hidden'))showPanel(parkVRChess.panel);}else openParkChess();return;}if(near===marketChess){chessEntered=true;if(chessOpen())closePanel();else showPanel(marketChess.panel);return;}if(near.id){showRealLocation(near);return;}const wrap=el('div');wrap.append(el('h2',near.name),el('p',near.han),...(near.hasClerk?[el('p','“'+near.greeting+'”')]:[]),el('h3','Today’s menu'));for(const item of near.items)wrap.append(el('p',item));wrap.append(el('p','Browsing only — purchases are planned for a later version.'));showPanel(wrap);}
 $('interactTouch').onclick=interact;$('prompt').style.cursor='pointer';$('prompt').setAttribute('role','button');$('prompt').onclick=interact;
-window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code)||($('panel').hidden&&RESERVED_PLAYER_KEYS.includes(e.code)))e.preventDefault();if(e.repeat)return;if(e.code==='Escape'){if($('panel').hidden&&parkChessActive)leaveParkChess();else closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(playerStanceKey(e.code))return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact){if(!near||(near!==marketChess&&near!==parkVRChess))interact();}else pressed.add(e.code);});
+window.addEventListener('keydown',e=>{if(e.target.tagName==='INPUT'||selectRideSeat(e))return;if(Object.values(keys).includes(e.code)||($('panel').hidden&&RESERVED_PLAYER_KEYS.includes(e.code)))e.preventDefault();if(e.repeat)return;if(floorRobotExitKey(playerStance,e.code,keys)){exitFloorMode();return;}if(e.code==='Escape'){if($('panel').hidden&&parkChessActive)leaveParkChess();else closePanel();return;}if(e.code===keys.map){map();return;}if(!$('panel').hidden)return;if(playerStanceKey(e.code))return;if(e.code===keys.view)toggleView();else if(e.code===keys.interact){if(!near||(near!==marketChess&&near!==parkVRChess))interact();}else pressed.add(e.code);});
 window.addEventListener('keyup',e=>pressed.delete(e.code));window.addEventListener('blur',()=>pressed.clear());
 renderer.domElement.addEventListener('click',e=>{if(riding&&riding.kind!=='bus'&&$('panel').hidden&&waymoTV.click(e,camera,showPanel))return;if(!parkChessActive&&started&&mode!=='orbit'&&$('panel').hidden&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();});
 document.addEventListener('pointerlockchange',()=>document.body.classList.toggle('park-chess-aiming',parkChessActive&&document.pointerLockElement===renderer.domElement));
@@ -1149,7 +1185,7 @@ document.addEventListener('mousemove',e=>{if(document.pointerLockElement===rende
 const chessRay=new T.Raycaster();
 let chessHold=null;
 function chessTarget(e,controller){
- if(!started||riding||mode==='orbit'||!marketChess?.playing||!inChessRoom()||(!$('panel').hidden&&!chessOpen())||!marketChess?.hit)return;
+ if(playerStance==='prone'||!started||riding||mode==='orbit'||!marketChess?.playing||!inChessRoom()||(!$('panel').hidden&&!chessOpen())||!marketChess?.hit)return;
  if(controller){
   chessRay.ray.origin.setFromMatrixPosition(controller.matrixWorld);
   chessRay.ray.direction.set(0,0,-1).transformDirection(controller.matrixWorld);
@@ -1174,7 +1210,7 @@ function chessUp(e,controller){
  if(pt&&(p.x!==pt[0]||p.y!==pt[1]))marketChess.game.drop(p,pt);
 }
 function parkChessRay(e,controller){
- if(!started||riding||mode==='orbit'||!nearParkChess()||!$('panel').hidden)return false;
+ if(playerStance==='prone'||!started||riding||mode==='orbit'||!nearParkChess()||!$('panel').hidden)return false;
  if(controller){chessRay.ray.origin.setFromMatrixPosition(controller.matrixWorld);chessRay.ray.direction.set(0,0,-1).transformDirection(controller.matrixWorld);}
  else{const b=renderer.domElement.getBoundingClientRect();chessRay.setFromCamera(document.pointerLockElement?{x:0,y:0}:{x:2*(e.clientX-b.left)/b.width-1,y:1-2*(e.clientY-b.top)/b.height},camera);}
  return true;
@@ -1619,6 +1655,7 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  near=nearParkChess()?parkVRChess:chessMenuAvailable()?marketChess:realLocations.find(p=>Math.hypot(pos.x-p.entry.x,pos.z-p.entry.z)<4.5||Math.hypot(pos.x-p.x,pos.z-(p.z-15))<6)||shops.find(s=>Math.hypot(pos.x-s.entry.x,pos.z-s.entry.z)<3.6||Math.hypot(pos.x-s.counter.x,pos.z-s.counter.z)<4);$('prompt').hidden=!near||parkChessActive;if(near)$('prompt').textContent=(near===marketChess||near===parkVRChess?'':keyName(keys.interact)+' · ')+near.name+(near===parkVRChess?(parkChessActive?' — Chess settings':' — Open chess view'):near===marketChess?(chessOpen()?' — Hide menu':' — Menu · '+marketChess.game.message):near.id?' — View building information':near.hasClerk?' — View menu / greet clerk':' — View menu');const availableCar=nearestRideCar();if(availableCar&&(!near||(!parkChessActive&&near!==parkVRChess&&near!==marketChess&&availableCar.kind==='bus'))){$('prompt').hidden=false;$('prompt').textContent=keyName(keys.interact)+' · Ride '+availableCar.name;}
  }
  else{$('prompt').hidden=true;near=null;}
+ if(playerStance==='prone'){near=null;$('prompt').hidden=true;}
  if(parkChessActive&&(riding||mode!=='first'||renderer.xr.isPresenting))leaveParkChess();
  if(jumpTime<JUMP_DURATION)jumpTime=Math.min(JUMP_DURATION,jumpTime+dt);
  {const clip=!renderer.xr.isPresenting&&!riding&&mode!=='orbit'&&playerStance==='prone'?.005:.1;if(camera.near!==clip){camera.near=clip;camera.updateProjectionMatrix();}}
@@ -1626,11 +1663,16 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  else if(xrBusy&&camera.parent===xrRig){}
  else if(riding){}
  else if(mode==='orbit'){if(!started)orbitAngle+=dt*.048;camera.position.set(orbitCenter.x+Math.sin(orbitAngle)*orbitZoom,orbitZoom*.76,orbitCenter.z+Math.cos(orbitAngle)*orbitZoom);camera.lookAt(orbitCenter);}
- else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const floor=playerFloor(),lift=jumpOffset(jumpTime),base=new T.Vector3(pos.x,floor+EYE_HEIGHT[playerStance]+lift,pos.z);if(mode==='third'){const behind=new T.Vector3(Math.sin(yaw)*4,playerStance==='prone'?.3:playerStance==='sit'?1.3:2.3,Math.cos(yaw)*4);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.position.y=floor+lift;player.rotation.y=yaw;}
+ else{const forward=new T.Vector3(-Math.sin(yaw)*Math.cos(pitch),Math.sin(pitch),-Math.cos(yaw)*Math.cos(pitch));const floor=playerFloor(),lift=jumpOffset(jumpTime),base=new T.Vector3(pos.x,floor+EYE_HEIGHT[playerStance]+lift,pos.z);if(mode==='third'){const floorMode=playerStance==='prone',follow=floorMode?.22:4;const behind=new T.Vector3(Math.sin(yaw)*follow,floorMode?.045:playerStance==='sit'?1.3:2.3,Math.cos(yaw)*follow);if(blocked(pos.x+behind.x,pos.z+behind.z,rects,floorMode?.025:.2))behind.multiplyScalar(.25);camera.position.copy(base).add(behind);camera.lookAt(base.clone().addScaledVector(forward,floorMode?.15:6));}else{camera.position.copy(base);camera.lookAt(base.clone().add(forward));}player.position.copy(pos);player.position.y=floor+lift;player.rotation.y=yaw;}
+ // Player appearance is independent of NPC routes and hidden in first person, VR and vehicles.
+ const showAvatar=started&&mode==='third'&&!riding&&!renderer.xr.isPresenting&&!xrBusy;
+ const avatarReady=avatarView.tick({x:player.position.x,y:player.position.y,z:player.position.z,yaw,stance:playerStance,visible:showAvatar,camera:viewCamera,dt});
+ player.visible=showAvatar&&!avatarReady;
+ guestOnline.tick(viewCamera,dt);
  if(performance.now()-lastMap>200){lastMap=performance.now();const currentAlley=alleyAtPosition(pos.x,pos.z,4);const locationLabel=currentAlley?currentAlley.name+' · Southbound':identify(pos.x,pos.z);if($('street').textContent!==locationLabel)$('street').textContent=locationLabel;
  const miniVisible=!renderer.xr.isPresenting&&!document.body.classList.contains('menu-hidden');
  if(shouldRedrawMiniMap(lastMapPosition,pos,miniVisible)){drawMap($('miniCanvas'));lastMapPosition={x:pos.x,z:pos.z};}
- if(!miniVisible)lastMapPosition=null;if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':parkChessActive?'Chess · WASD move · Drag empty space or right-drag to look · Left-drag pieces · Z/X/C stance · Space jump':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look')+' · Z/X/C stance · Space jump';}
+ if(!miniVisible)lastMapPosition=null;if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':playerStance==='prone'?'Floor robot · Movement only · Z / X / Space to exit':parkChessActive?'Chess · WASD move · Drag empty space or right-drag to look · Left-drag pieces · Z/X/C stance · Space jump':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look')+' · Z/X/C stance · Space jump';}
  if(pedestriansActive)cornerCleaners?.update(pedestrianTime,viewCamera);
  updateStreetLife(dt);updateGarden(streetTime);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);

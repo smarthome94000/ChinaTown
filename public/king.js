@@ -23,6 +23,7 @@ export async function createKings(T,scene,sidewalks){
  const walkers=kingRoutes(sidewalks).map(r=>randomSidewalkRoute(r,sidewalks)).map(route=>{
   const mesh=new T.Mesh(frames[0],material);
   mesh.name='King · '+route.name;
+  mesh.userData.playerFrame=(relative)=>({geo:frames[(Math.round((relative-Math.PI)*4/Math.PI)+16)%8],height:1});
   scene.add(mesh);
   return {route,mesh};
  });

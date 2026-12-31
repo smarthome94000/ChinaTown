@@ -68,6 +68,7 @@ export async function createLongWalkerAnimation(T,scene,loader=new T.TextureLoad
  const mat=new T.MeshBasicMaterial({map,alphaTest:.90,side:T.DoubleSide});
  const mesh=new T.Mesh(frames[0],mat),eye=new T.Vector3();
  mesh.name=walker.name+' / Long Route 1';scene.add(mesh);
+ mesh.userData.playerFrame=(relative,phase,moving)=>{const facing=Math.PI-relative,dot=Math.cos(facing),row=dot>.67?1:dot<-.67?2:0;return {geo:frames[row*5+(moving?Math.floor(phase)%5:0)],height:BLUE_WALKER_HEIGHT,flip:row===0&&Math.sin(facing)<0?-1:1};};
  function update(dt,camera,controller){
   const a=controller?advanceProtectedLongWalker(walker,dt,controller):advanceLongWalker(walker,dt);
   camera.getWorldPosition(eye);

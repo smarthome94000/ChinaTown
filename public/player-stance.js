@@ -2,6 +2,11 @@ import {CARPET_SURFACE_HEIGHT} from './park-vr-chess-table.js';
 // Desktop avatar stances and a gravity-shaped, three-foot jump in world metres.
 export const STANCE_KEYS=Object.freeze({KeyZ:'stand',KeyX:'sit',KeyC:'prone'});
 export const RESERVED_PLAYER_KEYS=Object.freeze([...Object.keys(STANCE_KEYS),'Space']);
+// Floor mode is movement-only. A nonwalking, nonstance key exits without
+// firing its normal gameplay action; other stance keys are handled normally.
+export const floorRobotActive=stance=>stance==='prone';
+export function floorRobotExitKey(stance,code,keys){return floorRobotActive(stance)&&!RESERVED_PLAYER_KEYS.includes(code)&&![keys.forward,keys.back,keys.left,keys.right,keys.run].includes(code);}
+
 export const EYE_HEIGHT=Object.freeze({stand:1.67,sit:.90,prone:.0254});
 export const JUMP_HEIGHT=.9144, GRAVITY=9.81, JUMP_DURATION=2*Math.sqrt(2*JUMP_HEIGHT/GRAVITY);
 export const jumpOffset=t=>{const progress=Math.max(0,Math.min(1,t/JUMP_DURATION));return JUMP_HEIGHT*4*progress*(1-progress);};

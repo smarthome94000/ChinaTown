@@ -46,6 +46,7 @@ export async function createNewCharacters(T,scene,sidewalks){
  for(const a of agents){
   const {geo,mat}=(a.kind==='Black Rider'?riderViews:babyViews)[0];
   a.mesh=new T.Mesh(geo,mat);a.mesh.name=a.id;scene.add(a.mesh);
+  a.mesh.userData.playerFrame=(relative,phase,moving)=>{const v=(Math.round((relative-Math.PI)*4/Math.PI)+16)%8,side=v===1||v===2||v===6||v===7;return {...(side&&moving?walkViews[v===1||v===2?1:0][Math.floor(phase)%8]:babyViews[v]),height:BABY_HEIGHT};};
  }
  let time=0;
  function update(dt,camera,controller){

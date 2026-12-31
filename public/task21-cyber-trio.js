@@ -84,6 +84,7 @@ export async function createCyberTrio(T,scene,sidewalks){
   const first=views[a.spec.id-1][0],mesh=new T.Mesh(first.geo,first.mat);
   mesh.name=a.spec.name+' / '+(a.loop?'Bush-Stockton-Pine-Grant Loop':a.route.name);
   mesh.scale.setScalar(a.spec.height);const p=trioPose(a,0);mesh.position.set(p.x,p.y,p.z);
+  mesh.userData.playerFrame=(relative,phase,moving)=>{const rel=relative-Math.PI,side=Math.abs(Math.sin(rel))>.55&&Math.cos(rel)>-.55;return {...(a.spec.walk&&side&&moving?walk[rel>0?1:0][Math.floor(phase)%8]:views[a.spec.id-1][trioView(rel,a.spec.reverseViews)]),height:a.spec.height};};
   a.mesh=mesh;scene.add(mesh);
  }
  function update(dt,camera,controller){

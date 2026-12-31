@@ -19,6 +19,7 @@ async function addJedi(T,scene,agents,loader){
  });
  const mesh=new T.Mesh(frames[0],new T.MeshBasicMaterial({map,alphaTest:.42,side:T.DoubleSide}));
  mesh.name='Jedi Man / Grant Ave';
+ mesh.userData.playerFrame=(relative,phase,moving)=>({geo:frames[((Math.round((-relative+Math.PI)*4/Math.PI)&7)*6)+(moving?Math.floor(phase)%6:0)],height:1.88});
  mesh.scale.set(1.88,1.88,1.88);
  scene.add(mesh);
  return (time,eye,controller,dt)=>{
@@ -54,6 +55,7 @@ export async function createStreetAnimation(T,scene,agents,loader=new T.TextureL
  const actors=agents.map((a,index)=>{
   const mesh=new T.Mesh(frames[0],materials.get(a.design));
   mesh.name=a.design+' / '+a.route.name;
+  mesh.userData.playerFrame=(relative,phase,moving)=>{const facing=Math.PI-relative,away=Math.cos(facing)<-.22,step=moving?Math.floor(phase)%8:0;return {geo:frames[away?8+Math.floor(step/2):step],height:walkerHeight(a.design),flip:Math.sin(facing)<0?-1:1};};
   scene.add(mesh);
   return {mesh,a,index,height:walkerHeight(a.design)};
  });
