@@ -12,7 +12,7 @@ export function pigeonTarget(point,listener,forward,sheltered=false){
  const dx=point.x-listener.x,dz=point.z-listener.z,dy=(point.y??0)-(listener.y??0),distance=Math.hypot(dx,dy,dz);
  if(!Number.isFinite(distance)||distance>=PIGEON_RANGE)return null;
  const planar=Math.hypot(dx,dz),heading=Math.hypot(forward.x,forward.z)||1;
- return {point,distance,gain:.52*(1-clamp((distance-1)/(PIGEON_RANGE-1)))**2*(sheltered?.25:1),pan:planar>0?clamp((dx*(-forward.z)+dz*forward.x)/(planar*heading),-1,1):0};
+ return {point,distance,gain:.9*(1-clamp((distance-1)/(PIGEON_RANGE-1)))**1.4*(sheltered?.25:1),pan:planar>0?clamp((dx*(-forward.z)+dz*forward.x)/(planar*heading),-1,1):0};
 }
 export function collectPigeonTargets(groups,listener,forward,sheltered=false){
  const result=[];for(const group of groups??[]){if(!group.mesh?.visible)continue;for(const p of group.soundPoints??[]){const t=pigeonTarget(p,listener,forward,sheltered);if(t)result.push(t);}}return result;
@@ -34,7 +34,7 @@ export function createPigeonSound({fetcher=globalThis.fetch,storage,random=Math.
   const source=context.createBufferSource(),gain=context.createGain(),pan=context.createStereoPanner?.();source.buffer=buffer;gain.gain.value=0;source.connect(gain);if(pan){gain.connect(pan);pan.connect(context.destination);}else gain.connect(context.destination);
   const voice={source,gain,pan,point:target.point,lastGain:0,lastPan:0,stopping:false};voices.push(voice);source.onended=()=>{const i=voices.indexOf(voice);if(i>=0)voices.splice(i,1);source.disconnect?.();gain.disconnect?.();pan?.disconnect?.();};fade(voice,target.gain,target.pan);source.start();return true;
  }
- const randomPick=list=>list[Math.min(list.length-1,Math.floor(random()*list.length))];
+ const randomPick=list=>{const loudest=Math.max(...list.map(t=>t.gain));const nearby=list.filter(t=>t.gain>=loudest*.5);return nearby[Math.min(nearby.length-1,Math.floor(random()*nearby.length))];};
  function update({pigeonGroups,listener,forward,active=true,sheltered=false}={}){
   if(!context)return;if(!active||muted){silence();return;}
   const now=context.currentTime;if(now-last<.1)return;last=now;
