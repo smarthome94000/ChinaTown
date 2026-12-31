@@ -1,4 +1,5 @@
 // Merchant Street block, first-pass exterior massing only.
+import {HILTON_WINDOW_GLASS} from './district-window-lighting.js';
 import {PYRAMID} from './transamerica-pyramid.js';
 import {STEP_X,STEP_Z,northSouth,eastWest} from './layout.js';
 const col=northSouth.indexOf('Kearny St'),row=eastWest.indexOf('Clay St');
@@ -42,8 +43,12 @@ export function buildMerchantBlock(T,{box,mesh,rect,label,streetNamePole}){
    box(p.x+side*(w/2-2),mid,p.z,4,towerH,towerD,'#bab6ad');
    for(let i=0;i<=6;i++)box(p.x+(i-3)*(w-8)/6,mid,p.z+side*(towerD/2-.25),.62,towerH,.75,'#c5c1b7');
    for(let i=0;i<=30;i++)box(p.x,ground+baseH+i*towerH/30,p.z+side*(towerD/2-.25),w-7,.45,.75,'#c5c1b7');
+   // Recessed panes between the existing concrete ribs, using the city's window light batches.
+   for(let floor=0;floor<30;floor++)for(let bay=0;bay<6;bay++)box(p.x+(bay-2.5)*(w-8)/6,ground+baseH+(floor+.5)*towerH/30,p.z+side*(towerD/2-.42),(w-8)/6-.78,towerH/30-.62,.16,HILTON_WINDOW_GLASS);
   }
   box(p.x,ground+(top+h)/2,p.z,w,3,towerD,'#b9b5aa');
+  // Simple lit entrance glazing, no changes to the canopy or driveway footprint.
+  for(let bay=0;bay<5;bay++)box(p.x-w/2-.08,ground+3,p.z+(bay-2)*1.65,.16,3.8,1.45,HILTON_WINDOW_GLASS);
   // Simple Kearny-facing entrance canopy and terrace slab, not a bridge or interior.
   box(p.x-w/2-1.4,ground+5.9,p.z,2.8,.45,10,'#777b7c');
   for(const side of [-1,1]){

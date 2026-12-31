@@ -1,6 +1,6 @@
 import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lighting.js';
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
-import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=1';
+import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=2';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {readDesktopPad} from './gamepad-input.js';
@@ -63,7 +63,7 @@ const nightGlass=['#101c29','#ffc37c','#ffe1ab','#fff0d1','#f6b272'].map(color=>
 const nightBatch=new T.MeshBasicMaterial({toneMapped:false});
 function registerWindows(m,color,items=null){
  if(!isWindowGlass(color))return;
- const pools=items?items.map(([x,,z])=>windowPool(x,z)):[windowPool(m.position.x,m.position.z)];
+ const pools=items?items.map(([x,,z])=>windowPool(x,z,color)):[windowPool(m.position.x,m.position.z,color)];
  windowGroups.push({m,day:m.material,count:m.isInstancedMesh?m.count:1,colors:null,pools});
 }
 function setWindowLights(on){
