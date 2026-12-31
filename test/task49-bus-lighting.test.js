@@ -17,9 +17,9 @@ function checkCycle(bus,materials){
  const camera=new T.PerspectiveCamera(),focus=new T.Vector3(),now=performance.now();
  const cabin=materials.filter(m=>m.userData.busCabinRole),exterior=materials.filter(m=>!m.userData.busCabinRole);
  assert.ok(cabin.some(m=>m.userData.busCabinRole==='fixture'));assert.ok(cabin.some(m=>m.userData.busCabinRole==='fill'));assert.equal(exterior.length,2);
- const checkNight=()=>{for(const m of cabin)assert.equal(m.emissiveIntensity,m.userData.busCabinRole==='fixture'?BUS_CABIN_FIXTURE_INTENSITY:BUS_CABIN_FILL_INTENSITY);for(const m of exterior)assert.equal(m.emissiveIntensity,3);};
+ const checkNight=()=>{for(const m of cabin)assert.equal(m.emissiveIntensity,m.userData.busCabinRole==='fixture'?BUS_CABIN_FIXTURE_INTENSITY:BUS_CABIN_FILL_INTENSITY);for(const m of exterior)assert.equal(m.emissiveIntensity,m.userData.busNightIntensity??3);};
  assert.equal(cycle.update(now,camera,focus).night,true);checkNight();
- cycle.cycle();cycle.update(now,camera,focus);assert.ok(materials.every(m=>m.emissiveIntensity===0));
+ cycle.cycle();cycle.update(now,camera,focus);assert.ok(materials.every(m=>m.emissiveIntensity===(m.userData.busDayIntensity??0)));
  cycle.cycle();cycle.update(now,camera,focus);checkNight();
  assert.equal(BUS_CABIN_BRIGHTNESS_RATIO,.75);assert.equal(BUS_CABIN_FIXTURE_INTENSITY,BUS_EXTERIOR_NIGHT_INTENSITY*.75);assert.ok(BUS_CABIN_FILL_INTENSITY<BUS_CABIN_FIXTURE_INTENSITY);
 }
@@ -56,3 +56,6 @@ test('articulated bus modeled lamps and dim cabin fill are isolated using the mo
 test('actual articulated bus has no floating lamps and both cabin sections glow at the raised cabin level',async()=>{
  const bus=await model('Task49_ArticulatedBus.glb.gz','Task 49 articulated trolleybus');checkArticulated(bus);
 });
+
+import {addBusWindowTrim} from '../public/city-bus.js';
+test('black trim follows separate panes without changing the glazing material',()=>{const bus=new T.Group();const glass=new T.MeshStandardMaterial({transparent:true});glass.name='Clear light blue glass';for(const z of [-2,2]){const pane=new T.Mesh(new T.BoxGeometry(.04,1,1.4),glass);pane.position.set(1.2,2,z);bus.add(pane);}addBusWindowTrim(T,bus);const trim=bus.getObjectByName('Black bus window trim');assert.equal(trim.children.length,8);assert.ok(trim.children.every(m=>m.material.color.getHex()===0x090a0b));assert.equal(bus.children[0].material,glass);addBusWindowTrim(T,bus);assert.equal(trim.children.length,8);});
