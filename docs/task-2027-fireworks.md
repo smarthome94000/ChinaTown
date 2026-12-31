@@ -201,3 +201,9 @@ animate();
 
 - Supersedes the preliminary 2× Bush height: user selected **2.5× original height** (approximately 500–1,000 ft, with roof clearance) and **2× burst diameter** at the Pine/Bush/Grant/Kearny port only.
 - Both ports' decorative bursts and trails use 2× emission brightness; greeting launch, text size, placement, and brightness remain unchanged. Five focused tests passed including brightness differentiation and height scaling.
+
+## Temporary high-intensity decorative fireworks
+
+- User confirmed only decorative bursts at both ports should be much more explosive and ten times brighter than the preceding setting. Burst emission now uses 20× original (10× the previous 2×), 3× spark density, 1.6× spark glow size, with bounded trail generation. No launch height, launch rate, burst diameter, greeting or sky artwork change. Brightness is an emission multiplier, not a guaranteed perceived lux value.
+- The temporary show can be disabled by changing `NEW_YEAR_FIREWORKS_ENABLED` in `public/task-2027-fireworks.js`. Intensity, density and glow are individually editable. Existing moon/sun art has its separate `NEW_YEAR_ART_ENABLED` switch in `public/day-night-cycle.js`. No automatic removal time specified.
+- Six focused regression tests and syntax check passed; visual/VR performance requires user validation.
