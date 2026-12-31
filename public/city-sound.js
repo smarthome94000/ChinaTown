@@ -1,5 +1,5 @@
 // Task 73 sound system: weather ambience first; independent categories for future 3D emitters.
-import {createVehicleSound} from './vehicle-sound.js?v=1';
+import {createVehicleSound} from './vehicle-sound.js?v=2';
 export const SOUND_CATEGORIES=Object.freeze(['weather','vehicles','pedestrians','wildlife']);
 export const WEATHER_SOUND_URL=new URL('./assets/sound/weather/rain-loop.mp3?v=2',import.meta.url);
 const clamp=(n,min=0,max=1)=>Math.max(min,Math.min(max,n));
