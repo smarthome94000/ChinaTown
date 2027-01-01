@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PLAYER_AVATARS,validAvatar,createAvatarView} from '../public/task21-player-avatars.js';
+import {PLAYER_AVATARS,DEFAULT_AVATAR_ID,validAvatar,createAvatarView} from '../public/task21-player-avatars.js';
 import {createGuestRelay} from '../guest-online.mjs';
 import {createServer} from 'node:http';
 import * as T from 'three';
 import {loadFloorRobotRear,ROAD_SURFACE_Y,FLOOR_ROBOT_ROAD_CLEARANCE} from '../public/task21-floor-robot.js';
 test('approved names and ordering, with no Year One exclusions added',()=>{
- assert.deepEqual(PLAYER_AVATARS.map(a=>a.name),['Blue Walker','Boy 1','Girl 3','Girl 4','Girl 1','Boy 2','Girl 2','Blue Boy One','Jedi Man','Baby Number Three','King','Blue Block Walker']);
- assert.equal(validAvatar(2),true);assert.equal(validAvatar(19),false);assert.equal(validAvatar(39),false);
+ assert.deepEqual(PLAYER_AVATARS.map(a=>a.name),['Black Boy','Blue Walker','Boy 1','Girl 3','Girl 4','Girl 1','Boy 2','Girl 2','Blue Boy One','Jedi Man','Baby Number Three','King','Blue Block Walker']);
+ assert.equal(DEFAULT_AVATAR_ID,40);assert.equal(PLAYER_AVATARS[0].id,DEFAULT_AVATAR_ID);assert.equal(PLAYER_AVATARS[1].id,2);assert.equal(validAvatar(40),true);assert.equal(validAvatar(2),true);assert.equal(validAvatar(19),false);assert.equal(validAvatar(39),false);
 });
 test('avatar appearance uses independent player mesh and no mutation to pedestrian',()=>{
  const scene=new T.Scene(),pedestrians=new T.Group(),camera=new T.PerspectiveCamera();
@@ -47,7 +47,7 @@ test('C floor stance uses a hidden true 3D tracked robot and restores the prior 
  view.tick({x:0,y:.17,z:0,yaw:0,stance:'prone',camera,dt:.05});view.root.updateMatrixWorld(true);
  assert.ok(Math.abs(new T.Box3().setFromObject(robot).min.y-.17-.00635)<1e-6);
  assert.equal(tick('sit'),true);assert.equal(robot.visible,false);assert.equal(prior.visible,true);
- assert.equal(PLAYER_AVATARS.length,12);
+ assert.equal(PLAYER_AVATARS.length,13);
  view.remove();
 });
 
