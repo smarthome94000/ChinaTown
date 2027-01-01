@@ -56,12 +56,16 @@ import {STEP_X,STEP_Z,COLS,ROWS,CITY_WIDTH,CITY_DEPTH,GATE_X,GATE_Z,GATE_COL,GAT
 const $=id=>document.getElementById(id), scene=new T.Scene(), camera=new T.PerspectiveCamera(65,innerWidth/innerHeight,.1,6000);
 let renderer;
 try{const canvas=document.createElement('canvas');const context=createXRContext(canvas);if(!context)throw Error('WebGL2 unavailable');renderer=new T.WebGLRenderer({canvas,context,antialias:true});}catch(e){$('status').textContent='WebGL unavailable — enable hardware acceleration in your browser.';throw e}
-const renderGovernor=createRenderGovernor(devicePixelRatio);
+const desktopFinePointer=matchMedia('(pointer:fine) and (hover:hover)');
+// Render above native resolution on capable PC monitors; the existing governor
+// still lowers pixel load when frame times remain high.
+const renderGovernor=createRenderGovernor(desktopFinePointer.matches?Math.max(1.5,devicePixelRatio):devicePixelRatio);
 renderer.xr.enabled=true;renderer.xr.setReferenceSpaceType('local-floor');renderer.setPixelRatio(renderGovernor.scale);renderer.setSize(innerWidth,innerHeight);renderer.outputColorSpace=T.SRGBColorSpace;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.25;$('world').append(renderer.domElement);
 scene.background=new T.Color('#a7c7db');scene.fog=new T.Fog('#a7c7db',180,950);
 const hemi=new T.HemisphereLight('#dcefff','#75664e',2.2), sun=new T.DirectionalLight('#fff1d1',2.8);sun.position.set(-230,360,170);scene.add(hemi,sun);
 const [imported]=await Promise.all([loadImportedAssets(),loadSignFont()]);
 const clerks=[];
+const desktopStreetLampPositions=[];
 let clerkStyle=0;
 const batches=new Map(), rects=[], signBatches=new Map(), rand=(()=>{let s=280;return ()=>((s=Math.imul(s,1664525)+1013904223|0)>>>0)/4294967296})();
 const palette=['#b99d85','#b77c65','#c6b9a2','#d2c4a3','#927c6e','#d0ae91','#aab4a2','#c2a584','#b5b4a4'];
@@ -698,7 +702,8 @@ for(let row=0;row<ROWS;row++)for(let col=0;col<COLS;col++){
  for(let k=0;k<3;k++){
   const x=col*90+18+k*27,z=-row*80-(ewRules[row].half+.1902+.1524);
   if(col===2&&task39Walks.some(a=>(a.southRow===row||a.northRow===row)&&Math.abs(a.x-x)<a.half+.5))continue;
-  if(!placeAsset(imported,'lamp',scene,x,z)){
+  desktopStreetLampPositions.push({x,z,y:3.85,intensity:135});
+   if(!placeAsset(imported,'lamp',scene,x,z)){
    const ground=.17;
    box(x,ground+.045,z,.38,.09,.38,'#354b48');
    box(x,ground+1.8,z,.13,3.6,.13,'#354b48');box(x,ground+3.64,z,.55,.21,.55,'#e4c780');
@@ -809,17 +814,36 @@ for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-ewRules[r].half-.2;if(placeAsset(imp
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
 let roadWeatherMaterial=null;
-const weatherGroundMaterials=[],desktopSurfaceMaterials=[];
+const weatherGroundMaterials=[],desktopSurfaceMaterials=[],desktopFacadeMaterials=[];
 // Desktop PC graphics: retain the existing WebGL renderer and static batching.
-const desktopFinePointer=matchMedia('(pointer:fine) and (hover:hover)');
 const desktopDetail={value:0};
+// Six reusable nearby fixtures illuminate the actual pavement and facades at night.
+// No extra geometry or shadow maps; distant fixtures retain their existing artwork.
+for(const {x,z} of grantLampPositions)desktopStreetLampPositions.push({x,z,y:6.12,intensity:220});
+const pcStreetLights=Array.from({length:6},()=>new T.PointLight('#ffddae',0,26,2));
+let pcLightsActive=false,pcLightRefresh=-Infinity;
+function updatePCStreetLighting(enabled,position,now){
+ if(enabled!==pcLightsActive){
+  pcLightsActive=enabled;pcLightRefresh=-Infinity;
+  for(const light of pcStreetLights){if(enabled)scene.add(light);else scene.remove(light);}
+ }
+ if(!enabled||now-pcLightRefresh<250)return;
+ pcLightRefresh=now;
+ const nearest=desktopStreetLampPositions.map(p=>({p,d:(p.x-position.x)**2+(p.z-position.z)**2})).sort((a,b)=>a.d-b.d);
+ for(let i=0;i<pcStreetLights.length;i++){
+  const light=pcStreetLights[i],entry=nearest[i];
+  if(!entry){light.intensity=0;continue;}
+  const {p,d}=entry;light.position.set(p.x,p.y,p.z);
+  light.intensity=p.intensity*(1-T.MathUtils.smoothstep(Math.sqrt(d),40,65));
+ }
+}
 const desktopPilotBounds={minX:GATE_X-62,maxX:GATE_X+62,minZ:-(GATE_ROW+1)*STEP_Z-62,maxZ:-GATE_ROW*STEP_Z+62};
 const desktopPilotContains=(x,z)=>x>=desktopPilotBounds.minX&&x<=desktopPilotBounds.maxX&&z>=desktopPilotBounds.minZ&&z<=desktopPilotBounds.maxZ;
 renderer.shadowMap.type=T.PCFSoftShadowMap;
 sun.shadow.mapSize.set(1024,1024);
 Object.assign(sun.shadow.camera,{left:-58,right:58,top:58,bottom:-58,near:1,far:600});
 sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00015;sun.shadow.normalBias=.055;
-const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);if(color==='#53595a')roadWeatherMaterial=m.material;if(GROUND_COLORS.has(color))weatherGroundMaterials.push(m.material);if(['#53595a','#a7a39b','#a49887'].includes(color))desktopSurfaceMaterials.push({mat:m.material,road:color==='#53595a'});m.receiveShadow=true;m.castShadow=items.some(([x,y,z,w,h,d])=>desktopPilotContains(x,z)&&y+h/2>.8&&Math.min(w,h,d)>.08);registerWindows(m,color,items);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
+const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);if(color==='#53595a')roadWeatherMaterial=m.material;if(GROUND_COLORS.has(color))weatherGroundMaterials.push(m.material);if(['#53595a','#a7a39b','#a49887'].includes(color))desktopSurfaceMaterials.push({mat:m.material,road:color==='#53595a'});if(palette.includes(color)||color==='#e4e0d5')desktopFacadeMaterials.push(m.material);m.receiveShadow=true;m.castShadow=items.some(([x,y,z,w,h,d])=>desktopPilotContains(x,z)&&y+h/2>.8&&Math.min(w,h,d)>.08);registerWindows(m,color,items);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 storefrontPhotos.build();
 const sunOcclusion=createSunOcclusion(T,batches,scene);
 // Capture small, solid non-batched scenery before adding moving pedestrians.
@@ -1153,13 +1177,54 @@ for(const {mat,road} of desktopSurfaceMaterials){
     float pcVariation=t4Noise(pcUV*1.45)-.5;
     float pcFade=1.-smoothstep(.025,.13,pcFootprint);
     float pcAmount=(1.-t4Cover)*pcDetail;
-    diffuseColor.rgb*=1.+pcAmount*(pcVariation*${road?'.22':'.12'}+pcGrain*pcFade*${road?'.34':'.22'});
+    diffuseColor.rgb*=1.+pcAmount*(pcVariation*${road?'.32':'.18'}+pcGrain*pcFade*${road?'.48':'.33'});
+    ${road?'':'vec2 pcSlab=abs(fract(pcUV/2.5+.5)-.5)*2.5; float pcJoint=1.-smoothstep(.012,.035+pcFootprint,min(pcSlab.x,pcSlab.y)); diffuseColor.rgb*=1.-pcAmount*.17*pcJoint*(1.-smoothstep(.05,.22,pcFootprint));'}
    }
    #include <roughnessmap_fragment>
   `);
  };
  mat.needsUpdate=true;
 }
+// Fine stucco variation on the existing building shells; preserve the original palette.
+for(const mat of desktopFacadeMaterials){
+ mat.onBeforeCompile=function(shader){
+  shader.uniforms.pcDetail=desktopDetail;
+  shader.vertexShader='varying vec3 pcFacadeWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
+   #include <project_vertex>
+   vec4 pcP=vec4(transformed,1.);
+   #ifdef USE_INSTANCING
+   pcP=instanceMatrix*pcP;
+   #endif
+   pcFacadeWorld=(modelMatrix*pcP).xyz;
+  `);
+  shader.fragmentShader='uniform float pcDetail; varying vec3 pcFacadeWorld;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+   #include <color_fragment>
+   if(pcDetail>.5){
+    vec3 pcCell=floor(pcFacadeWorld*9.);
+    float pcN=fract(sin(dot(pcCell,vec3(127.1,311.7,74.7)))*43758.5453)-.5;
+    float pcWear=sin(pcFacadeWorld.y*.65+sin(pcFacadeWorld.x*.21+pcFacadeWorld.z*.26))*.5;
+    float pcFreq=max(length(dFdx(pcFacadeWorld)),length(dFdy(pcFacadeWorld)));
+    diffuseColor.rgb*=1.+pcWear*.15+pcN*.15*(1.-smoothstep(.035,.13,pcFreq));
+   }
+  `);
+ };
+ mat.customProgramCacheKey=()=> 'pc-facade-v1';mat.needsUpdate=true;
+}
+// Night window glass retains its existing on/off quotas; soften flat glowing rectangles.
+nightBatch.onBeforeCompile=function(shader){
+ shader.uniforms.pcDetail=desktopDetail;
+ shader.vertexShader='varying vec2 pcGlassUV;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\npcGlassUV=uv;');
+ shader.fragmentShader='uniform float pcDetail; varying vec2 pcGlassUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  #include <color_fragment>
+  if(pcDetail>.5){
+   vec2 pcEdge=min(pcGlassUV,1.-pcGlassUV);
+   float pcRim=smoothstep(.025,.09,min(pcEdge.x,pcEdge.y));
+   diffuseColor.rgb*=mix(.56,.82+.18*pcGlassUV.y,pcRim);
+  }
+ `);
+};
+nightBatch.customProgramCacheKey=()=> 'pc-night-glass-v1';
+nightBatch.needsUpdate=true;
 const pavilionRoof=scene.getObjectByName('Pavilion jade roof');
 if(pavilionRoof)surfaceWeather.attach(pavilionRoof.material,{ground:false});
 dayNight.setMode('real');
@@ -1776,6 +1841,8 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  // on Grant. Keep XR/touch devices on their original rendering path.
  const desktopVisuals=desktopFinePointer.matches&&!renderer.xr.isPresenting&&!xrBusy;
  desktopDetail.value=desktopVisuals?1:0;
+ if(desktopVisuals&&cycleState.night){hemi.intensity*=1.42;sun.intensity*=1.13;renderer.toneMappingExposure*=1.10;}
+ updatePCStreetLighting(desktopVisuals&&cycleState.night&&mode!=='orbit',pos,time);
  const desktopShadows=desktopVisuals&&mode!=='orbit'&&!cycleState.night&&weatherEffects.sunRaysVisible&&desktopPilotContains(pos.x,pos.z);
  if(renderer.shadowMap.enabled!==desktopShadows){renderer.shadowMap.enabled=desktopShadows;sun.castShadow=desktopShadows;}
  viewCamera.getWorldPosition(soundListener);viewCamera.getWorldDirection(soundForward);
