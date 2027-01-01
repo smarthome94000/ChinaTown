@@ -16,6 +16,8 @@ Status: rule recorded only; gameplay and deployment unchanged.
 
 ### Change 1 — AI defensive behavior (clarification)
 
+- AI tactical weighting target: **70% defense / 30% offense**. Prefer defensive moves while allowing useful offensive opportunities; this is a strategy target, not a compulsory move quota.
+
 - Pawns are primarily defensive pieces: prefer holding useful positions in their home territory rather than advancing without a tactical purpose.
 - Use pawns as guards and protective screens for friendly pieces; a calculated pawn sacrifice is permitted when it serves the team's defense or tactical benefit.
 - Move a pawn when necessary to make a useful move, protect another piece, assist a capture, or take an opposing piece. Sideways repositioning is allowed where legal under the movement rules above.
