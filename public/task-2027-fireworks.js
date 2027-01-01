@@ -9,10 +9,19 @@ export const FIREWORKS_SECOND_BLOCK=Object.freeze({
  minX:northSouth.indexOf('Grant Ave')*STEP_X,maxX:northSouth.indexOf('Kearny St')*STEP_X,
  minZ:-eastWest.indexOf('Pine St')*STEP_Z,maxZ:-eastWest.indexOf('Bush St')*STEP_Z
 });
-export const MIN_PEAK=200*FT,MAX_PEAK=400*FT,BURST_REPEAT_MIN=3,BURST_REPEAT_MAX=5,YEAR_DISPLAY_SECONDS=3,YEAR_REPEAT_SECONDS=YEAR_DISPLAY_SECONDS+1,MAX_PARTICLES=3600;
+export const blockBetween=(west,east,north,south)=>Object.freeze({minX:northSouth.indexOf(west)*STEP_X,maxX:northSouth.indexOf(east)*STEP_X,minZ:-eastWest.indexOf(north)*STEP_Z,maxZ:0-eastWest.indexOf(south)*STEP_Z});
+export const FIREWORKS_ADDITIONAL_BLOCKS=Object.freeze([
+ blockBetween('Powell St','Stockton St','Broadway','Pacific Ave'),
+ blockBetween('Kearny St','Montgomery St','Broadway','Pacific Ave'),
+ blockBetween('Montgomery St','Sansome St','Bush St','Sutter St')
+]);
+export const MIN_PEAK=200*FT,MAX_PEAK=400*FT,BURST_REPEAT_MIN=3,BURST_REPEAT_MAX=5,YEAR_DISPLAY_SECONDS=3,YEAR_REPEAT_SECONDS=YEAR_DISPLAY_SECONDS+1,MAX_PARTICLES=9000;
 const sitesFor=block=>{const cx=(block.minX+block.maxX)/2,cz=(block.minZ+block.maxZ)/2;return Object.freeze([[-22,-18],[0,0],[22,18],[-18,18],[18,-18]].map(([x,z])=>Object.freeze({x:cx+x,z:cz+z})));};
 export const launchSites=sitesFor(FIREWORKS_BLOCK),secondLaunchSites=sitesFor(FIREWORKS_SECOND_BLOCK);
-export const FIREWORKS_PORTS=Object.freeze([launchSites,secondLaunchSites]);
+const centerSite=block=>Object.freeze([Object.freeze({x:(block.minX+block.maxX)/2,z:(block.minZ+block.maxZ)/2})]);
+export const FIREWORKS_PORTS=Object.freeze([launchSites,secondLaunchSites,...FIREWORKS_ADDITIONAL_BLOCKS.map(centerSite)]);
+export const EXTRA_SOUTH_PEAK=100*FT;
+const initialBurstDelay=port=>port<2?0:(port-1)*.65;
 export function burstHeight(random,roof=0,text=false){return text?Math.max(roof+22,MAX_PEAK+10)-29+100*FT:Math.max(roof+22,MIN_PEAK+(MAX_PEAK-MIN_PEAK)*random);}
 export const YEAR_SCALE=4;
 // Temporary celebration controls: disable to make the show unavailable, or edit burst intensity independently.
@@ -22,8 +31,8 @@ export const DECORATIVE_BURST_BRIGHTNESS_BOOST=10;
 export const DECORATIVE_BURST_DENSITY=3;
 export const DECORATIVE_BURST_GLOW_SCALE=1.6;
 export function decorativeBurstBrightness(){return FIREWORK_BRIGHTNESS*DECORATIVE_BURST_BRIGHTNESS_BOOST;}
-export function portBurstScale(port,kind){return port===1&&kind!=='year'?2:1;}
-export function portPeak(random,roof,kind,port){return burstHeight(random,roof,kind==='year')*(port===1&&kind!=='year'?2.5:1);}
+export function portBurstScale(port,kind){return port>=1&&kind!=='year'?2:1;}
+export function portPeak(random,roof,kind,port){return burstHeight(random,roof,kind==='year')*(port>=1&&kind!=='year'?2.5:1)+(port===4&&kind!=='year'?EXTRA_SOUTH_PEAK:0);}
 export function burstRepeat(random){return BURST_REPEAT_MIN+(BURST_REPEAT_MAX-BURST_REPEAT_MIN)*Math.max(0,Math.min(1,random));}
 export function nightAllowsFireworks(state){return NEW_YEAR_FIREWORKS_ENABLED&&!!state?.night&&state.mode!=='day';}
 const burstKinds=['gold','color','willow'];
@@ -52,7 +61,7 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
  vertexShader:'attribute vec3 color;attribute float aAlpha;attribute float aSize;varying vec3 vColor;varying float vAlpha;void main(){vColor=color;vAlpha=aAlpha;vec4 p=modelViewMatrix*vec4(position,1.0);gl_Position=projectionMatrix*p;gl_PointSize=clamp(aSize*850.0/max(1.0,-p.z),1.5,11.0);}',
  fragmentShader:'varying vec3 vColor;varying float vAlpha;void main(){float r=length(gl_PointCoord-vec2(0.5))*2.0;if(r>1.0)discard;float a=pow(1.0-r,1.6);gl_FragColor=vec4(vColor*a*vAlpha,1.0);}'});
  const points=new T.Points(geo,mat);points.name='Task 2027 • 3D fireworks';points.frustumCulled=false;points.visible=false;scene.add(points);
- let particles=[],rockets=[],elapsed=0,nextYear=0,nextBursts=roots.map(()=>0),active=false;
+ let particles=[],rockets=[],elapsed=0,nextYear=0,nextBursts=roots.map((_,port)=>initialBurstDelay(port)),active=false;
  const palette=(a)=>a[Math.floor(random()*a.length)],col=(hex)=>new T.Color(hex);
  function particle(x,y,z,vx,vy,vz,color,life,size,extra={}){
   if(particles.length>=MAX_PARTICLES-64)return;
@@ -81,7 +90,7 @@ export function createFireworks(T,scene,batches,{random=Math.random,makeCanvas}=
    particle(r.x,r.h,r.z,v*s*Math.cos(a),v*u,v*s*Math.sin(a),color,willow?3.4+random():2+random()*1.3,(willow?1.2:.91)*DECORATIVE_BURST_GLOW_SCALE,{willow,trail:0,spark:i%DECORATIVE_BURST_DENSITY===0,scale:r.scale,brightness:decorativeBurstBrightness()});
   }
  }
- function stop(){particles=[];rockets=[];elapsed=0;nextYear=0;nextBursts.fill(0);active=false;points.visible=false;geo.setDrawRange(0,0);}
+ function stop(){particles=[];rockets=[];elapsed=0;nextYear=0;nextBursts=roots.map((_,port)=>initialBurstDelay(port));active=false;points.visible=false;geo.setDrawRange(0,0);}
  function start(state){if(!nightAllowsFireworks(state))return false;stop();active=true;points.visible=true;return true;}
  function update(dt,state){
   if(!nightAllowsFireworks(state)){if(active)stop();return;}
