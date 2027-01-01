@@ -1,6 +1,6 @@
-# Task 75 — Traffic Light System
+# Superseded registration — Traffic Light System
 
-Project: Chinatown C.0.1. Registered January 1, 2027 (Pacific). Status: planned; implementation and publication pending.
+Project: Chinatown C.0.1. Registered January 1, 2027 (Pacific). Status: superseded by owner instruction. All traffic-light design and implementation now belong to Task 26, not a standalone task. See [Task 26 — Traffic Light System](2027-01-01-task-26-traffic-light-system.md). Retained only as a historical record.
 
 ## Scope
 - Shared intersection-level finite state machine driven by game simulation delta time, not per-lamp timers.
