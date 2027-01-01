@@ -809,8 +809,17 @@ for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-ewRules[r].half-.2;if(placeAsset(imp
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
 let roadWeatherMaterial=null;
-const weatherGroundMaterials=[];
-const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);if(color==='#53595a')roadWeatherMaterial=m.material;if(GROUND_COLORS.has(color))weatherGroundMaterials.push(m.material);registerWindows(m,color,items);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
+const weatherGroundMaterials=[],desktopSurfaceMaterials=[];
+// Desktop PC graphics: retain the existing WebGL renderer and static batching.
+const desktopFinePointer=matchMedia('(pointer:fine) and (hover:hover)');
+const desktopDetail={value:0};
+const desktopPilotBounds={minX:GATE_X-62,maxX:GATE_X+62,minZ:-(GATE_ROW+1)*STEP_Z-62,maxZ:-GATE_ROW*STEP_Z+62};
+const desktopPilotContains=(x,z)=>x>=desktopPilotBounds.minX&&x<=desktopPilotBounds.maxX&&z>=desktopPilotBounds.minZ&&z<=desktopPilotBounds.maxZ;
+renderer.shadowMap.type=T.PCFSoftShadowMap;
+sun.shadow.mapSize.set(1024,1024);
+Object.assign(sun.shadow.camera,{left:-58,right:58,top:58,bottom:-58,near:1,far:600});
+sun.shadow.camera.updateProjectionMatrix();sun.shadow.bias=-.00015;sun.shadow.normalBias=.055;
+const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);if(color==='#53595a')roadWeatherMaterial=m.material;if(GROUND_COLORS.has(color))weatherGroundMaterials.push(m.material);if(['#53595a','#a7a39b','#a49887'].includes(color))desktopSurfaceMaterials.push({mat:m.material,road:color==='#53595a'});m.receiveShadow=true;m.castShadow=items.some(([x,y,z,w,h,d])=>desktopPilotContains(x,z)&&y+h/2>.8&&Math.min(w,h,d)>.08);registerWindows(m,color,items);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 storefrontPhotos.build();
 const sunOcclusion=createSunOcclusion(T,batches,scene);
 // Capture small, solid non-batched scenery before adding moving pedestrians.
@@ -1128,6 +1137,29 @@ $('light').onclick=()=>{if(!exitFloorMode())dayNight.cycle();};
 const weatherEffects=createWeatherEffects(T,scene,{roadMaterial:roadWeatherMaterial,onConditionChange:word=>{$('localWeatherCondition').textContent=word;}});
 const surfaceWeather=createSurfaceWeathering(T,{batches,bounds:{minX:-30,minZ:-CITY_DEPTH-30,maxX:CITY_WIDTH+30,maxZ:30},shelters:[{x:park.x,z:park.z,w:pavilionEave*2,d:pavilionEave*2}]});
 for(const mat of weatherGroundMaterials)surfaceWeather.attach(mat,{existingRoadWetness:mat===roadWeatherMaterial});
+// Layer world-space aggregate detail on the existing weather shader. No new textures,
+// geometry or draw calls; distance filtering limits shimmer and preserves snow coverage.
+for(const {mat,road} of desktopSurfaceMaterials){
+ const previous=mat.onBeforeCompile,cache=mat.customProgramCacheKey();
+ mat.customProgramCacheKey=()=>cache+'|pc-ground-v1-'+Number(road);
+ mat.onBeforeCompile=function(shader,webgl){
+  previous.call(this,shader,webgl);
+  shader.uniforms.pcDetail=desktopDetail;
+  shader.fragmentShader='uniform float pcDetail;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+   if(pcDetail>.5){
+    vec2 pcUV=t4World.xz;
+    float pcFootprint=max(length(dFdx(pcUV)),length(dFdy(pcUV)));
+    float pcGrain=t4Noise(pcUV*15.)-.5;
+    float pcVariation=t4Noise(pcUV*1.45)-.5;
+    float pcFade=1.-smoothstep(.025,.13,pcFootprint);
+    float pcAmount=(1.-t4Cover)*pcDetail;
+    diffuseColor.rgb*=1.+pcAmount*(pcVariation*${road?'.22':'.12'}+pcGrain*pcFade*${road?'.34':'.22'});
+   }
+   #include <roughnessmap_fragment>
+  `);
+ };
+ mat.needsUpdate=true;
+}
 const pavilionRoof=scene.getObjectByName('Pavilion jade roof');
 if(pavilionRoof)surfaceWeather.attach(pavilionRoof.material,{ground:false});
 dayNight.setMode('real');
@@ -1740,6 +1772,12 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  fireworksButton.disabled=!nightAllowsFireworks(cycleState);fireworksButton.textContent=fireworks.active?'Stop fireworks':'Fireworks 2027';
  weatherEffects.update(dt,viewCamera,{night:cycleState.night,hemi,sun,showRain:mode!=='orbit'&&!riding&&!inChessRoom()});
  surfaceWeather.update(dt,weatherEffects.state);
+ // PC-only detail citywide; clear daytime shadows initially limited to Bush–Pine
+ // on Grant. Keep XR/touch devices on their original rendering path.
+ const desktopVisuals=desktopFinePointer.matches&&!renderer.xr.isPresenting&&!xrBusy;
+ desktopDetail.value=desktopVisuals?1:0;
+ const desktopShadows=desktopVisuals&&mode!=='orbit'&&!cycleState.night&&weatherEffects.sunRaysVisible&&desktopPilotContains(pos.x,pos.z);
+ if(renderer.shadowMap.enabled!==desktopShadows){renderer.shadowMap.enabled=desktopShadows;sun.castShadow=desktopShadows;}
  viewCamera.getWorldPosition(soundListener);viewCamera.getWorldDirection(soundForward);
  const wildlifeHidden=cycleState.night||weatherEffects.mode==='rain';
  parkPigeons.update(dt,mode==='orbit'?null:pos,wildlifeHidden);
