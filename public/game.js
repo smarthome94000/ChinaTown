@@ -2,7 +2,7 @@ import {loadFloorRobotRear,floorRobotBase,ROAD_SURFACE_Y} from './task21-floor-r
 import {createGuestOnline} from './guest-online.js';
 import {PLAYER_AVATARS,DEFAULT_AVATAR_ID,validAvatar,createAvatarView} from './task21-player-avatars.js';
 import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lighting.js?v=2';
-import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
+import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js?v=blue-green-1';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=6';
 import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js?v=3';
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';

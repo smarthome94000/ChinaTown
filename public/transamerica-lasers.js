@@ -1,7 +1,7 @@
 // Game-only visual effect; no real light projection or external hardware.
 // The second window row from the top is floor index 42 of 44.
 export const LASER_FLOOR=42,LASER_LENGTH=1100;
-export const LASER_COLORS=Object.freeze([0x9658ff,0x426cff,0x38ff70,0xffd634]);
+export const LASER_COLORS=Object.freeze([0x426cff,0x38ff70,0x426cff,0x38ff70]);
 export function laserWindowPlan(p){
  const y=17+(LASER_FLOOR+.5)*(p.bodyTop-17)/44;
  const slope=(p.base-p.spireBase)/2/(p.bodyTop-17),r=p.base/2-(y-17)*slope;

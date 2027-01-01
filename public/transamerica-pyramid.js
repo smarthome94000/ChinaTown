@@ -1,4 +1,4 @@
-import {buildPyramidLasers,LASER_FLOOR} from './transamerica-lasers.js';
+import {buildPyramidLasers,LASER_FLOOR} from './transamerica-lasers.js?v=blue-green-1';
 // Original procedural exterior of San Francisco's Transamerica Pyramid.
 // Coordinates are in the city's existing metre-scale street grid.
 export const PYRAMID=Object.freeze({row:5,col:5,x:485,z:-440,height:260,base:44.196,bodyTop:195.4,spireBase:12.192,plinth:0.23});
