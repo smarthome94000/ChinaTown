@@ -1,6 +1,6 @@
 import {loadFloorRobotRear,floorRobotBase,ROAD_SURFACE_Y} from './task21-floor-robot.js';
 import {createGuestOnline} from './guest-online.js';
-import {PLAYER_AVATARS,validAvatar,createAvatarView} from './task21-player-avatars.js';
+import {PLAYER_AVATARS,DEFAULT_AVATAR_ID,validAvatar,createAvatarView} from './task21-player-avatars.js';
 import {isWindowGlass,windowPool,windowLightSampler} from './district-window-lighting.js?v=2';
 import {buildTransamericaPyramid,isPyramidLot} from './transamerica-pyramid.js';
 import {isMerchantBlock,buildMerchantBlock} from './merchant-block.js?v=6';
@@ -1015,7 +1015,7 @@ const player=person('#4f7b77');scene.add(player);
 let floorRobotRear=null;
 loadFloorRobotRear(T).then(sprite=>{floorRobotRear=sprite;}).catch(error=>console.warn('Floor robot rear image unavailable; using original 3D fallback',error));
 const avatarView=createAvatarView(T,scene,outdoorPedestrians,()=>blockWalkers?.createBlueAvatar(),()=>floorRobotRear);
-let selectedAvatar=2;
+let selectedAvatar=DEFAULT_AVATAR_ID;
 try{const saved=Number(localStorage.getItem('ct-player-avatar'));if(validAvatar(saved))selectedAvatar=saved;}catch{}
 avatarView.select(selectedAvatar);
 let playerStance='stand',jumpTime=JUMP_DURATION;
@@ -1192,7 +1192,7 @@ $('avatar').onclick=()=>{
  if(exitFloorMode())return;
  const wrap=el('div');wrap.append(el('h2','Choose your avatar'));
  for(const def of PLAYER_AVATARS){
-  const button=el('button',def.name);button.type='button';button.setAttribute('aria-pressed',String(def.id===selectedAvatar));
+  const button=el('button',def.id===DEFAULT_AVATAR_ID?def.name+' · Default':def.name);button.type='button';button.setAttribute('aria-pressed',String(def.id===selectedAvatar));
   button.onclick=()=>{selectedAvatar=def.id;avatarView.select(def.id);try{localStorage.setItem('ct-player-avatar',String(def.id));}catch{}closePanel();if(!riding&&!renderer.xr.isPresenting){started=true;mode='third';$('intro').hidden=true;setView();}};
   wrap.append(button);
  }

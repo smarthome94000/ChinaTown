@@ -32,7 +32,7 @@ const obj=await readFile('node_modules/three/examples/jsm/loaders/OBJLoader.js',
 await writeFile('dist/vendor/OBJLoader.js',obj.replace("from 'three'","from './three.module.js'"));
 
 // Copy the loader and its single utility dependency for the saved GLB avatar assets.
-for(const path of ['loaders/GLTFLoader.js','utils/BufferGeometryUtils.js']){
+for(const path of ['loaders/GLTFLoader.js','utils/BufferGeometryUtils.js','utils/SkeletonUtils.js']){
  await mkdir('dist/vendor/'+path.split('/')[0],{recursive:true});
  const source=await readFile('node_modules/three/examples/jsm/'+path,'utf8');
  await writeFile('dist/vendor/'+path,source.replaceAll("from 'three'","from '../three.module.js'"));

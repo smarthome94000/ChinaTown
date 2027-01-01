@@ -1,7 +1,9 @@
 import {createFloorRobot,floorRobotBase} from './task21-floor-robot.js';
+import {BLACK_AVATAR_ID,DEFAULT_AVATAR_ID,createBlackAvatar} from './task40-black-avatar.js';
+export {DEFAULT_AVATAR_ID};
 // Year One playable subset, retaining the original numbered character IDs.
 export const PLAYER_AVATARS=Object.freeze([
- [2,'Blue Walker','Character 2 — Blue Walker'],[4,'Boy 1','Boy 1 /'],[5,'Girl 3','Girl 3 /'],[6,'Girl 4','Girl 4 /'],
+ [BLACK_AVATAR_ID,'Black Boy',''],[2,'Blue Walker','Character 2 — Blue Walker'],[4,'Boy 1','Boy 1 /'],[5,'Girl 3','Girl 3 /'],[6,'Girl 4','Girl 4 /'],
  [7,'Girl 1','Girl 1 /'],[8,'Boy 2','Boy 2 /'],[9,'Girl 2','Girl 2 /'],[10,'Blue Boy One','Blue Boy One /'],
  [11,'Jedi Man','Jedi Man /'],[12,'Baby Number Three','Baby Number Three-'],[14,'King','King ·'],[18,'Blue Block Walker','']
 ].map(([id,name,prefix])=>Object.freeze({id,name,prefix})));
@@ -9,7 +11,16 @@ export const validAvatar=id=>PLAYER_AVATARS.some(a=>a.id===id);
 export function createAvatarView(T,scene,sourceGroup,blockFactory,rearFactory){
  const root=new T.Group();root.visible=false;scene.add(root);
  let id=null,source=null,visual=null,robot=null,rear=null,phase=0,prev=null;
- const clear=()=>{if(visual)root.remove(visual);source=null;visual=null;prev=null;};
+ let blackAvatar=null,blackPending=false,blackFailed=false,generation=0;
+ const clear=()=>{generation++;blackPending=false;blackFailed=false;blackAvatar?.dispose();blackAvatar=null;if(visual)root.remove(visual);source=null;visual=null;prev=null;};
+ function requestBlackAvatar(){
+  if(blackAvatar||blackPending||blackFailed)return;
+  const token=generation;blackPending=true;
+  createBlackAvatar(T).then(actor=>{
+   if(token!==generation||id!==BLACK_AVATAR_ID){actor.dispose();return;}
+   blackPending=false;if(visual)root.remove(visual);source=null;blackAvatar=actor;visual=actor.model;visual.visible=false;root.add(visual);
+  }).catch(error=>{if(token===generation){blackPending=false;blackFailed=true;console.warn('Black Boy model unavailable; retaining the existing avatar fallback.',error);}});
+ }
  function select(next){if(next!==id){id=next;clear();}}
  function tick({x,y,z,yaw,stance='stand',visible=true,camera,dt=0}){
   root.visible=false;if(robot)robot.visible=false;if(rear)rear.visible=false;if(visual)visual.visible=false;
@@ -29,19 +40,23 @@ export function createAvatarView(T,scene,sourceGroup,blockFactory,rearFactory){
    root.visible=true;return true;
   }
   const def=PLAYER_AVATARS.find(a=>a.id===id);
+  if(id===BLACK_AVATAR_ID)requestBlackAvatar();
   if(!visual){
    if(id===18){visual=blockFactory?.();if(visual)root.add(visual);}
    else{
-    source=sourceGroup.children.find(m=>m.isMesh&&m.name.startsWith(def.prefix));
+    const prefix=id===BLACK_AVATAR_ID?PLAYER_AVATARS.find(a=>a.id===2).prefix:def.prefix;
+    source=sourceGroup.children.find(m=>m.isMesh&&m.name.startsWith(prefix));
     if(source){visual=new T.Mesh(source.geometry,source.material);root.add(visual);}
    }
   }
   if(!visual)return false;visual.visible=true;
-  const moving=prev&&!prev.floor&&Math.hypot(x-prev.x,z-prev.z)>.002;prev={x,z};
+  const distance=prev&&!prev.floor?Math.hypot(x-prev.x,z-prev.z):0;
+  const moving=distance>.002;const speed=dt>0&&distance<2.5?distance/dt:0;prev={x,z};
   if(moving)phase+=dt*9;
   root.position.set(x,y,z);
   root.rotation.set(0,yaw,0);
-  if(source){
+  if(blackAvatar){blackAvatar.tick(speed,dt,stance);}
+  else if(source){
    const eye=new T.Vector3();camera.getWorldPosition(eye);
    const angle=Math.atan2(eye.x-x,eye.z-z);
    const frame=source.userData.playerFrame?.(angle-yaw,phase,moving);
