@@ -1,6 +1,6 @@
 # Task 41 — Park Chess: Rule Changes
 
-January 1, 2027 — confirmed design notes, pending implementation.
+January 1, 2027 — confirmed design notes and implementation checkpoint.
 
 ## Change 1 — Pawn (soldier) movement after entering the Battle Zone
 
@@ -12,7 +12,7 @@ January 1, 2027 — confirmed design notes, pending implementation.
 - No diagonal moves or multi-intersection jumps. Existing occupancy and other legal-move restrictions remain in effect.
 - The Golden Harvest Market chessboard at Bush and Grant is outside this change's scope.
 
-Status: rule recorded only; gameplay and deployment unchanged.
+Status: implemented in the park chess engine; focused regression tests passed.
 
 ### Change 1 — AI defensive behavior (clarification)
 
@@ -35,7 +35,7 @@ Status: rule recorded only; gameplay and deployment unchanged.
 - Safety takes precedence over aggression; if no safe attack is available, reposition logically or select another legal move. Avoid repeated unproductive moves and stranded cars.
 - Exact remaining piece rankings and AI evaluation/calibration are not changed or assumed in this note.
 
-Status: rule recorded only; gameplay and deployment unchanged.
+Status: implemented in the park chess engine; focused regression tests passed.
 
 ## Change 3 — Horse (AI strategy)
 
@@ -70,4 +70,4 @@ Status: rule recorded only; gameplay and deployment unchanged.
 
 All six changes apply to the four-player, 533-intersection park pagoda board only, across all four teams. Percentages are AI tactical weighting targets rather than mandatory move quotas. Legal movement, king safety and board occupancy take precedence. Existing Market Chess at Golden Harvest Market (Bush and Grant) is unaffected.
 
-Status: design notes saved; gameplay implementation, testing and deployment pending.
+Status: implemented in public/park-vr-chess-core.js; focused regression tests in test/park-vr-chess-strategy.test.js. Targets are heuristic weights, not measured action frequencies. Threat detection is conservative pseudo-legal one-ply lookahead, not proof against every future counterattack. Deployment separately tracked in Render.

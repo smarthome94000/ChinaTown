@@ -30,7 +30,7 @@ function pseudo(board,from,to){
   case 'elephant':return ar===2&&ac===2&&rr<=6&&!pieceAt(board,a.r+dr/2,a.c+dc/2);
   case 'guard':return ar===1&&ac===1&&rr<=2&&Math.abs(cc-13)<=3;
   case 'king':return (ar+ac===1&&rr<=2&&Math.abs(cc-13)<=1)||(q?.type==='king'&&(dr===0||dc===0)&&screens(board,a,b)===0);
-  case 'soldier':return (rr===r+1&&cc===c)||(r>=7&&rr===r&&Math.abs(cc-c)===1);
+  case 'soldier':return r<7 ? rr===r+1&&cc===c : rr>=7&&ar+ac===1; // Battle Zone: no return home.
   default:return false;
  }
 }
@@ -61,12 +61,86 @@ export function aiRestartReason(s){
 }
 export function undoFour(s){let count=0;while(count<4&&undo(s))count++;return count}
 const VALUES={king:5000,car:95,cannon:52,horse:45,elephant:22,guard:18,soldier:12};
+// Strategy weights, not rigid move quotas. King's legal safety remains mandatory.
+export const AI_STRATEGY=Object.freeze({soldier:[.70,.30],car:[.35,.65],horse:[.60,.40],guard:[.90,.10],elephant:[.90,.10],cannon:[.65,.35]});
+const zone=(id,seat)=>{const p=point(id),[r,c]=local(p.r,p.c,seat);return r<7?'home':r<=19&&c>=7&&c<=19?'battle':'enemy'};
+const distance=(a,b)=>Math.abs(a.r-b.r)+Math.abs(a.c-b.c);
+function attacked(board,id,seat,enemies){return enemies.some(e=>board[e]&&board[e].seat!==seat&&pseudo(board,e,id))}
+function protects(board,from,to,seat){const old=board[to];if(!old||old.seat!==seat)return false;board[to]={...old,seat:(seat+1)%4};const result=pseudo(board,from,to);board[to]=old;return result}
+function defenseValue(board,from,seat,type,friends,enemies,king){
+ const here=point(from);let score=0;
+ for(const id of friends){if(id===from||!board[id])continue;
+  if(protects(board,from,id,seat)){
+   const value=board[id].type==='king'?20:Math.min(12,VALUES[board[id].type]*.12);
+   score+=value*(attacked(board,id,seat,enemies)?2:1);
+  }
+ }
+ if(king>0&&['guard','elephant','soldier'].includes(type)){
+  const p=board[from];board[from]=null;
+  if(attacked(board,king,seat,enemies))score+=45; // physical block of a king attack
+  board[from]=p;
+  score+=Math.max(0,10-distance(here,point(king)))*.8;
+ }
+ if(type==='cannon'&&zone(from,seat)==='home'){
+  const [r,c]=local(here.r,here.c,seat);
+  if(friends.some(i=>{const p=board[i];if(p?.type!=='soldier')return false;const pt=point(i),[rr,cc]=local(pt.r,pt.c,seat);return rr>r&&cc===c}))score+=10;
+ }
+ return score;
+}
 export function botMove(s,random=Math.random){
- const list=moves(s.board,s.turn);let best=null,score=-Infinity;
- for(const m of list){const p=s.board[m.from],q=s.board[m.to],a=point(m.from),b=point(m.to),[ar]=local(a.r,a.c,p.seat),[br]=local(b.r,b.c,p.seat);
+ const list=moves(s.board,s.turn),seat=s.turn;
+ const friends=POINTS.filter(({id})=>s.board[id]?.seat===seat).map(p=>p.id);
+ const enemies=POINTS.filter(({id})=>s.board[id]&&s.board[id].seat!==seat).map(p=>p.id);
+ const king=friends.find(id=>s.board[id].type==='king')||0,checked=inCheck(s.board,seat);
+ const prior=new Map(), last=s.history||[];
+ let best=null,score=-Infinity;
+ for(const m of list){
+  const p=s.board[m.from],q=s.board[m.to],a=point(m.from),b=point(m.to),[ar]=local(a.r,a.c,seat),[br]=local(b.r,b.c,seat);
+  const weights=AI_STRATEGY[p.type]||[.5,.5], [def,off]=weights;
   const board=s.board.slice();board[m.to]=p;board[m.from]=null;
-  const threatened=POINTS.some(({id})=>board[id]&&board[id].seat!==p.seat&&pseudo(board,id,m.to));
-  const value=(q?VALUES[q.type]*1.4:0)+(br-ar)*.22+(threatened?-VALUES[p.type]*.45:0)+random()*3;
+  if(q?.type==='king')for(const e of enemies)if(board[e]?.seat===q.seat)board[e]=null;
+  const nextFriends=friends.map(i=>i===m.from?m.to:i);
+  const threatened=attacked(board,m.to,seat,enemies), wasThreatened=attacked(s.board,m.from,seat,enemies);
+  const fromZone=zone(m.from,seat),toZone=zone(m.to,seat);
+  const precious=p.type==='car'||p.type==='cannon';
+  const lower=q&&(p.type==='car'?['horse','elephant','guard','soldier'].includes(q.type):['horse','elephant','soldier'].includes(q.type));
+  // Never choose an avoidable unsafe lower-piece trade; king emergencies still have a legal fallback.
+  let value=0,attack=0,defense=0;
+  if(q?.type==='king')attack+=3000;
+  else if(q)attack+=VALUES[q.type]*1.3;
+  const enemyKingPressure=enemies.some(e=>board[e]?.type==='king'&&pseudo(board,m.to,e));
+  if(enemyKingPressure&&!threatened)attack+=p.type==='car'?32:16;
+  if(!prior.has(m.from))prior.set(m.from,defenseValue(s.board,m.from,seat,p.type,friends,enemies,king));
+  defense+=defenseValue(board,m.to,seat,p.type,nextFriends,enemies,p.type==='king'?m.to:king)-prior.get(m.from);
+  if(wasThreatened&&!threatened)defense+=VALUES[p.type]*.45;
+  if(p.type==='horse'&&toZone==='home'){
+   // An invading car/cannon is a defensive target, not a reason to abandon home.
+   if(q&&['car','cannon'].includes(q.type))defense+=60;
+   for(const e of enemies)if(board[e]&&['car','cannon'].includes(board[e].type)&&zone(e,seat)==='home'&&pseudo(board,m.to,e))defense+=25;
+  }
+  if(['soldier','horse','guard','elephant','cannon'].includes(p.type)){
+   if(fromZone==='home'&&toZone!=='home')defense-=p.type==='soldier'?27:18;
+   if(fromZone!=='home'&&toZone==='home')defense+=15;
+   if(p.type==='soldier'&&fromZone==='home'&&!q)defense-=9;
+  }
+  if(precious&&fromZone==='enemy'&&!threatened){
+   if(toZone!=='enemy')defense+=32;
+   else defense+=Math.max(0,distance(a,{r:13,c:13})-distance(b,{r:13,c:13}))*2;
+  }
+  if(p.type==='car'&&!threatened&&fromZone!=='enemy')attack+=Math.max(0,br-ar)*.5;
+  if(p.type==='elephant'&&ar===0&&br===2&&defense>=0)defense+=7;
+  value+=attack*off+defense*def;
+  if(threatened){
+   const sacrifice=checked&&['guard','elephant','soldier'].includes(p.type);
+   value-=precious?VALUES[p.type]*1.8:VALUES[p.type]*(sacrifice?.12:.65);
+   if(precious&&lower)value-=10000;
+   if(precious&&q?.type!=='king'&&enemyKingPressure)value-=80;
+  }
+  // Discourage repetitive reversals and idle shuffling, without overriding legality.
+  if(last.slice(-16).some(h=>h.seat===seat&&h.from===m.to&&h.to===m.from&&!h.captured))value-=12;
+  if(p.type==='king')value=(q?VALUES[q.type]*1.4:0)+(br-ar)*.22+(threatened?-VALUES[p.type]*.45:0); // retain king's prior scoring
+  value+=random()*1.5;
   if(value>score){score=value;best=m}
- }return best
+ }
+ return best;
 }
