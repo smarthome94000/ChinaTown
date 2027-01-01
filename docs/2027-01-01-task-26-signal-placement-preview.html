@@ -1,0 +1,66 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Task 26 Chinatown signal placement review</title><style>:root{--foreground:#152333;--muted-foreground:#64748b;--muted:#dce3eb;--border:#b6c2ce;--blue:#0965ca;--background:#fff;}body{font:16px system-ui,sans-serif;background:var(--background);color:var(--foreground);max-width:1024px;margin:24px auto;padding:0 20px;}h2,h3,p{margin:0}.text-small{font-size:13px}.form-select{font:inherit;padding:8px;max-width:100%;width:100%;border:1px solid var(--border);border-radius:6px;background:white;color:var(--foreground)}.cursor-interaction{cursor:pointer}</style></head><body><div id="ct-signal-map">
+  <h2>Task 26 · Proposed traffic lights</h2>
+  <div class="ct-legend text-small"><span>● Silver pole location</span><span><b class="ct-direction">➜</b> Signal faces this way</span><span>◌ Perimeter, needs review</span></div>
+  <svg class="ct-overview" role="img" aria-label="North-up Chinatown game street grid with proposed corner poles and signal head facing arrows"></svg>
+  <label class="form-label" for="ct-junction-select">Inspect intersection</label>
+  <select class="form-select" id="ct-junction-select"></select>
+  <div class="ct-detail" aria-live="polite">
+    <h3 class="ct-heading"></h3><p class="text-small ct-sub"></p>
+    <svg class="ct-zoom" role="img" aria-label="Selected intersection showing individual traffic signal orientations"></svg>
+    <div class="ct-poles"></div>
+  </div>
+</div>
+<style>
+#ct-signal-map { display:grid; gap:12px; }
+#ct-signal-map .ct-legend { display:flex; flex-wrap:wrap; gap:8px 16px; align-items:center; }
+#ct-signal-map .ct-direction { color:var(--blue); }
+#ct-signal-map .ct-overview,#ct-signal-map .ct-zoom { display:block; width:100%; overflow:visible; }
+#ct-signal-map .ct-detail {display:grid;gap:8px;}
+#ct-signal-map .ct-poles {display:grid;gap:4px;}
+#ct-signal-map .ct-pole-row {display:flex;gap:8px;align-items:baseline; flex-wrap:wrap;}
+#ct-signal-map .ct-pole-row strong {min-width:110px;font-weight:500;}
+</style>
+<script>
+(()=>{
+const root=document.getElementById('ct-signal-map'), overview=root.querySelector('.ct-overview'),zoom=root.querySelector('.ct-zoom'),sel=root.querySelector('select');
+const ns=['Mason','Powell','Stockton','Grant','Kearny','Montgomery','Sansome'];
+const ew=['Sutter','Bush','Pine','California','Sacramento','Clay','Washington','Jackson','Pacific','Broadway','Vallejo'];
+const nr=['NS4','NS4','NS4','N2','N4','S4','NS4'],er=['EW4','E4','W4','EW4','W2','E2','W2','E2','W2','EW4','EW4'];
+// The seven-column placement rows from the saved Task 26 map, compressed by road type.
+const templates={EW4:['NW:NW NE:NE SW:SW SE:SE','NW:WN NE:E SW:W SE:E','NW:NW NE:NE SW:W SE:E','NW:W NE:E SW:SW SE:SE'],W2:['NW:N NE:N SW:SW SE:S','SW:NW','NW:NW NE:N','SW:SW SE:S'],E2:['NW:N NE:NE SW:S SE:S','NW:NE','NW:N NE:NE','SW:S SE:SE'],W4:['NW:NW NE:N SW:SW SE:S','NW:WN SW:W','NW:NW NE:N SW:W','NW:W SW:SW SE:S'],E4:['NW:N NE:NE SW:S SE:SE','NE:EN SE:E','NW:N NE:NE SE:E','NE:E SW:S SE:SE']};
+const nsType=[0,0,0,1,2,3,0],corner={NW:[-1,-1],NE:[1,-1],SW:[-1,1],SE:[1,1]},cornerName={NW:'Northwest',NE:'Northeast',SW:'Southwest',SE:'Southeast'};
+const dirs={N:[0,-1],S:[0,1],E:[1,0],W:[-1,0]},opp={N:'S',S:'N',E:'W',W:'E'},name={N:'north',S:'south',E:'east',W:'west'},symbol={N:'↑',S:'↓',E:'→',W:'←'};
+const unpack=s=>s.split(' ').map(p=>{const [c,d]=p.split(':');return {c,d:[...d]};});
+const points=[];for(let r=0;r<11;r++)for(let c=0;c<7;c++)points.push({x:c,y:r,label:ns[c]+' & '+ew[r],v:nr[c],h:er[r],edge:c===0||c===6||r===0||r===10,heads:unpack(templates[er[r]][nsType[c]])});
+const special=[['Waverly & Sacramento',2.6,4,'S2','W2','SE:SW'],['Waverly & Clay',2.6,5,'S2','E2','NE:SE'],['Waverly & Washington',2.6,6,'2','W2','SW:W'],['Walter U Lum & Clay',3+34/90,5,'S2','E2','NE:SE'],['Walter U Lum / Wentworth & Washington',3+34/90,6,'S2','W2','SE:SW'],['Wentworth & Jackson',3+34/90,7,'2','E2','NE:E'],['Grant & Commercial',3,4.5,'N2','W2','SW:NW'],['Kearny & Commercial',4,4.5,'N4','2','NW:N NE:N']];
+special.forEach(([label,x,y,v,h,s])=>points.push({label,x,y,v,h,heads:unpack(s),special:true}));
+for(const [i,p] of points.entries()){const o=document.createElement('option');o.value=i;o.textContent=p.label+(p.edge?' (edge)':p.special?' (small street)':'');sel.append(o);}
+let selected=points.findIndex(p=>p.label==='Grant & Clay');sel.value=selected;
+const S='http://www.w3.org/2000/svg', fg='var(--foreground)', muted='var(--muted-foreground)', road='var(--muted)', border='var(--border)', blue='var(--blue)', bg='var(--background)';
+function el(parent,tag,attrs={},t){const e=document.createElementNS(S,tag);for(const [k,v] of Object.entries(attrs))e.setAttribute(k,v);if(t!==undefined)e.textContent=t;parent.append(e);return e;}
+function line(p,x1,y1,x2,y2,stroke,w=1,other={}){return el(p,'line',{x1,y1,x2,y2,stroke,'stroke-width':w,'stroke-linecap':'round',...other});}
+function label(p,x,y,t,other={}){return el(p,'text',{x,y,fill:fg,'font-size':12,'text-anchor':'middle',...other},t);}
+function arrow(p,x,y,d,l,color,w=1.8){const [dx,dy]=dirs[d],ex=x+dx*l,ey=y+dy*l,tip=Math.max(3,w*2);line(p,x,y,ex,ey,color,w);el(p,'path',{d:`M ${ex} ${ey} L ${ex-dx*tip-dy*tip*.65} ${ey-dy*tip+dx*tip*.65} L ${ex-dx*tip+dy*tip*.65} ${ey-dy*tip-dx*tip*.65} Z`,fill:color});}
+function drawPoles(p,atX,atY,heads,dx,dy,sz,l,isEdge=false){for(const {c,d} of heads){const [cx,cy]=corner[c],x=atX+cx*dx,y=atY+cy*dy;for(const dir of d)arrow(p,x,y,opp[dir],l,isEdge?muted:blue,sz>4?2.7:1.4);el(p,'circle',{cx:x,cy:y,r:sz,fill:isEdge?bg:fg,stroke:isEdge?muted:bg,'stroke-width':isEdge?1.1:.8,...(isEdge?{'stroke-dasharray':'2 1'}:{})});}}
+function drawMap(){const w=Math.max(300,overview.clientWidth),pad=w<500?58:100,right=22,top=95,gx=(w-pad-right)/6,gy=Math.min(76,Math.max(36,gx*.88)),h=top+10*gy+28;overview.setAttribute('viewBox',`0 0 ${w} ${h}`);overview.replaceChildren();const X=c=>pad+c*gx,Y=r=>top+(10-r)*gy;const widths=s=>s.endsWith('4')?Math.min(16,gx*.25):Math.min(9,gx*.15);
+for(let c=0;c<7;c++){line(overview,X(c),top-7,X(c),Y(0)+12,road,widths(nr[c]));label(overview,X(c)-2,top-15,ns[c],{transform:`rotate(-59 ${X(c)-2} ${top-15})`,'text-anchor':'start','font-size':11});}
+for(let r=0;r<11;r++){line(overview,pad-12,Y(r),X(6)+12,Y(r),road,widths(er[r]));label(overview,pad-18,Y(r)+4,ew[r],{'text-anchor':'end','font-size':11});}
+for(const [x,a,b] of [[2.6,4,6],[3+34/90,5,7]])line(overview,X(x),Y(a),X(x),Y(b),road,5);line(overview,X(3),Y(4.5),X(4),Y(4.5),road,5);
+label(overview,w-14,15,'N',{fill:muted,'font-weight':500});arrow(overview,w-14,39,'N',19,muted,1.7);
+const p=points[selected];el(overview,'rect',{x:X(p.x)-Math.min(15,gx*.26),y:Y(p.y)-Math.min(15,gy*.34),width:2*Math.min(15,gx*.26),height:2*Math.min(15,gy*.34),rx:4,fill:'none',stroke:blue,'stroke-width':1.5});
+for(const [i,q] of points.entries()){const g=el(overview,'g',{'data-tooltip':q.label+' — '+q.heads.length+' poles; '+q.heads.reduce((n,z)=>n+z.d.length,0)+' heads'+(q.edge?' (edge review)':'')});const factor=q.special?.72:1,dx=Math.min(gx*.2,11)*factor,dy=Math.min(gy*.24,11)*factor;drawPoles(g,X(q.x),Y(q.y),q.heads,dx,dy,Math.min(2.6,gx*.054)*factor,Math.min(7,gx*.12)*factor,q.edge);const hit=el(g,'circle',{cx:X(q.x),cy:Y(q.y),r:Math.min(gx*.19,gy*.27),fill:'transparent',class:'cursor-interaction','aria-hidden':'true'});hit.addEventListener('click',()=>choose(i));}
+}
+function desc(s){const count=s.at(-1),d=s.slice(0,-1);return `${count} lanes · ${d.length===2?'two-way':d?name[d]+'bound':'no inbound approach'}`;}
+function drawDetail(){const p=points[selected],w=Math.max(300,zoom.clientWidth),h=280,cx=w/2,cy=140,rx=p.v.endsWith('4')?46:29,ry=p.h.endsWith('4')?46:29;zoom.setAttribute('viewBox',`0 0 ${w} ${h}`);zoom.replaceChildren();root.querySelector('.ct-heading').textContent=p.label;const vh=p.heads.reduce((n,c)=>n+c.d.length,0);root.querySelector('.ct-sub').textContent=`${p.heads.length} pole${p.heads.length===1?'':'s'} · ${vh} vehicle head${vh===1?'':'s'} · ${p.edge?'Perimeter candidate':p.special?'Small-street candidate':'Interior candidate'}`;
+el(zoom,'rect',{x:cx-rx,y:15,width:rx*2,height:250,fill:road});el(zoom,'rect',{x:15,y:cy-ry,width:w-30,height:ry*2,fill:road});
+for(const [s,axis] of [[p.v,'v'],[p.h,'h']]){const ds=s.slice(0,-1);for(const d of ds){const [dx,dy]=dirs[d],x=cx-dx*(axis==='h'?Math.min(w*.32,115):0),y=cy-dy*(axis==='v'?93:0);arrow(zoom,x,y,d,20,muted,1.8);}}
+for(const [c,[dx,dy]] of Object.entries(corner)){label(zoom,cx+dx*(rx+38),cy+dy*(ry+32),c,{fill:muted,'font-size':12});}
+drawPoles(zoom,cx,cy,p.heads,rx+13,ry+13,6,21,p.edge);
+label(zoom,cx,11,'N ↑',{fill:muted});
+const container=root.querySelector('.ct-poles');container.replaceChildren();const note=document.createElement('p');note.className='text-small';note.textContent=`North–south: ${desc(p.v)} · East–west: ${desc(p.h)}. Gray road arrows show vehicle travel; signal arrows point toward approaching vehicles.`;container.append(note);
+for(const {c,d} of p.heads){const row=document.createElement('div');row.className='ct-pole-row';const b=document.createElement('strong');b.textContent=cornerName[c];const t=document.createElement('span');t.textContent=d.map(k=>`${symbol[opp[k]]} Faces ${name[opp[k]]} (${name[k]}bound traffic)`).join(' · ');row.append(b,t);container.append(row);}
+}
+function choose(i){selected=i;sel.value=i;drawMap();drawDetail();}sel.addEventListener('change',()=>choose(Number(sel.value)));let last=0;new ResizeObserver(()=>{const width=overview.clientWidth;if(width!==last){last=width;drawMap();drawDetail();}}).observe(root);choose(selected);
+})();
+</script>
+</body></html>
