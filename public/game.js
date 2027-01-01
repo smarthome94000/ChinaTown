@@ -8,6 +8,7 @@ import {buildPyramidPark,pyramidPark,inPyramidPark} from './transamerica-park.js
 import {createDayNight,addBusCycleLights} from './day-night-cycle.js';
 import {createFireworks,nightAllowsFireworks} from './task-2027-fireworks.js?v=7';
 import {createWeatherEffects,WEATHER_PRESETS} from './weather-effects.js?v=sf3';
+import {createSurfaceWeathering,GROUND_COLORS} from './task4-environmental-weathering.js?v=1';
 import {createSunOcclusion} from './sun-occlusion.js?v=1';
 import {installSFWeather} from './sf-weather.js?v=1';
 import {createCitySound} from './city-sound.js?v=11';
@@ -17,7 +18,7 @@ import {CARPET_OFFSET,CARPET_SPAN} from './park-vr-chess-table.js';
 import {isEmpressLot,modelEmpressOfChina} from './empress-of-china.js';
 import {task39Plan,buildTask39} from './task39-site.js';
 import {createParkPigeons} from './park-pigeons.js?v=3';
-import {teaGarden,gardenLift} from './tea-garden.js';
+import {teaGarden,gardenLift,eave as pavilionEave} from './tea-garden.js';
 import {park,parkLot,addPark} from './clay-park.js';
 import {addMarketWallArt} from './market-wall-art.js';
 import {createMarketTV} from './market-tv.js';
@@ -808,7 +809,8 @@ for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-ewRules[r].half-.2;if(placeAsset(imp
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
 for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
 let roadWeatherMaterial=null;
-const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);if(color==='#53595a')roadWeatherMaterial=m.material;registerWindows(m,color,items);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
+const weatherGroundMaterials=[];
+const gbox=new T.BoxGeometry(1,1,1), o=new T.Object3D();for(const [color,items] of batches){const m=new T.InstancedMesh(gbox,material(color).clone(),items.length);if(color==='#53595a')roadWeatherMaterial=m.material;if(GROUND_COLORS.has(color))weatherGroundMaterials.push(m.material);registerWindows(m,color,items);items.forEach(([x,y,z,w,h,d,ry],i)=>{o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(0,ry,0);o.updateMatrix();m.setMatrixAt(i,o.matrix)});m.computeBoundingSphere();scene.add(m);}
 storefrontPhotos.build();
 const sunOcclusion=createSunOcclusion(T,batches,scene);
 // Capture small, solid non-batched scenery before adding moving pedestrians.
@@ -1124,6 +1126,10 @@ const dayNight=createDayNight(T,scene,renderer,hemi,sun,gateGlow,gateLights,busC
 $('light').title='Cycle Auto, Day, Night, Real Time (San Francisco); sky always rotates';
 $('light').onclick=()=>{if(!exitFloorMode())dayNight.cycle();};
 const weatherEffects=createWeatherEffects(T,scene,{roadMaterial:roadWeatherMaterial,onConditionChange:word=>{$('localWeatherCondition').textContent=word;}});
+const surfaceWeather=createSurfaceWeathering(T,{batches,bounds:{minX:-30,minZ:-CITY_DEPTH-30,maxX:CITY_WIDTH+30,maxZ:30},shelters:[{x:park.x,z:park.z,w:pavilionEave*2,d:pavilionEave*2}]});
+for(const mat of weatherGroundMaterials)surfaceWeather.attach(mat,{existingRoadWetness:mat===roadWeatherMaterial});
+const pavilionRoof=scene.getObjectByName('Pavilion jade roof');
+if(pavilionRoof)surfaceWeather.attach(pavilionRoof.material,{ground:false});
 dayNight.setMode('real');
 const fireworks=createFireworks(T,scene,batches);
 let fireworkState={mode:dayNight.mode,night:false};
@@ -1733,6 +1739,7 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  fireworkState=cycleState;fireworks.update(dt,cycleState);
  fireworksButton.disabled=!nightAllowsFireworks(cycleState);fireworksButton.textContent=fireworks.active?'Stop fireworks':'Fireworks 2027';
  weatherEffects.update(dt,viewCamera,{night:cycleState.night,hemi,sun,showRain:mode!=='orbit'&&!riding&&!inChessRoom()});
+ surfaceWeather.update(dt,weatherEffects.state);
  viewCamera.getWorldPosition(soundListener);viewCamera.getWorldDirection(soundForward);
  const wildlifeHidden=cycleState.night||weatherEffects.mode==='rain';
  parkPigeons.update(dt,mode==='orbit'?null:pos,wildlifeHidden);
