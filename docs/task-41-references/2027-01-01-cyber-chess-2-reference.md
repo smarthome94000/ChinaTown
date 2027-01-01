@@ -1,0 +1,3 @@
+# Task 41 — Chess: Cyber Chess 2 reference
+
+User-supplied [Cyber Chess 2 Builder Handover](Cyber_Chess_2_Builder_Handover.pdf), archived January 1, 2027 as a reference only. The 192-square Western-style variant described here matches the topology of the existing Golden Harvest Market tabletop game at Bush Street and Grant Avenue (`public/market-chess-core.js`: 16×16 minus four 4×4 corners). This is not the park pagoda Task 41 VR Xiangqi variant (533 intersections), which must retain its separate rules and implementation. The handover's live-site inventory, multiplayer, chat, voice, media and proposed tests are reference information, not a claim that those features exist in Chinatown. No game code or deployment change is authorized by this archive.
