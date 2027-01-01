@@ -19,3 +19,8 @@
 1. Confirm the owner's manual Task 4 visual feedback.
 2. Await Task 26 traffic signal design and timing directions.
 3. Await new task number and scope for theatre reference.
+
+## January 1 later checkpoint — Task 26 placement review
+- Owner selected shiny silver poles, housings and mounting metal; one three-lens head for a two-lane single approach, shared two-face head assembly for two streets; two heads per four-lane approach in the working draft. Preserve pedestrian coordination.
+- Placement matrix: [2027-01-01-task-26-signal-placement-map.md](2027-01-01-task-26-signal-placement-map.md), 77 grid plus 8 fractional junction candidates. Visual source: [2027-01-01-task-26-signal-placement-preview.html](2027-01-01-task-26-signal-placement-preview.html). Preview is a standalone design file; interactive chat display failed and browser rendering was unavailable. A static schematic PNG was generated separately for owner review.
+- Review facing arrows (point toward oncoming traffic), shared corner positions, four-lane mixed-width cases and edges with owner. Do not implement or publish until approved. Owner paused session and requested save only. Runtime unchanged.
