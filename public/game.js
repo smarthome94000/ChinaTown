@@ -1114,20 +1114,7 @@ for(const name of Object.keys(keys))if(keys[name]==='KeyF'||RESERVED_PLAYER_KEYS
 const pressed=new Set(), touch=new Set();
 function keyName(code){return code.replace('Key','').replace('ShiftLeft','Shift').replace('Arrow','');}
 function start(next='first'){vrFailure='';started=true;mode=next;$('intro').hidden=true;setView();if(mode!=='orbit'&&matchMedia('(pointer:fine)').matches)renderer.domElement.requestPointerLock?.();}
-// Keep desktop street perspective comfortable; preserve the overview, avatar framing,
- // passenger/chess views and headset-provided projection matrices.
-function desktopLookFov(aspect,streetLook){
- if(!streetLook)return 65;
- if(!Number.isFinite(aspect)||aspect<=0)return 55;
- if(aspect<1)return 65; // Portrait screens already have a narrow horizontal lens.
- return Math.min(55,2*Math.atan(Math.tan(Math.PI/4)/aspect)*180/Math.PI);
-}
-function applyDesktopLookFov(){
- if(renderer.xr.isPresenting)return;
- const fov=desktopLookFov(camera.aspect,mode==='first'&&!riding&&!parkChessActive);
- if(camera.fov!==fov){camera.fov=fov;camera.updateProjectionMatrix();}
-}
-function setView(){applyDesktopLookFov();$('view').textContent=(mode==='third'?'Third person':'First person')+' · '+keyName(keys.view);$('orbit').textContent=mode==='orbit'?'Return to street':'City view';player.visible=mode==='third';scene.fog.near=mode==='orbit'?4000:180;scene.fog.far=mode==='orbit'?6000:950;}
+function setView(){$('view').textContent=(mode==='third'?'Third person':'First person')+' · '+keyName(keys.view);$('orbit').textContent=mode==='orbit'?'Return to street':'City view';player.visible=mode==='third';scene.fog.near=mode==='orbit'?4000:180;scene.fog.far=mode==='orbit'?6000:950;}
 function toggleView(){if(exitFloorMode()||riding)return;if(mode==='orbit'){start('first');return;}mode=mode==='first'?'third':'first';setView();}
 function orbit(){if(exitFloorMode()||riding)return;document.exitPointerLock?.();if(mode==='orbit'){start('first');return;}start('orbit');orbitCenter.copy(cityCenter);orbitZoom=fitOrbit();}
 $('play').onclick=()=>start('first');$('preview').onclick=()=>start('orbit');$('view').onclick=toggleView;$('orbit').onclick=orbit;
@@ -1330,7 +1317,7 @@ for(const controller of xrControllers){
 let drag=null;renderer.domElement.addEventListener('pointerdown',e=>{if(mode==='orbit'||(e.pointerType==='touch'&&!parkChessActive)){drag={x:e.clientX,y:e.clientY};renderer.domElement.setPointerCapture(e.pointerId);}});renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag={x:e.clientX,y:e.clientY};if(mode==='orbit'){orbitAngle-=dx*.006;orbitZoom=clamp(orbitZoom+dy*1.4,80,Math.max(1600,fitOrbit()*1.5));}else if(riding){rideYaw-=dx*.006;ridePitch=clamp(ridePitch-dy*.006,-1.45,1.45);}else{yaw-=dx*.006;pitch=clamp(pitch-dy*.006,-1.2,1.2);}});renderer.domElement.addEventListener('pointerup',()=>drag=null);renderer.domElement.addEventListener('pointercancel',()=>drag=null);window.addEventListener('wheel',e=>{if(!parkChessActive||renderer.xr.isPresenting||!$('panel').hidden||!e.deltaY)return;e.preventDefault();},{passive:false,capture:true});
 renderer.domElement.addEventListener('wheel',e=>{if(!parkChessActive&&mode==='orbit'){e.preventDefault();orbitZoom=clamp(orbitZoom+e.deltaY*.6,80,Math.max(1600,fitOrbit()*1.5));}},{passive:false});
 document.querySelectorAll('[data-move]').forEach(b=>{const a=b.dataset.move;const stop=()=>touch.delete(a);b.onpointerdown=e=>{b.setPointerCapture(e.pointerId);touch.add(a);};b.onpointerup=stop;b.onpointercancel=stop;});
-window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;applyDesktopLookFov();camera.updateProjectionMatrix();if(mode==='orbit')orbitZoom=fitOrbit();renderer.setSize(innerWidth,innerHeight);});
+window.addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();if(mode==='orbit')orbitZoom=fitOrbit();renderer.setSize(innerWidth,innerHeight);});
 const active=a=>pressed.has(keys[a])||touch.has(a), clock=new T.Clock();
 let padInteractDown=false;
 function desktopPad(){
@@ -1721,7 +1708,6 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  if(playerStance==='prone'){near=null;$('prompt').hidden=true;}
  if(parkChessActive&&(riding||mode!=='first'||renderer.xr.isPresenting))leaveParkChess();
  if(jumpTime<JUMP_DURATION)jumpTime=Math.min(JUMP_DURATION,jumpTime+dt);
- applyDesktopLookFov();
  {const clip=!renderer.xr.isPresenting&&!riding&&mode!=='orbit'&&playerStance==='prone'?.005:.1;if(camera.near!==clip){camera.near=clip;camera.updateProjectionMatrix();}}
  if(renderer.xr.isPresenting){player.visible=false;}
  else if(xrBusy&&camera.parent===xrRig){}
