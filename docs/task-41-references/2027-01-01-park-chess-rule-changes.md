@@ -36,3 +36,38 @@ Status: rule recorded only; gameplay and deployment unchanged.
 - Exact remaining piece rankings and AI evaluation/calibration are not changed or assumed in this note.
 
 Status: rule recorded only; gameplay and deployment unchanged.
+
+## Change 3 — Horse (AI strategy)
+
+- Target **60% defense / 40% offense**.
+- Prefer staying on its own side to protect the king, elephants, bodyguards and pawns.
+- Act aggressively against invading enemy cars and cannons in its home territory: pursue them through legal horse moves, capture when tactically appropriate, or threaten them to force retreat or defensive play.
+- Defensive territory preference is not a new movement restriction; preserve the existing legal horse movement.
+
+## Change 4 — Bodyguard (advisor) AI strategy
+
+- Target **90% defense / 10% offense**.
+- King's safety is its primary responsibility. Interpose, defend and block threats when necessary.
+- Willingly sacrifice itself when necessary to save or protect its king.
+- Preserve the existing legal bodyguard movement and palace restrictions.
+
+## Change 5 — Elephant AI strategy
+
+- Target **90% defense / 10% offense**.
+- Prioritize protecting the king; willingly sacrifice itself to save the king.
+- Prefer staying back near the palace within its own territory, favoring the first useful legal forward/defensive move into a blocking position, then holding or adjusting as required.
+- Frequently block enemy attack lines and protect the king's defensive formation. Preserve existing elephant movement and territory restrictions; the positional preference is not a new hard movement limit.
+
+## Change 6 — Cannon AI strategy
+
+- Target **65% defense / 35% offense**.
+- Prioritize self-preservation; do not deliberately sacrifice a cannon for a horse, pawn or elephant.
+- Prefer protected positions within its own territory, especially behind friendly pawns as shields or legal cannon screens.
+- Avoid remaining stranded or inactive deep in enemy territory. When no productive attack remains, choose a safe, logical legal move toward the central Battle Zone or back into its own territory.
+- Preserve existing cannon movement and screen-based capture rules; no teleportation or automatic relocation.
+
+## Implementation scope
+
+All six changes apply to the four-player, 533-intersection park pagoda board only, across all four teams. Percentages are AI tactical weighting targets rather than mandatory move quotas. Legal movement, king safety and board occupancy take precedence. Existing Market Chess at Golden Harvest Market (Bush and Grant) is unaffected.
+
+Status: design notes saved; gameplay implementation, testing and deployment pending.
