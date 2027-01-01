@@ -13,3 +13,16 @@ January 1, 2027 — confirmed design notes, pending implementation.
 - The Golden Harvest Market chessboard at Bush and Grant is outside this change's scope.
 
 Status: rule recorded only; gameplay and deployment unchanged.
+
+## Change 2 — Car (rook/chariot) movement and AI tactics
+
+- Apply to all four teams on the park board only.
+- Preserve legal straight-line movement and captures in all four directions, including backward captures. Do not teleport or automatically reset a car.
+- When a car reaches the far end of an opponent's territory, do not let it remain idle indefinitely. If that opponent is eliminated or the attack is no longer productive, evaluate legal routes back to the Battle Zone or its own territory; choose a tactically useful and safe move.
+- Target aggression: 65%. This is an AI behavior tuning target, not a probability of capturing or a license to ignore safety.
+- Prioritize defeating an opponent's king when a viable attack is available. Evaluate counter-captures and the likelihood of success before committing to an attack; reject speculative sacrifices such as losing a car for a horse in an attack with an estimated 90% failure chance.
+- Otherwise seek safe captures of lower-ranked pieces (horse, elephant, bodyguard/advisor, pawn/soldier), without exposing the car to a counter-capture. Do not intentionally sacrifice a car for a lower-ranked piece.
+- Safety takes precedence over aggression; if no safe attack is available, reposition logically or select another legal move. Avoid repeated unproductive moves and stranded cars.
+- Exact remaining piece rankings and AI evaluation/calibration are not changed or assumed in this note.
+
+Status: rule recorded only; gameplay and deployment unchanged.
