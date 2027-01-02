@@ -71,8 +71,8 @@ test('distant road wash ends before an opaque wall and never extends beyond 80 f
  scene.add(c.g);const camera=new T.PerspectiveCamera();camera.position.set(0,100,0);
  const lights=createWaymoLights(T,scene,renderer,[c],[{x:0,z:-5,w:40,d:1}]);
  lights.setNight(true);lights.update(camera,[],null,0);
- const a=lights.road.geometry.attributes.position.array,n=lights.road.geometry.drawRange.count;
- assert.ok(n>0);for(let i=0;i<n;i++)assert.ok(a[i*3+2]>-4.51);
+ const geo=lights.road.geometry,a=geo.attributes.position.array,n=geo.drawRange.count;
+ assert.ok(n>0);for(let i=0;i<n;i++)assert.ok(a[geo.index.array[i]*3+2]>-4.51);
  assert.ok(lights.pool.every(l=>!l.visible));
 });
 test('game integrates lighting with night toggle, traffic frame and existing park and TVs',async()=>{
@@ -106,8 +106,22 @@ test('VR performance mode keeps wall-clipped beams, avoids full shadow passes, a
  const lights=createWaymoLights(T,scene,renderer,[c],[{x:0,z:-5,w:40,d:1}]);
  lights.setNight(true);lights.update(camera,[],null,0);assert.ok(lights.pool.every(l=>l.visible));
  lights.setPerformanceMode(true);lights.update(camera,[],null,.1);assert.equal(renderer.shadowMap.enabled,false);assert.ok(lights.pool.every(l=>!l.visible));assert.ok(lights.road.visible);
- const a=lights.road.geometry.attributes.position.array,n=lights.road.geometry.drawRange.count;assert.ok(n>0);
- for(let j=0;j<n;j++)assert.ok(a[j*3+2]>-4.51);
+ const geo=lights.road.geometry,a=geo.attributes.position.array,n=geo.drawRange.count;assert.ok(n>0);
+ for(let j=0;j<n;j++)assert.ok(a[geo.index.array[j]*3+2]>-4.51);
  lights.setNight(false);lights.setNight(true);assert.equal(renderer.shadowMap.enabled,false);
  lights.setPerformanceMode(false);lights.update(camera,[],null,.2);assert.equal(renderer.shadowMap.enabled,true);assert.ok(lights.pool.every(l=>l.visible));
+});
+
+test('Task Cleanup: indexed road lights keep triangle coverage while storing 60% fewer dynamic vertices',()=>{
+ const scene=new T.Scene(),renderer={shadowMap:{}},c={g:new T.Group()};
+ const camera=new T.PerspectiveCamera();camera.position.set(0,1.6,4);
+ const lights=createWaymoLights(T,scene,renderer,[c],[]);
+ lights.setPerformanceMode(true);lights.setNight(true);lights.update(camera);
+ const geo=lights.road.geometry,n=geo.drawRange.count;
+ assert.equal(n,2*32*5*6);
+ assert.equal(geo.attributes.position.count,2*32*12);
+ assert.equal(geo.attributes.color.count,n*.4);
+ assert.deepEqual(Array.from(geo.index.array.slice(0,12)),[0,1,3,0,3,2,2,3,5,2,5,4]);
+ for(const a of [geo.attributes.position,geo.attributes.color])assert.equal(a.updateRanges[0].count,n*.4*3);
+ lights.setNight(false);assert.equal(geo.drawRange.count,0);
 });
