@@ -26,6 +26,10 @@ Keep the system button reserved for SteamVR; do not change grip or trackpad beha
 - Current desktop interaction/ride functions have immersive-mode restrictions; implement VR-safe boarding/interactions and world-space feedback rather than simply invoking a desktop DOM action or camera path.
 - Test both controller hands, press/release, held button, disconnect/reconnect, right/left click semantics, existing chess, walking/turning, and desktop controls. Verify on the user's physical Valve Index with SteamVR/Chrome; simulated tests cannot establish whether B is exposed.
 
+## Developer-managed controls (user clarification)
+
+Do not add player-facing remapping settings, buttons, or URL options. Keep the layout fixed for players and easy for developers to alter through the single `INDEX_CONTROLLER_BINDING` configuration in `public/game.js`. Default interaction is A; the B index remains null until verified in the headset. Right trigger remains primary in-game chess selection/drag; left trigger is secondary/context cancel, not an OS-wide mouse injector. 
+
 ## Status
 
-User-approved mapping saved as Phase 5 research/implementation requirements. Runtime changes and deployment for Phase 5 are not yet complete or verified. Keep Phase 4 live while implementing and testing.
+Initial VR-only runtime code saved in commit 699a23f9b498e9403fe6d45d527cf299b0e4afd3. Adds the interaction-first A mapping, proximity-based vehicle entry/exit and basic in-world information cards, jump handler gated on confirmed B input, and handed trigger behavior for Index. Ten simulated button assertions passed twice; JavaScript syntax and the ten previous performance tests passed. Headset validation, B exposure, full mouse-equivalent UI and live deployment remain unverified. No player-facing remapping UI added.
