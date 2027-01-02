@@ -122,7 +122,9 @@ export function makeAutonomousCar(T,color,name,wrap=null){
  }
  const doors=[[-.914,-.91,-.902],[.122,.136,.152],[.79,.864,.942]].map(([low,mid,high])=>{
   const top=1.003+.037*high;
-  return [[low,.292],[mid,.61],[high,top-.205],[high,top-.06],[high,top-.01],[high,top]]
+  const i=profile.findIndex(row=>row[0]>=high),[a,,h]=profile[i-1],[b,,H]=profile[i];
+  const shoulder=h+(H-h)*(high-a)/(b-a);
+  return [[low,.292],[mid,.61],[high,shoulder-.24],[high,shoulder-.095],[high,top-.01],[high,top]]
    .map(([z,y])=>[skin(z,y),y,z,0,0,.009]);
  });
  const sill=[[-.914,.292],[-.89,.265],[-.81,.254],[-.65,.254],[0,.254],[.65,.254],[.75,.264],[.79,.292]]
