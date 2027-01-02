@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {createRenderGovernor,VR_FRAMEBUFFER_SCALE,VR_FOVEATION,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,createVRFrameGovernor,vrAdaptiveFoveation,vrSharpMapChunk,createVRSharpMaps,streetLampCount,shouldRedrawMiniMap} from '../public/render-performance.js';
+import {createRenderGovernor,VR_FRAMEBUFFER_SCALE,VR_FOVEATION,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,createVRFrameGovernor,vrAdaptiveFoveation,vrSharpMapChunk,createVRSharpMaps,streetLampCount,shouldRedrawMiniMap,surfaceDetailLevel} from '../public/render-performance.js';
 test('adaptive renderer lowers only after sustained slow frames and recovers after stable fast frames',()=>{
  const g=createRenderGovernor(2);assert.equal(g.scale,1.6);
  let t=0;g.sample(t);for(let i=0;i<50;i++)g.sample(t+=32);assert.equal(g.scale,1.6);
@@ -86,4 +86,15 @@ test('VR sign sharpening preserves original shader alpha and color logic, only p
  const sharp=createVRSharpMaps({ShaderChunk:{map_fragment:chunk}});
  sharp.scan(scene);const shader={fragmentShader:'#include <map_fragment>'};sign.onBeforeCompile(shader);assert.equal(shader.called,true);assert.ok(shader.fragmentShader.includes('-0.35'));assert.equal(other.onBeforeCompile,hook);
  sharp.restore();assert.equal(sign.onBeforeCompile,hook);assert.equal(sign.customProgramCacheKey,key);
+});
+
+test('daytime VR retains coarse material detail at intermediate load only',()=>{
+ for(const night of [true,false]){
+  assert.equal(surfaceDetailLevel(true,false,2,night),1);
+  assert.equal(surfaceDetailLevel(false,true,0,night),1);
+  assert.equal(surfaceDetailLevel(false,true,2,night),0);
+  assert.equal(surfaceDetailLevel(false,false,1,night),0);
+ }
+ assert.equal(surfaceDetailLevel(false,true,1,true),0);
+ assert.equal(surfaceDetailLevel(false,true,1,false),.35);
 });
