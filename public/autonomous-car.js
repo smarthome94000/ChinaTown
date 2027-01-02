@@ -14,8 +14,8 @@ export function makeAutonomousCar(T,color,name,wrap=null){
  function box(w,h,d,mat,x,y,z,parent=root){return add(new T.BoxGeometry(w,h,d),mat,x,y,z,parent)}
  function oval(x,y,z,sx,sy,sz,mat,parent=root){const m=add(new T.SphereGeometry(1,12,8),mat,x,y,z,parent);m.scale.set(sx,sy,sz);return m}
  // Closed longitudinal loft: every ring has matching vertices, capped at each end.
- function loft(rings,mat){const p=[],ix=[],n=rings[0].length;for(const ring of rings)for(const v of ring)p.push(...v);
-  for(let k=0;k<rings.length-1;k++)for(let j=0;j<n;j++){const a=k*n+j,b=k*n+(j+1)%n,c=b+n,d=a+n;ix.push(a,b,d,b,c,d)}
+ function loft(rings,mat,omit=null){const p=[],ix=[],n=rings[0].length;for(const ring of rings)for(const v of ring)p.push(...v);
+  for(let k=0;k<rings.length-1;k++)for(let j=0;j<n;j++){if(omit?.(k,j))continue;const a=k*n+j,b=k*n+(j+1)%n,c=b+n,d=a+n;ix.push(a,b,d,b,c,d)}
   for(const k of [0,rings.length-1]){const ci=p.length/3,ring=rings[k];p.push(...[0,1,2].map(a=>ring.reduce((s,v)=>s+v[a],0)/n));for(let j=0;j<n;j++){const a=k*n+j,b=k*n+(j+1)%n;ix.push(ci,k?b:a,k?a:b)}}
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setIndex(ix);geo.computeVertexNormals();return add(geo,mat);
  }
@@ -29,13 +29,30 @@ export function makeAutonomousCar(T,color,name,wrap=null){
   return [[-w*.58,.20,z],[-w*.975,lower,z],[-w,crease,z],[-w*.973,h-.095,z],[-w*.79,h-.025,z],[0,h,z],[w*.79,h-.025,z],[w*.973,h-.095,z],[w,crease,z],[w*.975,lower,z],[w*.58,.20,z]];
  }),paint);body.name='Sculpted body and wheel arches';
  const wrapped=wrap===CANDY_WRAP?applyCandyWrap(T,body,paint,profile.length,11):null;
+ // Cut the two painted center strips out of the passenger compartment.
+ // Filter after wrap assignment so the artwork keeps its original side UVs.
+ const hull=body.geometry,triangles=hull.index.array,kept=[];
+ const groups=hull.groups.length?hull.groups.slice():[{start:0,count:triangles.length,materialIndex:0}];
+ hull.clearGroups();
+ for(const group of groups){
+  const start=kept.length;
+  for(let i=group.start;i<group.start+group.count;i+=3){
+   const a=triangles[i],b=triangles[i+1],c=triangles[i+2];
+   const ring=Math.floor(Math.min(a,b,c)/11);
+   if(Math.max(a,b,c)<profile.length*11&&profile[ring][0]>=-1.12&&profile[ring][0]<1.58&&
+      [a,b,c].every(v=>v%11>=4&&v%11<=6))continue;
+   kept.push(a,b,c);
+  }
+  if(wrapped)hull.addGroup(start,kept.length-start,group.materialIndex);
+ }
+ hull.setIndex(kept);hull.computeVertexNormals();
  // Keep window tint independent of the opaque camera lenses and passenger cabin.
  const glazing=new T.MeshStandardMaterial({color:0x7497a8,roughness:.14,metalness:0,
   transparent:true,opacity:.15,depthWrite:false,side:T.DoubleSide});
  glazing.forceSinglePass=true;
  // Sweep the windshield into the existing sensor mount and taper into a short deck.
  const roof=[[-1.21,.854,1.018],[-.98,.82,1.175],[-.68,.77,1.39],[-.42,.72,1.54],[-.18,.69,1.635],[.08,.685,1.68],[.37,.69,1.68],[.66,.70,1.646],[.97,.72,1.568],[1.25,.745,1.465],[1.52,.78,1.335],[1.86,.83,1.135]];
- const cabin=loft(roof.map(([z,w,h])=>[[-.855,.955,z],[-.855,1+.037*z,z],[-w,h-.045,z],[-w*.58,h,z],[w*.58,h,z],[w,h-.045,z],[.855,1+.037*z,z],[.855,.955,z]]),glazing);
+ const cabin=loft(roof.map(([z,w,h])=>[[-.855,.955,z],[-.855,1+.037*z,z],[-w,h-.045,z],[-w*.58,h,z],[w*.58,h,z],[w,h-.045,z],[.855,1+.037*z,z],[.855,.955,z]]),glazing,(_,edge)=>edge===7);
  cabin.name='Panoramic glazing';
  loft(roof.slice(3,9).map(([z,w,h])=>[[-w,h-.045,z],[-w*.83,h+.01,z],[0,h+.026,z],[w*.83,h+.01,z],[w,h-.045,z]]),glass);
  // Sweep paired trim and lens strips as single meshes.
