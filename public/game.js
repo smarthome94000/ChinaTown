@@ -42,7 +42,7 @@ import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './s
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
 import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
 import {createWaymoLights} from './waymo-lights.js?v=vr-speed2';
-import {createRenderGovernor,VR_FRAMEBUFFER_SCALE,VR_FOVEATION,shouldRedrawMiniMap} from './render-performance.js?v=vr-speed2';
+import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity1';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
@@ -1092,6 +1092,7 @@ async function checkVR(){
  vrState=result;updateVRButton();
 }
 let vrProfile=preferredVRProfile(navigator.userAgent);
+let activeVRQuality=vrRenderQuality(location.search);
 vrBtn.onclick=async()=>{
  if(exitFloorMode()||xrBusy||riding)return;
  const existing=renderer.xr.getSession();
@@ -1109,8 +1110,8 @@ vrBtn.onclick=async()=>{
   // Match Cyber Chess: establish the headset render layer before requesting floor tracking.
   renderer.xr.setReferenceSpaceType('local');
   // Set before entering a session; never resize an active headset framebuffer.
-  renderer.xr.setFramebufferScaleFactor(VR_FRAMEBUFFER_SCALE);
-  renderer.xr.setFoveation(VR_FOVEATION);
+  activeVRQuality=vrRenderQuality(location.search);
+  applyVRRenderQuality(renderer.xr,activeVRQuality);
   document.exitPointerLock?.();closePanel();pressed.clear();touch.clear();
   started=true;mode='first';$('intro').hidden=true;setView();player.visible=false;
   xrRig.position.set(pos.x,1.67,pos.z);xrRig.rotation.set(0,yaw,0);xrRig.add(camera);camera.position.set(0,0,0);camera.quaternion.identity();xrTurning=false;
@@ -1839,11 +1840,12 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  fireworksButton.disabled=!nightAllowsFireworks(cycleState);fireworksButton.textContent=fireworks.active?'Stop fireworks':'Fireworks 2027';
  weatherEffects.update(dt,viewCamera,{night:cycleState.night,hemi,sun,showRain:mode!=='orbit'&&!riding&&!inChessRoom()});
  surfaceWeather.update(dt,weatherEffects.state);
- // PC-only detail citywide; clear daytime shadows initially limited to Bush–Pine
- // on Grant. Keep XR/touch devices on their original rendering path.
+ // Share surface detail and lightweight night fill with the clear VR profile.
+ // Keep desktop-only lights and shadow passes off in XR; touch desktop unchanged.
  const desktopVisuals=desktopFinePointer.matches&&!renderer.xr.isPresenting&&!xrBusy;
- desktopDetail.value=desktopVisuals?1:0;
- if(desktopVisuals&&cycleState.night){hemi.intensity*=1.42;sun.intensity*=1.13;renderer.toneMappingExposure*=1.10;}
+ const vrVisuals=renderer.xr.isPresenting&&activeVRQuality.detail;
+ desktopDetail.value=desktopVisuals||vrVisuals?1:0;
+ if((desktopVisuals||vrVisuals)&&cycleState.night){hemi.intensity*=1.42;sun.intensity*=1.13;renderer.toneMappingExposure*=1.10;}
  updatePCStreetLighting(desktopVisuals&&cycleState.night&&mode!=='orbit',pos,time);
  const desktopShadows=desktopVisuals&&mode!=='orbit'&&!cycleState.night&&weatherEffects.sunRaysVisible&&desktopPilotContains(pos.x,pos.z);
  if(renderer.shadowMap.enabled!==desktopShadows){renderer.shadowMap.enabled=desktopShadows;sun.castShadow=desktopShadows;}
