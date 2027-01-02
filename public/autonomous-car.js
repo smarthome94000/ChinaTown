@@ -39,9 +39,14 @@ export function makeAutonomousCar(T,color,name,wrap=null){
  cabin.name='Panoramic glazing';
  loft(roof.slice(3,9).map(([z,w,h])=>[[-w,h-.045,z],[-w*.83,h+.01,z],[0,h+.026,z],[w*.83,h+.01,z],[w,h-.045,z]]),glass);
  // Sweep paired trim and lens strips as single meshes.
- function bands(mat,paths){
+ function bands(mat,paths,sides=[-1,1]){
+  // Leave the four active lamps individually addressable by the lighting system.
+  if(sides.length===2&&(mat===lamp||mat===red)){
+   for(const side of sides)bands(mat,paths,[side]);
+   return;
+  }
   const points=[],indices=[];
-  for(const s of [-1,1])for(const path of paths){
+  for(const s of sides)for(const path of paths){
    let prev;
    for(const [x,y,z,dx,dy,dz] of path){
     const i=points.length/3;
