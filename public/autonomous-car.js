@@ -79,15 +79,24 @@ export function makeAutonomousCar(T,color,name,wrap=null){
   [[.85,1.08,1.17,0,.015,.64],[.759,1.405,1.25,.068,-.105,.36],[.755,1.445,1.25,.02,-.029,.047]]]);
  bands(trim,[roof.map(([z,w])=>[.858,1.003+.037*z,z,0,.025,0]),
   [[.86,1.025,.13,0,0,.085],[.694,1.638,.21,0,0,.084]],
-  [[.49,.681,-2.259,0,.01,0],[.68,.697,-2.248,0,.073,0],[.837,.72,-2.203,0,.081,0],[.939,.81,-1.97,0,.01,0]],
-  [[.58,.826,2.227,.044,.051,0],[.815,.822,2.227,0,.056,0],[.874,.824,2.196,-.066,.06,.031]],
-  [[.874,.824,2.196,-.066,.06,.031],[.874,.98,2.196,-.066,0,.031]],
-  [[.405,.955,2.228,0,.02,0],[.80,.923,2.228,0,.084,0],[.892,.923,2.192,0,.095,0],[.958,.99,2.03,0,.055,0]]]);
+  [[.49,.681,-2.259,0,.01,0],[.68,.697,-2.248,0,.073,0],[.837,.72,-2.203,0,.081,0],[.939,.81,-1.97,0,.01,0]]]);
  lamp.side=red.side=T.DoubleSide;
  bands(lamp,[[[.515,.689,-2.266,0,.006,0],[.698,.71,-2.255,0,.039,0],[.829,.733,-2.21,0,.047,0],[.927,.809,-2.004,0,.005,0]]]);
- bands(red,[[[.43,.961,2.234,0,.008,0],[.79,.963,2.234,0,.032,0],[.86,.95,2.218,0,.043,0],[.949,1.003,2.064,0,.024,0]],
-  [[.86,.979,2.217,-.047,0,.016],[.867,.831,2.211,-.047,.034,.023]],
-  [[.867,.831,2.211,-.047,.034,.023],[.81,.831,2.235,0,.034,0],[.61,.838,2.235,.028,.026,0]]]);
+ // Continuous tapered light guides. Each station spans the inner and outer edges.
+ const guide=[
+  [.43,.966,.43,.971],[.48,.961,.49,.982],[.67,.958,.67,.993],[.762,.957,.762,.994],
+  [.783,.954,.796,.989],[.797,.946,.819,.976],[.805,.932,.836,.954],
+  [.81,.91,.845,.923],[.815,.883,.851,.885],[.814,.875,.852,.859],
+  [.81,.871,.849,.847],[.80,.87,.84,.841],[.77,.87,.818,.84],
+  [.644,.868,.66,.841],[.603,.865,.615,.857]];
+ function ribbon(margin,z){
+  return guide.map(([x,y,u,v])=>{
+   const dx=u-x,dy=v-y,k=margin/Math.hypot(dx,dy);
+   return [x-k*dx,y-k*dy,z,dx*(1+2*k),dy*(1+2*k),0];
+  });
+ }
+ bands(trim,[ribbon(.012,2.226),[[.799,.926,2.225,0,.076,0],[.886,.927,2.201,0,.082,0],[.956,.966,2.065,0,.064,0],[.971,1.016,2,0,.019,0]]]);
+ bands(red,[ribbon(0,2.233),[[.831,.943,2.232,0,.023,0],[.89,.953,2.207,0,.026,0],[.963,.997,2.061,0,.009,0]]]);
  for(const side of [-1,1]){
   box(.033,.055,1.85,trim,side*.936,.215,0);
   for(const z of [-.2,.8])box(.035,.028,.175,trim,side*(z>0?.967:.947),.913+.037*z,z);
@@ -97,7 +106,55 @@ export function makeAutonomousCar(T,color,name,wrap=null){
  }
  loft([[-2.278,.59],[-2.23,.62]].map(([z,w])=>[[-w,.273,z],[-w*.84,.343,z],[w*.84,.343,z],[w,.273,z]]),trim);
  loft([[2.16,.77],[2.23,.729]].map(([z,w])=>[[-w,.196,z],[-w*.86,.388,z],[w*.86,.388,z],[w,.196,z]]),trim);
- box(.30,.12,.025,alloy,0,.62,2.224);
+ // Fictional California fleet registration, drawn once per car.
+ const serial='9SFC'+(String(name).match(/\d+$/)?.[0]||'0').padStart(3,'0');
+ box(.344,.178,.024,trim,0,.62,2.226);
+ const face=new T.MeshBasicMaterial({color:0xffffff,toneMapped:false});
+ if(typeof document!=='undefined'){
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=128;
+  const ctx=canvas.getContext('2d');
+  if(ctx){
+   ctx.fillStyle='#f6f6ef';ctx.fillRect(0,0,256,128);
+   ctx.strokeStyle='#a0a6ac';ctx.lineWidth=2;ctx.strokeRect(4,4,248,120);
+   ctx.textAlign='center';ctx.fillStyle='#c52435';ctx.font='italic bold 31px "Brush Script MT", cursive';
+   ctx.fillText('California',128,33,166);
+   ctx.fillStyle='#142e5d';ctx.font='bold 76px sans-serif';ctx.fillText(serial,128,103,220);
+   ctx.fillStyle='#616c79';
+   for(const x of [32,224])for(const y of [14,114]){ctx.beginPath();ctx.arc(x,y,3,0,2*Math.PI);ctx.fill();}
+   face.map=new T.CanvasTexture(canvas);face.map.colorSpace=T.SRGBColorSpace;
+  }
+ }
+ add(new T.PlaneGeometry(.324,.162),face,0,.62,2.239).name='California '+serial;
+ // Group the cosmetic sensor hardware into one draw per vehicle.
+ const parts=[],shell=0xe7ebed,black=0x16202b,optics=0x355574;
+ for(const s of [-1,1]){
+  parts.push([s*.936,1.004,-1.42,.228,.168,.398,shell],
+   [s*.936,1.009,-1.614,.172,.112,.026,black],
+   [s*.936,1.01,-1.628,.076,.074,.012,optics],
+   [s*1.05,1.007,-1.43,.018,.104,.245,black],
+   [s*1.06,1.007,-1.49,.012,.066,.071,optics],
+   [s*.985,.934,1.825,.173,.147,.314,shell],
+   [s*1.07,.934,1.824,.023,.092,.197,black],
+   [s*1.082,.934,1.87,.012,.063,.064,optics],
+   [s*1.017,.935,1.98,.084,.094,.025,black]);
+  for(const z of [-.245,.445])parts.push([s*.51,1.677,z,.077,.158,.115,shell,s*.36]);
+ }
+ parts.push([0,.821,2.235,.126,.066,.043,black],[0,.821,2.258,.045,.045,.012,optics]);
+ const unit=new T.BoxGeometry(1,1,1,3,3,3),pos=unit.attributes.position;
+ const vertex=new T.Vector3(),core=new T.Vector3();
+ for(let i=0;i<pos.count;i++){
+  vertex.fromBufferAttribute(pos,i);
+  core.copy(vertex).multiplyScalar(2).clampScalar(-.35,.35);
+  vertex.sub(core).setLength(.15).add(core);pos.setXYZ(i,vertex.x,vertex.y,vertex.z);
+ }
+ unit.computeVertexNormals();
+ const sensors=new T.InstancedMesh(unit,new T.MeshStandardMaterial({roughness:.32,metalness:.18}),parts.length);
+ const mount=new T.Object3D();
+ parts.forEach(([x,y,z,w,h,d,tint,angle=0],i)=>{
+  mount.position.set(x,y,z);mount.scale.set(w,h,d);mount.rotation.z=angle;mount.updateMatrix();
+  sensors.setMatrixAt(i,mount.matrix);sensors.setColorAt(i,new T.Color(tint));
+ });
+ sensors.name='Fender pods, rear cameras and lidar supports';root.add(sensors);
  // Full 3D roof-mounted lidar and camera housings.
  oval(0,1.75,.08,.72,.085,.64,trim);oval(0,1.80,.08,.65,.055,.57,paint);
  add(new T.CylinderGeometry(.27,.31,.13,16),trim,0,1.88,.08);add(new T.CylinderGeometry(.18,.23,.13,16),blue,0,1.98,.08);
@@ -121,6 +178,7 @@ export function makeAutonomousCar(T,color,name,wrap=null){
  if(wrapped){wrapped.emissiveMap=wrapped.map;nightFill.push([wrapped,.25]);}
  for(const [mat] of nightFill){mat.emissive.copy(mat.color);mat.emissiveIntensity=0;}
  root.userData.setNightLights=on=>{
+  face.color.setScalar(on?.55:1);
   lamp.emissiveIntensity=on?3.5:0;red.emissiveIntensity=on?2.2:0;
   for(const [mat,strength] of nightFill)mat.emissiveIntensity=on?strength:0;
  };
