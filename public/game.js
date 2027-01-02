@@ -1918,20 +1918,21 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  outdoorPedestrians.visible=pedestriansActive;
  const viewCamera=renderer.xr.isPresenting?renderer.xr.getCamera():camera;
  for(let worldTick=0;worldTick<worldSteps;worldTick++){
-  streetTime+=worldStep;
+  const dt=worldStep;
+  streetTime+=dt;
   crossingController.begin();
   if(pedestriansActive){
-   advanceStreetWalkers(streetWalkers,pedestrianTime+=worldStep,crossingController,worldStep);
-   fallbackStreetCrowd?.update();blockWalkers?.update(worldStep,crossingController);
-   updateHoverboards(worldStep,crossingController);
-   animateStreet?.(pedestrianTime,viewCamera,crossingController,worldStep);
-   cobaltWalker?.update(worldStep,viewCamera,crossingController);
-   newTask21Characters?.update(worldStep,viewCamera,crossingController);
-   cyberTrio?.update(worldStep,viewCamera,crossingController);
-   futureMen?.update(worldStep,viewCamera,crossingController);
-   updateKings?.(worldStep,viewCamera,crossingController);
+   advanceStreetWalkers(streetWalkers,pedestrianTime+=dt,crossingController,dt);
+   fallbackStreetCrowd?.update();blockWalkers?.update(dt,crossingController);
+   updateHoverboards(dt,crossingController);
+   animateStreet?.(pedestrianTime,viewCamera,crossingController,dt);
+   cobaltWalker?.update(dt,viewCamera,crossingController);
+   newTask21Characters?.update(dt,viewCamera,crossingController);
+   cyberTrio?.update(dt,viewCamera,crossingController);
+   futureMen?.update(dt,viewCamera,crossingController);
+   updateKings?.(dt,viewCamera,crossingController);
   }
-  crossingController.advance(worldStep);
+  crossingController.advance(dt);
   for(const c of cars)c.g.userData.roll(c.moved);
  }
  for(const c of cars){const p=c.pose;c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;if(c.kind==='bus')c.g.visible=c===riding||!(c.warpRemaining>0||c.warpTargetDistance!=null);}
@@ -1970,8 +1971,8 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  const cycleState=dayNight.update(performance.now(),viewCamera,mode==='orbit'?cityCenter:pos,{cityView:mode==='orbit',wallTime:sfWeather.wallTime(),sunArtworkOpacity:weatherEffects.sunArtworkOpacity,sunRaysVisible:weatherEffects.sunRaysVisible,sunOcclusion});
  fireworkState=cycleState;for(let worldTick=0;worldTick<worldSteps;worldTick++)fireworks.update(worldStep,cycleState);
  fireworksButton.disabled=!nightAllowsFireworks(cycleState);fireworksButton.textContent=fireworks.active?'Stop fireworks':'Fireworks 2027';
- weatherEffects.update(worldDt,viewCamera,{night:cycleState.night,hemi,sun,showRain:mode!=='orbit'&&!riding&&!inChessRoom()});
- surfaceWeather.update(worldDt,weatherEffects.state);
+ {const dt=worldDt;weatherEffects.update(dt,viewCamera,{night:cycleState.night,hemi,sun,showRain:mode!=='orbit'&&!riding&&!inChessRoom()});
+ surfaceWeather.update(dt,weatherEffects.state);}
  // Share surface detail and lightweight night fill with the clear VR profile.
  // Keep desktop-only lights and shadow passes off in XR; touch desktop unchanged.
  const desktopVisuals=desktopFinePointer.matches&&!renderer.xr.isPresenting&&!xrBusy;
@@ -1987,8 +1988,8 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  if(renderer.shadowMap.enabled!==desktopShadows){renderer.shadowMap.enabled=desktopShadows;sun.castShadow=desktopShadows;}
  viewCamera.getWorldPosition(soundListener);viewCamera.getWorldDirection(soundForward);
  const wildlifeHidden=cycleState.night||weatherEffects.mode==='rain';
- parkPigeons.update(worldDt,mode==='orbit'?null:pos,wildlifeHidden);
- pyramidPlayground.pigeons.update(worldDt,mode==='orbit'?null:pos,wildlifeHidden);
+ {const dt=worldDt;parkPigeons.update(dt,mode==='orbit'?null:pos,wildlifeHidden);
+ pyramidPlayground.pigeons.update(dt,mode==='orbit'?null:pos,wildlifeHidden);}
  citySound.update({rain:weatherEffects.state.rain,cars,pigeonGroups:[parkPigeons,pyramidPlayground.pigeons],wildlifeHidden,listener:soundListener,forward:soundForward,active:started&&mode!=='orbit',sheltered:!!riding||inChessRoom()});
  if($('light').textContent!==cycleState.label)$('light').textContent=cycleState.label;
  const skyAngle=cycleState.skyAngleDegrees.toFixed(1),skyTitle='Sky rotation: '+skyAngle+'° · Cycle Auto, Day, Night, Real Time (San Francisco)';
