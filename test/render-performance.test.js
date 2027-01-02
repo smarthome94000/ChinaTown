@@ -9,7 +9,7 @@ test('adaptive renderer lowers only after sustained slow frames and recovers aft
 });
 test('VR or hidden tab prevents desktop resolution changes and resets measurements',()=>{
  const g=createRenderGovernor(2);let t=0;for(let i=0;i<200;i++)g.sample(t+=60,false);assert.equal(g.scale,1.6);
- for(let i=0;i<100;i++)g.sample(t+=16);assert.equal(g.scale,1.6);assert.equal(VR_FRAMEBUFFER_SCALE,1.1);
+ for(let i=0;i<100;i++)g.sample(t+=16);assert.equal(g.scale,1.6);assert.equal(VR_FRAMEBUFFER_SCALE,1.2);
 });
 test('minimap redraws on first display, movement, not while hidden or motionless',()=>{
  assert.equal(shouldRedrawMiniMap(null,{x:0,z:0},true),true);
@@ -19,8 +19,10 @@ test('minimap redraws on first display, movement, not while hidden or motionless
 });
 
 test('VR clarity uses modest supersampling and zero foveation; old profile is an opt-in fallback',()=>{
- assert.deepEqual(vrRenderQuality(''),{scale:1.1,foveation:0,detail:true});
+ assert.deepEqual(vrRenderQuality(''),{scale:1.2,foveation:0,detail:true});
  assert.deepEqual(vrRenderQuality('?vrQuality=balanced'),{scale:1,foveation:.1,detail:true});
+ assert.deepEqual(vrRenderQuality('?vrQuality=phase2'),{scale:1.1,foveation:0,detail:true});
+ assert.deepEqual(vrRenderQuality('?vrQuality=maximum'),{scale:1.3,foveation:0,detail:true});
  assert.equal(VR_FOVEATION,0);
  assert.deepEqual(vrRenderQuality('?vrQuality=performance'),{scale:.7,foveation:.85,detail:false});
  assert.deepEqual(vrRenderQuality('?vrQuality=invalid'),vrRenderQuality(''));
@@ -30,7 +32,7 @@ test('VR settings apply to the XR manager before session creation, including re-
  const calls=[],xr={setFramebufferScaleFactor:v=>calls.push(['scale',v]),setFoveation:v=>calls.push(['foveation',v])};
  applyVRRenderQuality(xr,vrRenderQuality(''));
  applyVRRenderQuality(xr,vrRenderQuality('?vrQuality=performance'));
- assert.deepEqual(calls,[['scale',1.1],['foveation',0],['scale',.7],['foveation',.85]]);
+ assert.deepEqual(calls,[['scale',1.2],['foveation',0],['scale',.7],['foveation',.85]]);
 });
 
 test('VR street lamp count restores night illumination without desktop shadow costs',()=>{
@@ -43,12 +45,25 @@ test('VR street lamp count restores night illumination without desktop shadow co
 test('VR color map filtering respects caps, skips video/nearest, discovers late textures and restores desktop originals',()=>{
  const T={LinearFilter:1,LinearMipmapLinearFilter:2,LinearMipmapNearestFilter:3};
  const mk=(extra={})=>({isTexture:true,generateMipmaps:true,magFilter:1,minFilter:2,anisotropy:4,...extra});
- const a=mk(),b=mk({isVideoTexture:true}),c=mk({magFilter:9}),d=mk({anisotropy:16}),late=mk({anisotropy:1});
+ const a=mk(),b=mk({isVideoTexture:true}),c=mk({magFilter:9}),d=mk({anisotropy:16}),late=mk({anisotropy:1,minFilter:3});
  const objects=[a,b,c,d].map(map=>({material:{map}}));
  const scene={traverse:f=>objects.forEach(f)};
  const clarity=createVRTextureClarity(T);
- clarity.scan(scene,16);assert.equal(a.anisotropy,8);assert.equal(b.anisotropy,4);assert.equal(c.anisotropy,4);assert.equal(d.anisotropy,16);
- objects.push({material:[{map:late},{map:a}]});clarity.scan(scene,16);assert.equal(late.anisotropy,8);
- clarity.restore();assert.equal(a.anisotropy,4);assert.equal(late.anisotropy,1);assert.equal(d.anisotropy,16);
+ clarity.scan(scene,16);assert.equal(a.anisotropy,16);assert.equal(b.anisotropy,4);assert.equal(c.anisotropy,4);assert.equal(d.anisotropy,16);
+ objects.push({material:[{map:late},{map:a}]});clarity.scan(scene,16);assert.equal(late.anisotropy,16);assert.equal(late.minFilter,2);
+ clarity.restore();assert.equal(a.anisotropy,4);assert.equal(late.anisotropy,1);assert.equal(late.minFilter,3);assert.equal(d.anisotropy,16);
  clarity.scan(scene,2);assert.equal(a.anisotropy,4);assert.equal(late.anisotropy,2);clarity.restore();assert.equal(late.anisotropy,1);
+});
+
+test('300–400 foot clarity target remains inside original haze-free street range and improved pixel sampling',()=>{
+ const baseline=vrRenderQuality('?vrQuality=phase2'),clarity=vrRenderQuality(''),maximum=vrRenderQuality('?vrQuality=maximum');
+ for(const distanceFeet of [50,100,200,300,400]){
+  const meters=distanceFeet*.3048;
+  assert.ok(meters<180);
+  // Ideal projected pixel coverage scales linearly with render target size;
+  // this is a sampling comparison, not a physical-headset visual test.
+  const project=profile=>profile.scale*1000/ meters;
+  assert.ok(project(clarity)>project(baseline));
+  assert.ok(project(maximum)>project(clarity));
+ }
 });
