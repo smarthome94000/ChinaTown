@@ -1115,7 +1115,7 @@ function showXRInfo(title,body,pose){
 function xrFinishRide(p,head){
  if(!xrRideState)return;
  const c=riding,old=xrRideState;riding=null;xrRideState=null;exitRequested=false;busWalk=null;rideCabin.visible=false;if(c)c.g.visible=true;
- const dest=p||old.returnPoint;const a=c?.g.rotation.y??old.yaw;xrRig.rotation.y=a;
+ const dest=p||old.returnPoint;const a=c?.g.rotation.y??old.yaw;xrRig.rotation.set(0,a,0);
  const offset=head?new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),a):new T.Vector3();
  xrRig.position.set(dest.x-offset.x,gardenXRBase+gardenLift(dest.x,dest.z),dest.z-offset.z);pos.set(dest.x,0,dest.z);xrJumpTime=JUMP_DURATION;
 }
@@ -1132,17 +1132,28 @@ function xrInteract(pose){
  }else if(target===parkVRChess&&target){showXRInfo('Park chess','Point the right controller at a piece and use its trigger to select or move it.',pose);}
  else if(target===marketChess&&target){showXRInfo('Market chess','Use the right trigger to select a piece in an active game.',pose);}
  else if(target){showXRInfo(target.name,[target.address,target.category,target.description,target.han,target.greeting,...(Array.isArray(target.items)?target.items:[])].filter(Boolean).join('\n'),pose);}
- else{showXRInfo('Interact','Move closer to a vehicle, shop or landmark.',pose);}
+ // Phase 6: pressing interact in empty space has no effect.
  if(!xrRideState)pos.copy(saved);
 }
-function updateXRPassenger(pose){
+// Phase 6: seated right-stick look, independent of the moving vehicle heading.
+function xrPassengerLook(yaw,pitch,axes,dt){
+ const elapsed=Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0));
+ return {yaw:(yaw-axes.x*1.25*elapsed)%(2*Math.PI),pitch:Math.max(-1.15,Math.min(1.15,pitch-axes.y*1.0*elapsed))};
+}
+function updateXRPassenger(pose,sources,dt){
  const c=riding;if(!c||!xrRideState)return;
  if(c.kind==='bus'&&busAtTerminal(c))exitRequested=true;
  if(exitRequested){const p=pickRideExit(c);if(p){xrFinishRide(p,pose.transform.position);return;}}
  const a=c.g.rotation.y,axis=new T.Vector3(0,1,0),isBus=c.kind==='bus';
  const [,sx,sy,sz]=(isBus?(c.variant==='articulated'?ARTICULATED_BUS_SEATS:BUS_SEATS):rideSeats)[rideSeat];
  const seat=new T.Vector3(sx,sy,sz).applyAxisAngle(axis,a).add(c.g.position);
- xrRig.rotation.y=a;xrRig.position.copy(seat).sub(xrRideState.head.clone().applyAxisAngle(axis,a));
+ const right=sources.find(s=>s.handedness==='right');
+ const look=xrPassengerLook(rideYaw,ridePitch,stickAxes(right?.gamepad?.axes||[]),dt);rideYaw=look.yaw;ridePitch=look.pitch;
+ // Keep the tracked head pivot at the seat while preserving physical head motion and orientation.
+ const h=pose.transform.position,head=new T.Vector3(h.x,h.y,h.z);
+ const physicalOffset=head.clone().sub(xrRideState.head).applyAxisAngle(axis,a);
+ xrRig.rotation.set(ridePitch,a+rideYaw,0,'YXZ');
+ xrRig.position.copy(seat).add(physicalOffset).sub(head.applyQuaternion(xrRig.quaternion));
  pos.copy(c.g.position);rideCabin.position.copy(c.g.position);rideCabin.rotation.y=a;
 }
 function xrSecondaryClick(){closeXRInfo();chessHold=null;if(parkChessHold){parkChessHold=null;parkVRChess?.cancelHeld();}marketChess?.game?.clearSelection?.();renderer.domElement.dispatchEvent(new MouseEvent('contextmenu',{button:2,bubbles:true,cancelable:true}));}
@@ -1222,7 +1233,7 @@ window.addEventListener('focus',checkVR);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkVR();});
 setInterval(()=>{if(!document.hidden&&!xrBusy&&!renderer.xr.isPresenting&&vrState!=='ready')checkVR();},3000);
 updateVRButton();checkVR();
-function updateXR(dt,frame){const session=renderer.xr.getSession(),ref=renderer.xr.getReferenceSpace();if(!session||!ref||!frame)return;const pose=frame.getViewerPose(ref);if(!pose)return;const sources=Array.from(session.inputSources).filter(s=>s.gamepad);const face=indexFaceEdges(sources,xrFaceHeld,xrVerifiedB,xrPreferB);xrFaceHeld=face.held;if(face.interact)xrInteract(pose);if(xrRideState){updateXRPassenger(pose);return;}if(face.jump&&xrJumpTime>=JUMP_DURATION&&!xrInfo?.visible)xrJumpTime=0;const left=sources.find(s=>s.handedness==='left')||sources[0],right=sources.find(s=>s.handedness==='right'&&s!==left);const move=stickAxes(left?.gamepad?.axes||[]),turn=stickAxes(right?.gamepad?.axes||[]);const dir=snapDirection(turn.x,xrTurning);xrTurning=dir!==0||Math.abs(turn.x)>.35&&xrTurning;const head=pose.transform.position;const before=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);if(dir){xrRig.rotation.y-=dir*Math.PI/6;const after=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);xrRig.position.add(before.sub(after));}
+function updateXR(dt,frame){const session=renderer.xr.getSession(),ref=renderer.xr.getReferenceSpace();if(!session||!ref||!frame)return;const pose=frame.getViewerPose(ref);if(!pose)return;const sources=Array.from(session.inputSources).filter(s=>s.gamepad);const face=indexFaceEdges(sources,xrFaceHeld,xrVerifiedB,xrPreferB);xrFaceHeld=face.held;if(face.interact)xrInteract(pose);if(xrRideState){updateXRPassenger(pose,sources,dt);return;}if(face.jump&&xrJumpTime>=JUMP_DURATION&&!xrInfo?.visible)xrJumpTime=0;const left=sources.find(s=>s.handedness==='left')||sources[0],right=sources.find(s=>s.handedness==='right'&&s!==left);const move=stickAxes(left?.gamepad?.axes||[]),turn=stickAxes(right?.gamepad?.axes||[]);const dir=snapDirection(turn.x,xrTurning);xrTurning=dir!==0||Math.abs(turn.x)>.35&&xrTurning;const head=pose.transform.position;const before=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);if(dir){xrRig.rotation.y-=dir*Math.PI/6;const after=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);xrRig.position.add(before.sub(after));}
 const orient=pose.transform.orientation,forward=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion(orient.x,orient.y,orient.z,orient.w));const heading=Math.atan2(-forward.x,-forward.z)+xrRig.rotation.y,{steps,step}=movementFrame(dt),delta=moveDelta(move.x,move.y,heading,step);if(indexRunHeld(sources)){delta.x*=INDEX_CONTROLLER_BINDING.runMultiplier;delta.z*=INDEX_CONTROLLER_BINDING.runMultiplier;}const offset=new T.Vector3(head.x,0,head.z).applyAxisAngle(new T.Vector3(0,1,0),xrRig.rotation.y);
  // Compensate for slow headset frames in small collision-safe increments.
  for(let n=0;n<steps;n++){const wx=xrRig.position.x+offset.x,wz=xrRig.position.z+offset.z;const nx=clamp(wx+delta.x,bounds.minX,bounds.maxX),nz=clamp(wz+delta.z,bounds.minZ,bounds.maxZ);if(!blocked(nx,wz,rects))xrRig.position.x+=nx-wx;if(!blocked(xrRig.position.x+offset.x,nz,rects))xrRig.position.z+=nz-wz;}pos.x=xrRig.position.x;pos.z=xrRig.position.z;xrRig.position.y=gardenXRBase+gardenLift(pos.x,pos.z)+jumpOffset(xrJumpTime);xrJumpTime=Math.min(JUMP_DURATION,xrJumpTime+Math.max(0,Math.min(.1,dt)));
