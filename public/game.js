@@ -42,7 +42,7 @@ import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './s
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js?v=vr-sharp4';
 import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
 import {createWaymoLights} from './waymo-lights.js?v=task-cleanup-1';
-import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,createVRFrameGovernor,vrAdaptiveFoveation,createVRSharpMaps,streetLampCount,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity4';
+import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,createVRFrameGovernor,vrAdaptiveFoveation,createVRSharpMaps,streetLampCount,shouldRedrawMiniMap,surfaceDetailLevel} from './render-performance.js?v=daytime-trial1';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
@@ -1295,7 +1295,7 @@ for(const mat of weatherGroundMaterials)surfaceWeather.attach(mat,{existingRoadW
 // geometry or draw calls; distance filtering limits shimmer and preserves snow coverage.
 for(const {mat,road} of desktopSurfaceMaterials){
  const previous=mat.onBeforeCompile,cache=mat.customProgramCacheKey();
- mat.customProgramCacheKey=()=>cache+'|pc-ground-v1-'+Number(road);
+ mat.customProgramCacheKey=()=>cache+'|pc-ground-v2-'+Number(road);
  mat.onBeforeCompile=function(shader,webgl){
   previous.call(this,shader,webgl);
   shader.uniforms.pcDetail=desktopDetail;
@@ -1309,6 +1309,10 @@ for(const {mat,road} of desktopSurfaceMaterials){
     float pcAmount=(1.-t4Cover)*pcDetail;
     diffuseColor.rgb*=1.+pcAmount*(pcVariation*${road?'.32':'.18'}+pcGrain*pcFade*${road?'.48':'.33'});
     ${road?'':'vec2 pcSlab=abs(fract(pcUV/2.5+.5)-.5)*2.5; float pcJoint=1.-smoothstep(.012,.035+pcFootprint,min(pcSlab.x,pcSlab.y)); diffuseColor.rgb*=1.-pcAmount*.17*pcJoint*(1.-smoothstep(.05,.22,pcFootprint));'}
+   }else if(pcDetail>0.){
+    // Coarse, stationary variation only; no fine grain or extra draw calls.
+    float pcBroad=t4Noise(t4World.xz*1.45)-.5;
+    diffuseColor.rgb*=1.+(1.-t4Cover)*pcBroad*${road?'.24':'.16'};
    }
    #include <roughnessmap_fragment>
   `);
@@ -1335,10 +1339,13 @@ for(const mat of desktopFacadeMaterials){
     float pcWear=sin(pcFacadeWorld.y*.65+sin(pcFacadeWorld.x*.21+pcFacadeWorld.z*.26))*.5;
     float pcFreq=max(length(dFdx(pcFacadeWorld)),length(dFdy(pcFacadeWorld)));
     diffuseColor.rgb*=1.+pcWear*.15+pcN*.15*(1.-smoothstep(.035,.13,pcFreq));
+   }else if(pcDetail>0.){
+    float pcBroad=sin(pcFacadeWorld.y*.65+sin(pcFacadeWorld.x*.21+pcFacadeWorld.z*.26))*.5;
+    diffuseColor.rgb*=1.+pcBroad*.12;
    }
   `);
  };
- mat.customProgramCacheKey=()=> 'pc-facade-v1';mat.needsUpdate=true;
+ mat.customProgramCacheKey=()=> 'pc-facade-v2';mat.needsUpdate=true;
 }
 // Night window glass retains its existing on/off quotas; soften flat glowing rectangles.
 nightBatch.onBeforeCompile=function(shader){
@@ -1981,7 +1988,7 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  const desktopVisuals=desktopFinePointer.matches&&!renderer.xr.isPresenting&&!xrBusy;
  const vrVisuals=renderer.xr.isPresenting&&activeVRQuality.detail;
  if(vrVisuals){const level=vrFrameGovernor.sample(time,renderer.xr.getSession()?.frameRate);if(level!==null)renderer.xr.setFoveation(vrAdaptiveFoveation(activeVRQuality.foveation,level));}
- desktopDetail.value=desktopVisuals||(vrVisuals&&vrFrameGovernor.level===0)?1:0;
+ desktopDetail.value=surfaceDetailLevel(desktopVisuals,vrVisuals,vrFrameGovernor.level,cycleState.night);
  if((desktopVisuals||vrVisuals)&&cycleState.night){hemi.intensity*=1.42;sun.intensity*=1.13;renderer.toneMappingExposure*=1.10;}
  const immersive=renderer.xr.isPresenting;
  vrLampBulbs.visible=immersive&&cycleState.night&&mode!=='orbit';
