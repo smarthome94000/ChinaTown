@@ -819,6 +819,8 @@ let roadWeatherMaterial=null;
 const weatherGroundMaterials=[],desktopSurfaceMaterials=[],desktopFacadeMaterials=[];
 // Desktop PC graphics: retain the existing WebGL renderer and static batching.
 const desktopDetail={value:0};
+// Phase 11: only detailed immersive views with frame time to spare.
+const vrSurfaceDetail={value:0};
 // Six reusable nearby fixtures illuminate the actual pavement and facades at night.
 // No extra geometry or shadow maps; distant fixtures retain their existing artwork.
 const vrLampBulbs=new T.InstancedMesh(new T.SphereGeometry(.13,8,6),new T.MeshBasicMaterial({color:'#ffdfaf',toneMapped:false}),desktopStreetLampPositions.length);
@@ -1299,7 +1301,8 @@ for(const {mat,road} of desktopSurfaceMaterials){
  mat.onBeforeCompile=function(shader,webgl){
   previous.call(this,shader,webgl);
   shader.uniforms.pcDetail=desktopDetail;
-  shader.fragmentShader='uniform float pcDetail;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+  shader.uniforms.vrSurfaceDetail=vrSurfaceDetail;
+  shader.fragmentShader='uniform float vrSurfaceDetail; uniform float pcDetail;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
    if(pcDetail>.5){
     vec2 pcUV=t4World.xz;
     float pcFootprint=max(length(dFdx(pcUV)),length(dFdy(pcUV)));
@@ -1309,6 +1312,13 @@ for(const {mat,road} of desktopSurfaceMaterials){
     float pcAmount=(1.-t4Cover)*pcDetail;
     diffuseColor.rgb*=1.+pcAmount*(pcVariation*${road?'.32':'.18'}+pcGrain*pcFade*${road?'.48':'.33'});
     ${road?'':'vec2 pcSlab=abs(fract(pcUV/2.5+.5)-.5)*2.5; float pcJoint=1.-smoothstep(.012,.035+pcFootprint,min(pcSlab.x,pcSlab.y)); diffuseColor.rgb*=1.-pcAmount*.17*pcJoint*(1.-smoothstep(.05,.22,pcFootprint));'}
+    ${road?'':`if(vrSurfaceDetail>.5){
+     // Signed distance across a paving joint. Fade the bevel before it becomes subpixel.
+     vec2 phase11Offset=(fract(pcUV/2.5+.5)-.5)*2.5;
+     float phase11Side=pcSlab.x<pcSlab.y?phase11Offset.x:phase11Offset.y;
+     float phase11Lip=smoothstep(.008,.032,abs(phase11Side))*(1.-smoothstep(.032,.068,abs(phase11Side)));
+     diffuseColor.rgb*=1.+.115*pcAmount*sign(phase11Side)*phase11Lip*(1.-smoothstep(.015,.065,pcFootprint));
+    }`}
    }
    #include <roughnessmap_fragment>
   `);
@@ -1319,6 +1329,7 @@ for(const {mat,road} of desktopSurfaceMaterials){
 for(const mat of desktopFacadeMaterials){
  mat.onBeforeCompile=function(shader){
   shader.uniforms.pcDetail=desktopDetail;
+  shader.uniforms.vrSurfaceDetail=vrSurfaceDetail;
   shader.vertexShader='varying vec3 pcFacadeWorld;\n'+shader.vertexShader.replace('#include <project_vertex>',`
    #include <project_vertex>
    vec4 pcP=vec4(transformed,1.);
@@ -1327,14 +1338,20 @@ for(const mat of desktopFacadeMaterials){
    #endif
    pcFacadeWorld=(modelMatrix*pcP).xyz;
   `);
-  shader.fragmentShader='uniform float pcDetail; varying vec3 pcFacadeWorld;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+  shader.fragmentShader='uniform float vrSurfaceDetail; uniform float pcDetail; varying vec3 pcFacadeWorld;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
    #include <color_fragment>
    if(pcDetail>.5){
     vec3 pcCell=floor(pcFacadeWorld*9.);
     float pcN=fract(sin(dot(pcCell,vec3(127.1,311.7,74.7)))*43758.5453)-.5;
     float pcWear=sin(pcFacadeWorld.y*.65+sin(pcFacadeWorld.x*.21+pcFacadeWorld.z*.26))*.5;
     float pcFreq=max(length(dFdx(pcFacadeWorld)),length(dFdy(pcFacadeWorld)));
-    diffuseColor.rgb*=1.+pcWear*.15+pcN*.15*(1.-smoothstep(.035,.13,pcFreq));
+    float pcGrainFade=1.-smoothstep(.035,.13,pcFreq);
+    if(vrSurfaceDetail>.5){
+     // Ground contact and a softer falloff for distant stucco grain.
+     diffuseColor.rgb*=1.-.18*(1.-smoothstep(.05,1.65,pcFacadeWorld.y));
+     pcGrainFade=1.-smoothstep(.025,.09,pcFreq);
+    }
+    diffuseColor.rgb*=1.+pcWear*.15+pcN*.15*pcGrainFade;
    }
   `);
  };
@@ -1343,12 +1360,21 @@ for(const mat of desktopFacadeMaterials){
 // Night window glass retains its existing on/off quotas; soften flat glowing rectangles.
 nightBatch.onBeforeCompile=function(shader){
  shader.uniforms.pcDetail=desktopDetail;
+  shader.uniforms.vrSurfaceDetail=vrSurfaceDetail;
  shader.vertexShader='varying vec2 pcGlassUV;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\npcGlassUV=uv;');
- shader.fragmentShader='uniform float pcDetail; varying vec2 pcGlassUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+ shader.fragmentShader='uniform float vrSurfaceDetail; uniform float pcDetail; varying vec2 pcGlassUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
   #include <color_fragment>
   if(pcDetail>.5){
    vec2 pcEdge=min(pcGlassUV,1.-pcGlassUV);
    float pcRim=smoothstep(.025,.09,min(pcEdge.x,pcEdge.y));
+   if(vrSurfaceDetail>.5){
+    vec2 phase11Pixel=fwidth(pcGlassUV);
+    float phase11Width=max(phase11Pixel.x,phase11Pixel.y);
+    float phase11Frame=1.-smoothstep(.04,.18,phase11Width);
+    pcRim=mix(.88,pcRim,phase11Frame);
+    float phase11Bar=1.-smoothstep(.009,.018+phase11Pixel.x*.5,abs(pcGlassUV.x-.5));
+    diffuseColor.rgb*=1.-.46*phase11Bar*(1.-smoothstep(.012,.045,phase11Pixel.x));
+   }
    diffuseColor.rgb*=mix(.56,.82+.18*pcGlassUV.y,pcRim);
   }
  `);
@@ -1981,6 +2007,7 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  const desktopVisuals=desktopFinePointer.matches&&!renderer.xr.isPresenting&&!xrBusy;
  const vrVisuals=renderer.xr.isPresenting&&activeVRQuality.detail;
  if(vrVisuals){const level=vrFrameGovernor.sample(time,renderer.xr.getSession()?.frameRate);if(level!==null)renderer.xr.setFoveation(vrAdaptiveFoveation(activeVRQuality.foveation,level));}
+ vrSurfaceDetail.value=vrVisuals&&vrFrameGovernor.level===0?1:0;
  desktopDetail.value=desktopVisuals||(vrVisuals&&vrFrameGovernor.level===0)?1:0;
  if((desktopVisuals||vrVisuals)&&cycleState.night){hemi.intensity*=1.42;sun.intensity*=1.13;renderer.toneMappingExposure*=1.10;}
  const immersive=renderer.xr.isPresenting;
