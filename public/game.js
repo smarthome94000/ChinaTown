@@ -42,7 +42,7 @@ import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './s
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
 import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
 import {createWaymoLights} from './waymo-lights.js?v=vr-speed2';
-import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,streetLampCount,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity2';
+import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,streetLampCount,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity3';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
