@@ -1,15 +1,15 @@
 import {applyCandyWrap,CANDY_WRAP} from './candy-waymo-wrap.js';
-// Original low-poly autonomous crossover. Front points toward -Z; metres, Y up.
+// Original autonomous fastback. Front points toward -Z; metres, Y up.
 export function makeAutonomousCar(T,color,name,wrap=null){
  const root=new T.Group(); root.name=name;
- const paint=new T.MeshStandardMaterial({color,roughness:.34,metalness:.24,side:T.DoubleSide});
+ const paint=new T.MeshStandardMaterial({color,roughness:.22,metalness:.28,side:T.DoubleSide});
  const rubber=new T.MeshStandardMaterial({color:0x191d22,roughness:.93});
  const trim=new T.MeshStandardMaterial({color:0x282f35,roughness:.48,metalness:.25,side:T.DoubleSide});
  const glass=new T.MeshStandardMaterial({color:0x182c39,roughness:.2,metalness:.32,side:T.DoubleSide});
- const alloy=new T.MeshStandardMaterial({color:0xb7c1c8,roughness:.3,metalness:.72});
+ const alloy=new T.MeshStandardMaterial({color:0x626973,roughness:.3,metalness:.72});
  const blue=new T.MeshStandardMaterial({color:0x214f91,roughness:.3,metalness:.35});
  const lamp=new T.MeshStandardMaterial({color:0xf7f6df,emissive:0xf6f3de,emissiveIntensity:0,roughness:.3});
- const red=new T.MeshStandardMaterial({color:0xab2633,emissive:0x8c1222,emissiveIntensity:0,roughness:.36});
+ const red=new T.MeshStandardMaterial({color:0xe41629,emissive:0x8c1222,emissiveIntensity:0,roughness:.36});
  function add(geo,mat,x=0,y=0,z=0,parent=root){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);parent.add(m);return m}
  function box(w,h,d,mat,x,y,z,parent=root){return add(new T.BoxGeometry(w,h,d),mat,x,y,z,parent)}
  function oval(x,y,z,sx,sy,sz,mat,parent=root){const m=add(new T.SphereGeometry(1,12,8),mat,x,y,z,parent);m.scale.set(sx,sy,sz);return m}
@@ -20,39 +20,62 @@ export function makeAutonomousCar(T,color,name,wrap=null){
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(p,3));geo.setIndex(ix);geo.computeVertexNormals();return add(geo,mat);
  }
  // Sculpted body, raised side sill around the four wheel openings.
- const profile=[[-2.27,.68,.56],[-2.19,.85,.70],[-2.04,.94,.79],[-1.85,.98,.85],[-1.63,.99,.94],[-1.42,.99,.98],[-1.20,.98,1.00],[-.98,.96,1.03],[-.65,.94,1.06],[0,.95,1.07],[.67,.96,1.08],[1.03,.99,1.09],[1.29,1.00,1.09],[1.46,1.00,1.08],[1.68,.99,1.05],[1.90,.96,.99],[2.12,.86,.90],[2.22,.70,.84]];
- const body=loft(profile.map(([z,w,h])=>{const d=Math.min(Math.abs(z+1.42),Math.abs(z-1.42));const arch=d<.47?.60*Math.sqrt(1-(d/.47)**2):0;const lower=.22+arch;return [[-w*.58,.24,z],[-w*.90,lower,z],[-w,Math.max(.68,lower+.03),z],[-w*.91,h-.11,z],[-w*.60,h-.025,z],[0,h,z],[w*.60,h-.025,z],[w*.91,h-.11,z],[w,Math.max(.68,lower+.03),z],[w*.90,lower,z],[w*.58,.24,z]]}),paint);body.name='Sculpted body and wheel arches';
+ // Keep the original wheelbase, wrap UV layout and traffic envelope.
+ const profile=[[-2.27,.72,.64],[-2.23,.82,.70],[-2.13,.90,.77],[-2,.95,.82],[-1.87,.98,.87],[-1.82,.99,.90],[-1.72,1,.94],[-1.58,1,.97],[-1.42,1,.99],[-1.26,.99,1],[-1.12,.98,1.01],[-1.02,.98,1.02],[-.97,.97,1.03],[-.65,.96,1.04],[0,.96,1.065],[.65,.97,1.09],[.97,.99,1.11],[1.02,1,1.12],[1.12,1,1.13],[1.26,1,1.14],[1.42,1,1.15],[1.58,1,1.16],[1.72,1,1.16],[1.82,.99,1.15],[1.87,.98,1.14],[2.02,.96,1.13],[2.16,.92,1.12],[2.22,.83,1.10]];
+ const body=loft(profile.map(([z,w,h])=>{
+  const d=Math.abs(Math.abs(z)-1.42);
+  const lower=d<.45?.39+Math.sqrt(.45**2-d*d):.19;
+  const crease=Math.max(lower+.014,h-.24);
+  return [[-w*.58,.20,z],[-w*.975,lower,z],[-w,crease,z],[-w*.973,h-.095,z],[-w*.79,h-.025,z],[0,h,z],[w*.79,h-.025,z],[w*.973,h-.095,z],[w,crease,z],[w*.975,lower,z],[w*.58,.20,z]];
+ }),paint);body.name='Sculpted body and wheel arches';
  const wrapped=wrap===CANDY_WRAP?applyCandyWrap(T,body,paint,profile.length,11):null;
  // Keep window tint independent of the opaque camera lenses and passenger cabin.
  const glazing=new T.MeshStandardMaterial({color:0x7497a8,roughness:.14,metalness:0,
   transparent:true,opacity:.15,depthWrite:false,side:T.DoubleSide});
  glazing.forceSinglePass=true;
- const cabinProfile=[[-1.03,.80,1.08],[-.86,.79,1.25],[-.55,.73,1.53],[-.30,.69,1.65],[.14,.68,1.68],[.72,.68,1.65],[1.08,.72,1.54],[1.48,.80,1.10]];
- const cabin=loft(cabinProfile.map(([z,w,h])=>[[-w,1.03,z],[-w*.97,1.07,z],[-w*.79,Math.max(1.08,h-.07),z],[-w*.45,h,z],[w*.45,h,z],[w*.79,Math.max(1.08,h-.07),z],[w*.97,1.07,z],[w,1.03,z]]),glazing);cabin.name='Panoramic glazing';
- // Exterior view only. Keep the low-detail cabin removable for later interior work.
- const inset=new T.InstancedMesh(new T.BoxGeometry(),trim,7);
- inset.name='Exterior cabin silhouettes';
- const part=new T.Object3D();let slot=0;
- function silhouette(x,y,z,w,h,d,lean=0){
-  part.position.set(x,y,z);part.scale.set(w,h,d);part.rotation.z=lean;
-  part.updateMatrix();inset.setMatrixAt(slot++,part.matrix);
+ // Sweep the windshield into the existing sensor mount and taper into a short deck.
+ const roof=[[-1.21,.854,1.018],[-.98,.82,1.175],[-.68,.77,1.39],[-.42,.72,1.54],[-.18,.69,1.635],[.08,.685,1.68],[.37,.69,1.68],[.66,.70,1.646],[.97,.72,1.568],[1.25,.745,1.465],[1.52,.78,1.335],[1.86,.83,1.135]];
+ const cabin=loft(roof.map(([z,w,h])=>[[-.855,.955,z],[-.855,1+.037*z,z],[-w,h-.045,z],[-w*.58,h,z],[w*.58,h,z],[w,h-.045,z],[.855,1+.037*z,z],[.855,.955,z]]),glazing);
+ cabin.name='Panoramic glazing';
+ loft(roof.slice(3,9).map(([z,w,h])=>[[-w,h-.045,z],[-w*.83,h+.01,z],[0,h+.026,z],[w*.83,h+.01,z],[w,h-.045,z]]),glass);
+ // Sweep paired trim and lens strips as single meshes.
+ function bands(mat,paths){
+  const points=[],indices=[];
+  for(const s of [-1,1])for(const path of paths){
+   let prev;
+   for(const [x,y,z,dx,dy,dz] of path){
+    const i=points.length/3;
+    points.push(s*x,y,z,s*(x+dx),y+dy,z+dz);
+    if(prev!==undefined)indices.push(prev,prev+1,i,i,i-1,i+1);
+    prev=i;
+   }
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(points,3));
+  geo.setIndex(indices);geo.computeVertexNormals();return add(geo,mat);
  }
- for(const s of [-1,1]){
-  silhouette(s*.647,1.32,.14,.052,.59,.078,s*.30);
-  silhouette(s*.37,1.12,.29,.48,.18,.14);
-  silhouette(s*.39,1.303,.344,.28,.249,.155);
- }
- silhouette(0,1.105,1.18,1.12,.13,.12);
- root.add(inset);
- // Contrasting roof shell, sill panels and subtle door handles.
- loft([[-.51,.57,1.58],[-.29,.66,1.69],[.12,.66,1.72],[.68,.65,1.69],[1.01,.57,1.58]].map(([z,w,h])=>[[-w,h-.045,z],[-w*.9,h,z],[w*.9,h,z],[w,h-.045,z]]),paint);
+ bands(paint,[roof.map(([z,w,h])=>[w-.036,h+.006,z,.069,-.065,0]),
+  [[.85,1.08,1.17,0,.015,.64],[.759,1.405,1.25,.068,-.105,.36],[.755,1.445,1.25,.02,-.029,.047]]]);
+ bands(trim,[roof.map(([z,w])=>[.858,1.003+.037*z,z,0,.025,0]),
+  [[.86,1.025,.13,0,0,.085],[.694,1.638,.21,0,0,.084]],
+  [[.49,.681,-2.259,0,.01,0],[.68,.697,-2.248,0,.073,0],[.837,.72,-2.203,0,.081,0],[.939,.81,-1.97,0,.01,0]],
+  [[.58,.826,2.227,.044,.051,0],[.815,.822,2.227,0,.056,0],[.874,.824,2.196,-.066,.06,.031]],
+  [[.874,.824,2.196,-.066,.06,.031],[.874,.98,2.196,-.066,0,.031]],
+  [[.405,.955,2.228,0,.02,0],[.80,.923,2.228,0,.084,0],[.892,.923,2.192,0,.095,0],[.958,.99,2.03,0,.055,0]]]);
+ lamp.side=red.side=T.DoubleSide;
+ bands(lamp,[[[.515,.689,-2.266,0,.006,0],[.698,.71,-2.255,0,.039,0],[.829,.733,-2.21,0,.047,0],[.927,.809,-2.004,0,.005,0]]]);
+ bands(red,[[[.43,.961,2.234,0,.008,0],[.79,.963,2.234,0,.032,0],[.86,.95,2.218,0,.043,0],[.949,1.003,2.064,0,.024,0]],
+  [[.86,.979,2.217,-.047,0,.016],[.867,.831,2.211,-.047,.034,.023]],
+  [[.867,.831,2.211,-.047,.034,.023],[.81,.831,2.235,0,.034,0],[.61,.838,2.235,.028,.026,0]]]);
  for(const side of [-1,1]){
-  box(.05,.10,1.70,trim,side*.965,.37,0);for(const z of [-.34,.57])box(.028,.038,.18,alloy,side*.954,.91,z);
-  oval(side*1.04,1.12,-.78,.16,.07,.16,paint);oval(side*1.035,1.06,-1.43,.135,.115,.24,trim);oval(side*1.035,1.07,-1.61,.11,.095,.08,glass);
-  oval(side*.74,.68,-2.085,.22,.068,.14,lamp);oval(side*.73,.77,2.105,.23,.065,.10,red);
+  box(.033,.055,1.85,trim,side*.936,.215,0);
+  for(const z of [-.2,.8])box(.035,.028,.175,trim,side*(z>0?.967:.947),.913+.037*z,z);
+  oval(side*.944,1.066,-.79,.178,.032,.116,trim);
+  oval(side*1.009,1.108,-.79,.123,.065,.114,paint);
+  oval(side*.979,.899,-1.12,.046,.04,.083,glass);
  }
- oval(0,.50,-2.22,.56,.22,.045,trim);box(1.28,.07,.045,trim,0,.30,-2.24);box(1.23,.10,.055,trim,0,.36,2.20);
- box(.30,.12,.025,alloy,0,.62,2.24);
+ loft([[-2.278,.59],[-2.23,.62]].map(([z,w])=>[[-w,.273,z],[-w*.84,.343,z],[w*.84,.343,z],[w,.273,z]]),trim);
+ loft([[2.16,.77],[2.23,.729]].map(([z,w])=>[[-w,.196,z],[-w*.86,.388,z],[w*.86,.388,z],[w,.196,z]]),trim);
+ box(.30,.12,.025,alloy,0,.62,2.224);
  // Full 3D roof-mounted lidar and camera housings.
  oval(0,1.75,.08,.72,.085,.64,trim);oval(0,1.80,.08,.65,.055,.57,paint);
  add(new T.CylinderGeometry(.27,.31,.13,16),trim,0,1.88,.08);add(new T.CylinderGeometry(.18,.23,.13,16),blue,0,1.98,.08);
@@ -60,7 +83,13 @@ export function makeAutonomousCar(T,color,name,wrap=null){
  // Fully modeled wheel faces, hubs and rolling axle groups.
  const wheels=[];const tireG=new T.CylinderGeometry(.39,.39,.25,24),rimG=new T.CylinderGeometry(.29,.29,.26,20),hubG=new T.CylinderGeometry(.07,.07,.29,12);
  for(const side of [-1,1])for(const z of [-1.42,1.42]){const w=new T.Group();w.position.set(side*.86,.39,z);root.add(w);wheels.push(w);for(const [geo,mat] of [[tireG,rubber],[rimG,trim],[hubG,alloy]]){const m=add(geo,mat,0,0,0,w);m.rotation.z=Math.PI/2}
-  for(let i=0;i<5;i++){const a=i*2*Math.PI/5,spoke=box(.018,.045,.25,alloy,side*.139,Math.sin(a)*.13,Math.cos(a)*.13,w);spoke.rotation.x=-a;}
+  const blades=new T.InstancedMesh(new T.BoxGeometry(.014,.046,.232),alloy,10);
+  const pose=new T.Object3D();
+  for(let i=0;i<10;i++){
+   const a=i*Math.PI/5;pose.position.set(side*.137,.171*Math.sin(a),.171*Math.cos(a));
+   pose.rotation.x=-a+.19*side;pose.updateMatrix();blades.setMatrixAt(i,pose.matrix);
+  }
+  w.add(blades);
  }
  // Undertray and axle detail make the bottom view complete.
  box(1.15,.10,2.65,trim,0,.21,0);for(const z of [-1.42,1.42])box(1.50,.08,.12,trim,0,.37,z);
