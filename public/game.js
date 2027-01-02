@@ -40,7 +40,7 @@ import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement,a
 import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js?v=vr-sharp4';
-import {makeAutonomousCar} from './autonomous-car.js?v=task13-fastback';
+import {makeAutonomousCar} from './autonomous-car.js?v=task13-cabin-fit';
 import {createWaymoLights} from './waymo-lights.js?v=task-cleanup-1';
 import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,createVRFrameGovernor,vrAdaptiveFoveation,createVRSharpMaps,streetLampCount,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity4';
 import {createNpcCrowd} from './npc-crowd.js';
@@ -976,6 +976,9 @@ const crossingController=createCrossingController(cars);
   part('Display mount',shell,.13,.18,.07,0,1.04,-.765);
   display(0,0,1.13,-.716,.375);
   part('Rear deck',shell,1.83,.62,.31,0,.74,1.54,.06);
+  part('Center console',shell,.222,.29,.96,0,.583,-.28,.04);
+  part('Console lid',pad,.216,.058,.41,0,.748,.018,.026);
+  part('Console tray',rubber,.174,.014,.39,0,.731,-.425,.006);
   part('Bench base',shell,1.65,.19,.69,0,.535,1.075,.065);
   for(const s of [-1,1]){
    part('Door',shell,.14,.59,2.64,s*.896,.74,.285,.058);
@@ -1006,7 +1009,7 @@ const crossingController=createCrossingController(cars);
  // Use the passenger cabin as the sole source of visible seat and dash details.
  // One low-detail batch per exterior, with no duplicate players or video textures.
  {
-  const visibleParts=rideCabin.children.filter(m=>['Headrest','Seat shell','Seat pad','Rear backrest','Upholstered insert','Display bezel','Dash cap'].includes(m.name));
+  const visibleParts=rideCabin.children.filter(m=>['Headrest','Seat shell','Seat pad','Rear backrest','Upholstered insert','Display bezel','Dash cap','Dash','Display mount','Seat base','Front cushion','Bench base','Rear cushion','Footwell','Rear deck','Door','Door insert','Center console','Console lid','Console tray'].includes(m.name)||/^Waymo TV Screen [123]$/.test(m.name));
   const unit=new T.BoxGeometry(1,1,1,3,3,3),positions=unit.attributes.position;
   const v=new T.Vector3(),core=new T.Vector3();
   for(let i=0;i<positions.count;i++){
@@ -1014,7 +1017,7 @@ const crossingController=createCrossingController(cars);
    v.sub(core).setLength(.18).add(core);positions.setXYZ(i,v.x,v.y,v.z);
   }
   unit.computeVertexNormals();
-  const finish=new T.MeshStandardMaterial({roughness:.76});
+  const finish=new T.MeshStandardMaterial({roughness:.76,emissive:0x10141a});
   for(const {g,kind} of cars){
    if(kind==='bus'||!g.getObjectByName('Panoramic glazing'))continue;
    const details=new T.InstancedMesh(unit,finish,visibleParts.length);
@@ -1022,11 +1025,18 @@ const crossingController=createCrossingController(cars);
    visibleParts.forEach((m,i)=>{
     const {width,height,depth}=m.geometry.parameters;
     const size=new T.Vector3(width,height,depth),center=m.position.clone();
+    // Reflective display faces outside. Playback stays in the occupied cabin.
+    const screen=m.name.startsWith('Waymo TV Screen ');
+    if(screen)size.z=.003;
     // Fit the curved glass at the rear and the low hood at the front.
-    if(m.name==='Dash cap'){size.set(1.48,height,.19);center.z=-.92;}
-    if(center.z>1.1){center.x*=.92;center.z-=.14;size.x*=.91;}
+    if(m.name==='Dash cap'){size.set(1.59,height,.35);center.z=-.966;center.y=1.018;}
+    if(m.name==='Dash'){size.set(1.58,.58,.39);center.z=-.985;center.y=.72;}
+    if(m.name==='Door'||m.name==='Door insert'){size.x*=.7;center.x*=.933;size.z=2.62;}
+    if(m.name==='Footwell')size.x=1.65;
+    if(m.name==='Rear deck'){size.y=.69;center.y=.773;center.z=1.64;}
+    if(center.z>1.1&&m.name!=='Rear deck'){center.x*=.92;center.z-=.14;size.x*=.91;}
     details.setMatrixAt(i,new T.Matrix4().compose(center,m.quaternion,size));
-    details.setColorAt(i,m.material.color);
+    details.setColorAt(i,screen?new T.Color(0x548697):m.material.color);
    });
    g.add(details);
   }
