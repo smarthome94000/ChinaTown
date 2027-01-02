@@ -103,7 +103,7 @@ export function createStorefrontPhotos(T,scene){
      // Center-crop the image to fit the glass without stretching it.
      const uScale=Math.min(1,ratio/imageRatio),vScale=Math.min(1,imageRatio/ratio);
      for(let i=0;i<uv.count;i++)uv.setXY(i,.5+(uv.getX(i)-.5)*uScale,.5+(uv.getY(i)-.5)*vScale);
-     const m=new T.InstancedMesh(geo,material,panels.length);
+     const m=new T.InstancedMesh(geo,material,panels.length);m.name='storefront photo';
      panels.forEach((p,i)=>{o.position.set(p.x,p.y,p.z);o.rotation.set(0,p.rotation,0);o.scale.set(p.width,p.height,1);o.updateMatrix();m.setMatrixAt(i,o.matrix);});
      m.computeBoundingSphere();m.visible=true;scene.add(m);
     }
