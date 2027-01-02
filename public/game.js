@@ -1910,24 +1910,31 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  const pad=desktopPad(),padEnabled=started&&mode==='first'&&!renderer.xr.isPresenting&&!xrBusy&&!riding&&$('panel').hidden;
  if(padEnabled){yaw-=pad.lookX*2.15*dt;pitch=clamp(pitch-pad.lookY*1.75*dt,-1.27,1.27);if(pad.interact&&!padInteractDown)interact();}
  padInteractDown=pad.interact;
- streetTime+=dt;
+ // XR frames can be slower than 20 Hz. Advance the city using bounded physics steps
+ // rather than losing time; desktop timing and media/UI update cadence stay unchanged.
+ const {steps:worldSteps,step:worldStep}=renderer.xr.isPresenting?movementFrame(rawDt):{steps:1,step:dt};
+ const worldDt=worldSteps*worldStep;
  const pedestriansActive=crossingController.setPedestriansEnabled(weatherEffects.mode!=='rain');
  outdoorPedestrians.visible=pedestriansActive;
- crossingController.begin();
  const viewCamera=renderer.xr.isPresenting?renderer.xr.getCamera():camera;
- if(pedestriansActive){
-  advanceStreetWalkers(streetWalkers,pedestrianTime+=dt,crossingController,dt);
-  fallbackStreetCrowd?.update();blockWalkers?.update(dt,crossingController);
-  updateHoverboards(dt,crossingController);
-  animateStreet?.(pedestrianTime,viewCamera,crossingController,dt);
-  cobaltWalker?.update(dt,viewCamera,crossingController);
-  newTask21Characters?.update(dt,viewCamera,crossingController);
-  cyberTrio?.update(dt,viewCamera,crossingController);
-  futureMen?.update(dt,viewCamera,crossingController);
-  updateKings?.(dt,viewCamera,crossingController);
+ for(let worldTick=0;worldTick<worldSteps;worldTick++){
+  streetTime+=worldStep;
+  crossingController.begin();
+  if(pedestriansActive){
+   advanceStreetWalkers(streetWalkers,pedestrianTime+=worldStep,crossingController,worldStep);
+   fallbackStreetCrowd?.update();blockWalkers?.update(worldStep,crossingController);
+   updateHoverboards(worldStep,crossingController);
+   animateStreet?.(pedestrianTime,viewCamera,crossingController,worldStep);
+   cobaltWalker?.update(worldStep,viewCamera,crossingController);
+   newTask21Characters?.update(worldStep,viewCamera,crossingController);
+   cyberTrio?.update(worldStep,viewCamera,crossingController);
+   futureMen?.update(worldStep,viewCamera,crossingController);
+   updateKings?.(worldStep,viewCamera,crossingController);
+  }
+  crossingController.advance(worldStep);
+  for(const c of cars)c.g.userData.roll(c.moved);
  }
- crossingController.advance(dt);
- for(const c of cars){const p=c.pose;c.g.userData.roll(c.moved);c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;if(c.kind==='bus')c.g.visible=c===riding||!(c.warpRemaining>0||c.warpTargetDistance!=null);}
+ for(const c of cars){const p=c.pose;c.g.position.set(p.x,0,p.z);c.g.rotation.y=p.yaw;if(c.kind==='bus')c.g.visible=c===riding||!(c.warpRemaining>0||c.warpTargetDistance!=null);}
  if(renderer.xr.isPresenting){updateXR(rawDt,frame);$('prompt').hidden=true;near=null;}
  else if(riding){near=null;updateRide(dt);}
  else if(mode!=='orbit'&&$('panel').hidden){const f=Number(active('forward'))-Number(active('back'))-(padEnabled?pad.moveY:0),s=Number(active('right'))-Number(active('left'))+(padEnabled?pad.moveX:0),spd=(active('run')||(padEnabled&&pad.run)?7:3.7)*dt/Math.max(1,Math.hypot(f,s));let dx=(-Math.sin(yaw)*f+Math.cos(yaw)*s)*spd,dz=(-Math.cos(yaw)*f-Math.sin(yaw)*s)*spd;const nx=clamp(pos.x+dx,bounds.minX,bounds.maxX),nz=clamp(pos.z+dz,bounds.minZ,bounds.maxZ);if(!blocked(nx,pos.z,rects))pos.x=nx;if(!blocked(pos.x,nz,rects))pos.z=nz;
@@ -1955,16 +1962,16 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  if(shouldRedrawMiniMap(lastMapPosition,pos,miniVisible)){drawMap($('miniCanvas'));lastMapPosition={x:pos.x,z:pos.z};}
  if(!miniVisible)lastMapPosition=null;if(started&&!vrFailure&&!xrBusy)$('status').textContent=renderer.xr.isPresenting?'VR · Left stick walk · Right stick turn · Index controls':riding?riding.name+' · Passenger only · Mouse to look · '+keyName(keys.interact)+' to exit':mode==='orbit'?'City view · drag to orbit · scroll to zoom':playerStance==='prone'?'Floor robot · Movement only · Z / X / Space to exit':parkChessActive?'Chess · WASD move · Drag empty space or right-drag to look · Left-drag pieces · Z/X/C stance · Space jump':(mode==='third'?'Third person':'First person')+' · '+(document.pointerLockElement?'Esc to release mouse':'Click scene to look')+' · Z/X/C stance · Space jump';}
  if(pedestriansActive)cornerCleaners?.update(pedestrianTime,viewCamera);
- updateStreetLife(dt);updateGarden(streetTime);
+ updateStreetLife(worldDt);updateGarden(streetTime);
  marketTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  clayTV?.update(camera,started&&mode!=='orbit'&&!riding&&!renderer.xr.isPresenting);
  waymoTV.update(camera,!!riding&&riding.kind!=='bus'&&!renderer.xr.isPresenting);
  if(parkChessHold?.controller)parkChessDrag(null,parkChessHold.controller);
  const cycleState=dayNight.update(performance.now(),viewCamera,mode==='orbit'?cityCenter:pos,{cityView:mode==='orbit',wallTime:sfWeather.wallTime(),sunArtworkOpacity:weatherEffects.sunArtworkOpacity,sunRaysVisible:weatherEffects.sunRaysVisible,sunOcclusion});
- fireworkState=cycleState;fireworks.update(dt,cycleState);
+ fireworkState=cycleState;for(let worldTick=0;worldTick<worldSteps;worldTick++)fireworks.update(worldStep,cycleState);
  fireworksButton.disabled=!nightAllowsFireworks(cycleState);fireworksButton.textContent=fireworks.active?'Stop fireworks':'Fireworks 2027';
- weatherEffects.update(dt,viewCamera,{night:cycleState.night,hemi,sun,showRain:mode!=='orbit'&&!riding&&!inChessRoom()});
- surfaceWeather.update(dt,weatherEffects.state);
+ weatherEffects.update(worldDt,viewCamera,{night:cycleState.night,hemi,sun,showRain:mode!=='orbit'&&!riding&&!inChessRoom()});
+ surfaceWeather.update(worldDt,weatherEffects.state);
  // Share surface detail and lightweight night fill with the clear VR profile.
  // Keep desktop-only lights and shadow passes off in XR; touch desktop unchanged.
  const desktopVisuals=desktopFinePointer.matches&&!renderer.xr.isPresenting&&!xrBusy;
@@ -1980,8 +1987,8 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  if(renderer.shadowMap.enabled!==desktopShadows){renderer.shadowMap.enabled=desktopShadows;sun.castShadow=desktopShadows;}
  viewCamera.getWorldPosition(soundListener);viewCamera.getWorldDirection(soundForward);
  const wildlifeHidden=cycleState.night||weatherEffects.mode==='rain';
- parkPigeons.update(dt,mode==='orbit'?null:pos,wildlifeHidden);
- pyramidPlayground.pigeons.update(dt,mode==='orbit'?null:pos,wildlifeHidden);
+ parkPigeons.update(worldDt,mode==='orbit'?null:pos,wildlifeHidden);
+ pyramidPlayground.pigeons.update(worldDt,mode==='orbit'?null:pos,wildlifeHidden);
  citySound.update({rain:weatherEffects.state.rain,cars,pigeonGroups:[parkPigeons,pyramidPlayground.pigeons],wildlifeHidden,listener:soundListener,forward:soundForward,active:started&&mode!=='orbit',sheltered:!!riding||inChessRoom()});
  if($('light').textContent!==cycleState.label)$('light').textContent=cycleState.label;
  const skyAngle=cycleState.skyAngleDegrees.toFixed(1),skyTitle='Sky rotation: '+skyAngle+'° · Cycle Auto, Day, Night, Real Time (San Francisco)';
