@@ -40,7 +40,7 @@ import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement,a
 import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js?v=vr-sharp4';
-import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
+import {makeAutonomousCar} from './autonomous-car.js?v=task13-fastback';
 import {createWaymoLights} from './waymo-lights.js?v=task-cleanup-1';
 import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,createVRFrameGovernor,vrAdaptiveFoveation,createVRSharpMaps,streetLampCount,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity4';
 import {createNpcCrowd} from './npc-crowd.js';
@@ -1001,6 +1001,34 @@ const crossingController=createCrossingController(cars);
     part('Buckle',rubber,.06,.066,.061,s*.30,.746,1.167);
     part('Release',release,.041,.011,.033,s*.30,.78,1.167);
    }
+  }
+ }
+ // Use the passenger cabin as the sole source of visible seat and dash details.
+ // One low-detail batch per exterior, with no duplicate players or video textures.
+ {
+  const visibleParts=rideCabin.children.filter(m=>['Headrest','Seat shell','Seat pad','Rear backrest','Upholstered insert','Display bezel','Dash cap'].includes(m.name));
+  const unit=new T.BoxGeometry(1,1,1,3,3,3),positions=unit.attributes.position;
+  const v=new T.Vector3(),core=new T.Vector3();
+  for(let i=0;i<positions.count;i++){
+   v.fromBufferAttribute(positions,i);core.copy(v).clampScalar(-.32,.32);
+   v.sub(core).setLength(.18).add(core);positions.setXYZ(i,v.x,v.y,v.z);
+  }
+  unit.computeVertexNormals();
+  const finish=new T.MeshStandardMaterial({roughness:.76});
+  for(const {g,kind} of cars){
+   if(kind==='bus'||!g.getObjectByName('Panoramic glazing'))continue;
+   const details=new T.InstancedMesh(unit,finish,visibleParts.length);
+   details.name='Passenger cabin through glass';
+   visibleParts.forEach((m,i)=>{
+    const {width,height,depth}=m.geometry.parameters;
+    const size=new T.Vector3(width,height,depth),center=m.position.clone();
+    // Fit the curved glass at the rear and the low hood at the front.
+    if(m.name==='Dash cap'){size.set(1.48,height,.19);center.z=-.92;}
+    if(center.z>1.1){center.x*=.92;center.z-=.14;size.x*=.91;}
+    details.setMatrixAt(i,new T.Matrix4().compose(center,m.quaternion,size));
+    details.setColorAt(i,m.material.color);
+   });
+   g.add(details);
   }
  }
  function busSidewalkClear(p){
