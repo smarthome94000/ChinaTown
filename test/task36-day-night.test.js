@@ -105,3 +105,11 @@ test('clear weather still suppresses rays behind an opaque object; removing the 
  cycle.update(now,camera,focus,{sunRaysVisible:true,sunOcclusion:()=>true});assert.ok(sun.material.alphaMap);assert.ok(sun.visible);
  cycle.update(now,camera,focus,{sunRaysVisible:true,sunOcclusion:()=>false});assert.equal(sun.material.alphaMap,null);
 });
+
+test('daytime graphics trial strengthens sunlight contrast without changing night keyframes',()=>{
+ const noon=sampleTime(.5);
+ assert.equal(noon.ambient,1.45);assert.equal(noon.direct,3.1);assert.equal(noon.exposure,1.12);
+ assert.ok(noon.direct/noon.ambient>2);assert.equal(noon.lamps,0);
+ for(const t of [0,.2,.75,.8,1]){const s=sampleTime(t);assert.ok(s.night);assert.equal(s.lamps,t===.75?.65:1);}
+ assert.equal(sampleTime(0).ambient,.65);assert.equal(sampleTime(0).direct,.22);assert.equal(sampleTime(0).exposure,1);
+});
