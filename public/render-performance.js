@@ -124,3 +124,10 @@ export function createVRSharpMaps(T){
  function restore(){for(const [m,s] of saved){m.onBeforeCompile=s.previous;m.customProgramCacheKey=s.key;m.needsUpdate=true;}saved.clear();}
  return {scan,restore};
 }
+
+// Intermediate daytime tier: retain coarse surface variation, but never add it
+// during the emergency tier, explicit performance mode, or nighttime.
+export function surfaceDetailLevel(desktop,immersiveDetail,level,night){
+ if(desktop||(immersiveDetail&&level===0))return 1;
+ return immersiveDetail&&level===1&&!night ? .35 : 0;
+}
