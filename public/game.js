@@ -39,10 +39,10 @@ import {xrEnvironment,probeVR,requestVR,vrMessage,vrError,createXRContext,prepar
 import {SIGN_PALETTES,businessFor,businessFaces,bladePlacement,fasciaPlacement,allowBusinessBalcony} from './business-signs.js';
 import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
-import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
+import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js?v=vr-sharp4';
 import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
 import {createWaymoLights} from './waymo-lights.js?v=vr-speed2';
-import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,streetLampCount,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity3';
+import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,createVRFrameGovernor,vrAdaptiveFoveation,createVRSharpMaps,streetLampCount,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity4';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
@@ -814,7 +814,7 @@ for(let r=1;r<ROWS;r+=2){const x=45,z=-r*80-ewRules[r].half-.2;if(placeAsset(imp
 // The former wall-adjacent Grant lantern poles are replaced by the curbside Chinatown lamps above.
 // Batch identical shop sign textures/meshes for VR-friendly rendering.
 const signPlane=new T.PlaneGeometry(1,1),signObject=new T.Object3D();
-for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
+for(const b of signBatches.values()){const m=new T.InstancedMesh(signPlane,b.material,b.placements.length);m.name='city shop sign';b.placements.forEach(([x,y,z,w,h,rotation],i)=>{signObject.position.set(x,y,z);signObject.scale.set(w,h,1);signObject.rotation.set(0,rotation,0);signObject.updateMatrix();m.setMatrixAt(i,signObject.matrix)});m.computeBoundingSphere();scene.add(m);}
 let roadWeatherMaterial=null;
 const weatherGroundMaterials=[],desktopSurfaceMaterials=[],desktopFacadeMaterials=[];
 // Desktop PC graphics: retain the existing WebGL renderer and static batching.
@@ -1095,7 +1095,7 @@ async function checkVR(){
 }
 let vrProfile=preferredVRProfile(navigator.userAgent);
 let activeVRQuality=vrRenderQuality(location.search);
-const vrTextureClarity=createVRTextureClarity(T);let nextVRTextureScan=0;
+const vrTextureClarity=createVRTextureClarity(T),vrSharpMaps=createVRSharpMaps(T),vrFrameGovernor=createVRFrameGovernor();let nextVRTextureScan=0;
 vrBtn.onclick=async()=>{
  if(exitFloorMode()||xrBusy||riding)return;
  const existing=renderer.xr.getSession();
@@ -1114,6 +1114,7 @@ vrBtn.onclick=async()=>{
   renderer.xr.setReferenceSpaceType('local');
   // Set before entering a session; never resize an active headset framebuffer.
   activeVRQuality=vrRenderQuality(location.search);
+  vrFrameGovernor.reset();
   applyVRRenderQuality(renderer.xr,activeVRQuality);
   document.exitPointerLock?.();closePanel();pressed.clear();touch.clear();
   started=true;mode='first';$('intro').hidden=true;setView();player.visible=false;
@@ -1137,7 +1138,7 @@ vrBtn.onclick=async()=>{
  }finally{xrBusy=false;updateVRButton();if(!renderer.xr.isPresenting)checkVR();}
 };
 renderer.xr.addEventListener('sessionend',()=>{
- vrTextureClarity.restore();vrLampBulbs.visible=false;
+ vrTextureClarity.restore();vrSharpMaps.restore();vrFrameGovernor.reset();vrLampBulbs.visible=false;
  if(vrEntered){pos.x=xrRig.position.x;pos.z=xrRig.position.z;yaw=xrRig.rotation.y;mode='first';}
  vrEntered=false;scene.add(camera);camera.position.set(pos.x,1.67,pos.z);setView();updateVRButton();checkVR();
 });
@@ -1849,12 +1850,13 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  // Keep desktop-only lights and shadow passes off in XR; touch desktop unchanged.
  const desktopVisuals=desktopFinePointer.matches&&!renderer.xr.isPresenting&&!xrBusy;
  const vrVisuals=renderer.xr.isPresenting&&activeVRQuality.detail;
- desktopDetail.value=desktopVisuals||vrVisuals?1:0;
+ if(vrVisuals){const level=vrFrameGovernor.sample(time,renderer.xr.getSession()?.frameRate);if(level!==null)renderer.xr.setFoveation(vrAdaptiveFoveation(activeVRQuality.foveation,level));}
+ desktopDetail.value=desktopVisuals||(vrVisuals&&vrFrameGovernor.level===0)?1:0;
  if((desktopVisuals||vrVisuals)&&cycleState.night){hemi.intensity*=1.42;sun.intensity*=1.13;renderer.toneMappingExposure*=1.10;}
  const immersive=renderer.xr.isPresenting;
  vrLampBulbs.visible=immersive&&cycleState.night&&mode!=='orbit';
  updatePCStreetLighting(streetLampCount(desktopVisuals,immersive,cycleState.night,mode!=='orbit'),pos,time);
- if(vrVisuals&&time>=nextVRTextureScan){nextVRTextureScan=time+2500;vrTextureClarity.scan(scene,renderer.capabilities.getMaxAnisotropy());}
+ if(vrVisuals&&time>=nextVRTextureScan){nextVRTextureScan=time+8000;vrTextureClarity.scan(scene,renderer.capabilities.getMaxAnisotropy());vrSharpMaps.scan(scene);}
  const desktopShadows=desktopVisuals&&mode!=='orbit'&&!cycleState.night&&weatherEffects.sunRaysVisible&&desktopPilotContains(pos.x,pos.z);
  if(renderer.shadowMap.enabled!==desktopShadows){renderer.shadowMap.enabled=desktopShadows;sun.castShadow=desktopShadows;}
  viewCamera.getWorldPosition(soundListener);viewCamera.getWorldDirection(soundForward);
