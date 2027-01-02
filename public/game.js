@@ -1140,19 +1140,34 @@ function xrPassengerLook(yaw,pitch,axes,dt){
  const elapsed=Math.max(0,Math.min(.1,Number.isFinite(dt)?dt:0));
  return {yaw:(yaw-axes.x*1.25*elapsed)%(2*Math.PI),pitch:Math.max(-1.15,Math.min(1.15,pitch-axes.y*1.0*elapsed))};
 }
+// Phase 7: share desktop bus aisle and door limits with VR locomotion.
+function xrBusWalk(bus,walk,seatZ,axes,heading,run,dt){
+ if(!axes.x&&!axes.y)return walk;
+ const {steps,step}=movementFrame(dt);
+ if(!step)return walk;
+ let next=walk||moveBusPassenger(bus,{x:0,z:seatZ});
+ for(let i=0;i<steps;i++)next=moveBusPassenger(bus,next,{forward:-axes.y,side:axes.x,yaw:heading,run,dt:step});
+ return next;
+}
 function updateXRPassenger(pose,sources,dt){
  const c=riding;if(!c||!xrRideState)return;
  if(c.kind==='bus'&&busAtTerminal(c))exitRequested=true;
  if(exitRequested){const p=pickRideExit(c);if(p){xrFinishRide(p,pose.transform.position);return;}}
  const a=c.g.rotation.y,axis=new T.Vector3(0,1,0),isBus=c.kind==='bus';
  const [,sx,sy,sz]=(isBus?(c.variant==='articulated'?ARTICULATED_BUS_SEATS:BUS_SEATS):rideSeats)[rideSeat];
- const seat=new T.Vector3(sx,sy,sz).applyAxisAngle(axis,a).add(c.g.position);
  const right=sources.find(s=>s.handedness==='right');
  const look=xrPassengerLook(rideYaw,ridePitch,stickAxes(right?.gamepad?.axes||[]),dt);rideYaw=look.yaw;ridePitch=look.pitch;
+ xrRig.rotation.set(ridePitch,a+rideYaw,0,'YXZ');
+ if(isBus&&!exitRequested){
+  const left=sources.find(s=>s.handedness==='left'),move=stickAxes(left?.gamepad?.axes||[]);
+  const q=pose.transform.orientation,forward=new T.Vector3(0,0,-1).applyQuaternion(new T.Quaternion(q.x,q.y,q.z,q.w)).applyQuaternion(xrRig.quaternion).applyAxisAngle(axis,-a);
+  const heading=Math.hypot(forward.x,forward.z)>.001?Math.atan2(-forward.x,-forward.z):rideYaw;
+  busWalk=xrBusWalk(c,busWalk,sz,move,heading,indexRunHeld(sources),dt);
+ }
+ const seat=new T.Vector3(isBus?(busWalk?.x??sx):sx,isBus?(busWalk?.y??sy):sy,isBus?(busWalk?.z??sz):sz).applyAxisAngle(axis,a).add(c.g.position);
  // Keep the tracked head pivot at the seat while preserving physical head motion and orientation.
  const h=pose.transform.position,head=new T.Vector3(h.x,h.y,h.z);
  const physicalOffset=head.clone().sub(xrRideState.head).applyAxisAngle(axis,a);
- xrRig.rotation.set(ridePitch,a+rideYaw,0,'YXZ');
  xrRig.position.copy(seat).add(physicalOffset).sub(head.applyQuaternion(xrRig.quaternion));
  pos.copy(c.g.position);rideCabin.position.copy(c.g.position);rideCabin.rotation.y=a;
 }
