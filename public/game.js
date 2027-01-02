@@ -41,7 +41,7 @@ import {loadSignFont} from './sign-font.js';
 import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './storefront.js';
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js?v=vr-sharp4';
 import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
-import {createWaymoLights} from './waymo-lights.js?v=vr-speed2';
+import {createWaymoLights} from './waymo-lights.js?v=task-cleanup-1';
 import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,createVRFrameGovernor,vrAdaptiveFoveation,createVRSharpMaps,streetLampCount,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity4';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
