@@ -1,12 +1,14 @@
 // Preserve game simulation and use a smaller render buffer only when needed.
 // Prefer the headset runtime's native recommended render size. Keep the old
 // low-cost path available if a headset cannot sustain the clearer profile.
-export const VR_FRAMEBUFFER_SCALE=1.1;
+export const VR_FRAMEBUFFER_SCALE=1.2;
 export const VR_FOVEATION=0;
 export function vrRenderQuality(search=''){
  const mode=new URLSearchParams(search).get('vrQuality');
  if(mode==='performance')return {scale:.7,foveation:.85,detail:false};
  if(mode==='balanced')return {scale:1,foveation:.1,detail:true};
+ if(mode==='phase2')return {scale:1.1,foveation:0,detail:true};
+ if(mode==='maximum')return {scale:1.3,foveation:0,detail:true};
  return {scale:VR_FRAMEBUFFER_SCALE,foveation:VR_FOVEATION,detail:true};
 }
 // Call before setSession; an active XR render layer cannot be resized safely.
@@ -45,7 +47,7 @@ export function shouldRedrawMiniMap(previous,current,visible){
 export function createVRTextureClarity(T){
  const originals=new Map();
  function scan(scene,maxAnisotropy){
-  const target=Math.min(8,Math.floor(maxAnisotropy)||1);
+  const target=Math.min(16,Math.floor(maxAnisotropy)||1);
   if(target<=1)return;
   scene.traverse(object=>{
    for(const material of [].concat(object.material||[])){
@@ -53,12 +55,14 @@ export function createVRTextureClarity(T){
     if(!t?.isTexture||t.isVideoTexture||t.isRenderTargetTexture||t.isDataTexture||t.isCompressedTexture||
        !t.generateMipmaps||t.magFilter!==T.LinearFilter||
        ![T.LinearMipmapLinearFilter,T.LinearMipmapNearestFilter].includes(t.minFilter)||
-       !Number.isFinite(t.anisotropy)||t.anisotropy>=target||originals.has(t))continue;
-    originals.set(t,t.anisotropy);t.anisotropy=target;t.needsUpdate=true;
+       !Number.isFinite(t.anisotropy)||originals.has(t))continue;
+    const next=Math.max(t.anisotropy,target);
+    if(next===t.anisotropy&&t.minFilter===T.LinearMipmapLinearFilter)continue;
+    originals.set(t,{anisotropy:t.anisotropy,minFilter:t.minFilter});t.anisotropy=next;t.minFilter=T.LinearMipmapLinearFilter;t.needsUpdate=true;
    }
   });
  }
- function restore(){for(const [t,old] of originals){t.anisotropy=old;t.needsUpdate=true;}originals.clear();}
+ function restore(){for(const [t,old] of originals){t.anisotropy=old.anisotropy;t.minFilter=old.minFilter;t.needsUpdate=true;}originals.clear();}
  return {scan,restore};
 }
 // No VR shadow-map passes. Daytime and non-immersive desktop behavior are unchanged.
@@ -66,3 +70,4 @@ export function streetLampCount(desktop,immersive,night,streetView){
  if(!night||!streetView)return 0;
  return desktop?6:immersive?3:0;
 }
+
