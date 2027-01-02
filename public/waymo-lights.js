@@ -87,9 +87,17 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
   l.visible=false;scene.add(l,l.target);pool.push(l);
  }
  // Ground illumination for distant cars: dark vertices contribute zero light.
- const segments=[0,.12,.27,.48,.72,1],per=STRIPS*(segments.length-1)*6,max=cars.length*2*per;
+ const segments=[0,.12,.27,.48,.72,1],verticesPerStrip=segments.length*2;
+ const max=cars.length*2*STRIPS*verticesPerStrip;
+ const indexCount=cars.length*2*STRIPS*(segments.length-1)*6;
+ // Each strip shares its triangle corners; clipping remains independent per strip.
+ const indices=new (max>65535?Uint32Array:Uint16Array)(indexCount);
+ for(let strip=0,j=0;strip<cars.length*2*STRIPS;strip++){
+  const base=strip*verticesPerStrip;
+  for(let k=0;k<segments.length-1;k++){const v=base+k*2;indices[j++]=v;indices[j++]=v+1;indices[j++]=v+3;indices[j++]=v;indices[j++]=v+3;indices[j++]=v+2;}
+ }
  const points=new Float32Array(max*3),colors=new Float32Array(max*3);
- const geo=new T.BufferGeometry();
+ const geo=new T.BufferGeometry();geo.setIndex(new T.BufferAttribute(indices,1));
  geo.setAttribute('position',new T.BufferAttribute(points,3).setUsage(T.DynamicDrawUsage));
  geo.setAttribute('color',new T.BufferAttribute(colors,3).setUsage(T.DynamicDrawUsage));
  const road=new T.Mesh(geo,new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.65,blending:T.AdditiveBlending,depthWrite:false,side:T.DoubleSide,toneMapped:false,fog:false}));
@@ -118,12 +126,6 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
   points[j]=p.x+dir.x*d;points[j+1]=ROAD_Y;points[j+2]=p.z+dir.z*d;
   colors[j]=b;colors[j+1]=b*.88;colors[j+2]=b*.65;
  }
- // Copy identical triangle corners instead of recalculating their lighting.
- function repeatVertex(index){
-  const src=index*3,dst=n++*3;
-  points[dst]=points[src];points[dst+1]=points[src+1];points[dst+2]=points[src+2];
-  colors[dst]=colors[src];colors[dst+1]=colors[src+1];colors[dst+2]=colors[src+2];
- }
  const step=2*GROUND_AZIMUTH/STRIPS;
  const directionsByHeight=new Map();
  function beamDirections(height){
@@ -145,13 +147,9 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
   for(let k=0;k<STRIPS;k++){
    const sample=directions[k+1],b=sample.angle,db=dir(sample),right=clippedDistance(p,b,boxes,owner);
    const clip=Math.min(left,right,clippedDistance(p,(a+b)/2,boxes,owner));
-   for(let j=0;j<segments.length-1;j++){
-    const at=(v,u)=>Math.min(clip,v.near+(v.far-v.near)*u);
-    const a0=at(da,segments[j]),a1=at(da,segments[j+1]),b0=at(db,segments[j]),b1=at(db,segments[j+1]);
-    const start=n;
-    if(j===0){vertex(p,da,a0,clip);vertex(p,db,b0,clip);}
-    else{repeatVertex(start-1);repeatVertex(start-4);}
-    vertex(p,db,b1,clip);repeatVertex(start);repeatVertex(start+2);vertex(p,da,a1,clip);
+   for(const u of segments){
+    const a0=Math.min(clip,da.near+(da.far-da.near)*u),b0=Math.min(clip,db.near+(db.far-db.near)*u);
+    vertex(p,da,a0,clip);vertex(p,db,b0,clip);
    }
    a=b;da=db;left=right;
   }
@@ -177,7 +175,7 @@ export function createWaymoLights(T,scene,renderer,cars,obstacles){
    }
   }
   for(;i<pool.length;i++)pool[i].visible=false;
-  geo.setDrawRange(0,n);
+  geo.setDrawRange(0,n/verticesPerStrip*(segments.length-1)*6);
   // Upload only the used portion of the fixed buffers. Draw range excludes the rest.
   for(const attribute of [geo.attributes.position,geo.attributes.color]){
    attribute.clearUpdateRanges();
