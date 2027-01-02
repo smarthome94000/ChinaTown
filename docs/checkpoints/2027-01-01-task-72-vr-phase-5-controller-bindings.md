@@ -14,6 +14,8 @@ Project: Chinatown C.0.1 — existing main branch and Render service only.
 | Left thumbstick | Keep walking |
 | Right thumbstick | Keep existing turning |
 
+**Interaction has priority (user clarification).** Prefer A = jump and B = enter/interact only when B is confirmed available and reliable. If B is unavailable or unreliable, switch to A = enter/interact and B = jump wherever exposed. Default to A = enter/interact until B can be verified on the actual headset; if B is not exposed at all, jumping remains unavailable through B until a supported custom binding is configured. Do not sacrifice reliable interaction for jumping. Keep mappings stable for the session; never swap during a button press.
+
 Keep the system button reserved for SteamVR; do not change grip or trackpad behavior without user direction. Preserve PC controls and Phase 4 graphics/performance settings.
 
 ## Implementation considerations
