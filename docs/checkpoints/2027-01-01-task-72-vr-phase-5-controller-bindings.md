@@ -33,3 +33,9 @@ Do not add player-facing remapping settings, buttons, or URL options. Keep the l
 ## Status
 
 Initial VR-only runtime code saved in commit 699a23f9b498e9403fe6d45d527cf299b0e4afd3. Adds the interaction-first A mapping, proximity-based vehicle entry/exit and basic in-world information cards, jump handler gated on confirmed B input, and handed trigger behavior for Index. Ten simulated button assertions passed twice; JavaScript syntax and the ten previous performance tests passed. Headset validation, B exposure, full mouse-equivalent UI and live deployment remain unverified. No player-facing remapping UI added.
+
+## Phase 5 follow-up — fixed run layout
+
+After user reported a nonresponsive button, tests reproduced that the original code ignored generic-only WebXR fallback inputs, and B was intentionally unbound. User confirmed fixed layout: A interact, B jump, left trigger hold-to-run (Shift equivalent), right trigger primary in-game click. Left stick walking, right stick turning, PC controls and VR graphics unchanged. No player remapping UI.
+
+Implementation commit 107ad6225d1a90d67a11d7f797642ce8cbfb926e: recognize Valve Index and compatible generic-only profiles; B index 5 is a test candidate only when exposed, not a guarantee of physical B identity. Left trigger scales the existing collision-checked VR walking displacement by 1.9 while held; release returns to normal. 12 simulated assertions passed twice, syntax passed. Physical headset verification pending.
