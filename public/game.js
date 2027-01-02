@@ -42,7 +42,7 @@ import {CANOPY_RED,CANOPY_WHITE,canopyParts,sideStorefront,streetSide} from './s
 import {createStorefrontPhotos,storefrontBays} from './storefront-photos.js';
 import {makeAutonomousCar} from './autonomous-car.js?v=task13-candy-wrap';
 import {createWaymoLights} from './waymo-lights.js?v=vr-speed2';
-import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity1';
+import {createRenderGovernor,vrRenderQuality,applyVRRenderQuality,createVRTextureClarity,streetLampCount,shouldRedrawMiniMap} from './render-performance.js?v=vr-clarity2';
 import {createNpcCrowd} from './npc-crowd.js';
 import {createBlockWalkers} from './block-walkers.js';
 import {loadPhotoRiderViews,photoRiderFrame} from './rider-photos.js';
@@ -821,18 +821,20 @@ const weatherGroundMaterials=[],desktopSurfaceMaterials=[],desktopFacadeMaterial
 const desktopDetail={value:0};
 // Six reusable nearby fixtures illuminate the actual pavement and facades at night.
 // No extra geometry or shadow maps; distant fixtures retain their existing artwork.
+const vrLampBulbs=new T.InstancedMesh(new T.SphereGeometry(.13,8,6),new T.MeshBasicMaterial({color:'#ffdfaf',toneMapped:false}),desktopStreetLampPositions.length);
+const bulbPose=new T.Object3D();desktopStreetLampPositions.forEach((p,i)=>{bulbPose.position.set(p.x,p.y,p.z);bulbPose.updateMatrix();vrLampBulbs.setMatrixAt(i,bulbPose.matrix);});vrLampBulbs.computeBoundingSphere();vrLampBulbs.visible=false;scene.add(vrLampBulbs);
 for(const {x,z} of grantLampPositions)desktopStreetLampPositions.push({x,z,y:6.12,intensity:220});
 const pcStreetLights=Array.from({length:6},()=>new T.PointLight('#ffddae',0,26,2));
-let pcLightsActive=false,pcLightRefresh=-Infinity;
-function updatePCStreetLighting(enabled,position,now){
- if(enabled!==pcLightsActive){
-  pcLightsActive=enabled;pcLightRefresh=-Infinity;
-  for(const light of pcStreetLights){if(enabled)scene.add(light);else scene.remove(light);}
+let pcLightsActive=0,pcLightRefresh=-Infinity;
+function updatePCStreetLighting(count,position,now){
+ if(count!==pcLightsActive){
+  pcLightsActive=count;pcLightRefresh=-Infinity;
+  pcStreetLights.forEach((light,i)=>{if(i<count)scene.add(light);else scene.remove(light);});
  }
- if(!enabled||now-pcLightRefresh<250)return;
+ if(!count||now-pcLightRefresh<250)return;
  pcLightRefresh=now;
  const nearest=desktopStreetLampPositions.map(p=>({p,d:(p.x-position.x)**2+(p.z-position.z)**2})).sort((a,b)=>a.d-b.d);
- for(let i=0;i<pcStreetLights.length;i++){
+ for(let i=0;i<count;i++){
   const light=pcStreetLights[i],entry=nearest[i];
   if(!entry){light.intensity=0;continue;}
   const {p,d}=entry;light.position.set(p.x,p.y,p.z);
@@ -1093,6 +1095,7 @@ async function checkVR(){
 }
 let vrProfile=preferredVRProfile(navigator.userAgent);
 let activeVRQuality=vrRenderQuality(location.search);
+const vrTextureClarity=createVRTextureClarity(T);let nextVRTextureScan=0;
 vrBtn.onclick=async()=>{
  if(exitFloorMode()||xrBusy||riding)return;
  const existing=renderer.xr.getSession();
@@ -1116,6 +1119,7 @@ vrBtn.onclick=async()=>{
   started=true;mode='first';$('intro').hidden=true;setView();player.visible=false;
   xrRig.position.set(pos.x,1.67,pos.z);xrRig.rotation.set(0,yaw,0);xrRig.add(camera);camera.position.set(0,0,0);camera.quaternion.identity();xrTurning=false;
   stage='headset render layer';await renderer.xr.setSession(session);
+  nextVRTextureScan=0;
   stage='reference space';
   let floor;
   try{floor=await session.requestReferenceSpace('local-floor');}catch{}
@@ -1133,6 +1137,7 @@ vrBtn.onclick=async()=>{
  }finally{xrBusy=false;updateVRButton();if(!renderer.xr.isPresenting)checkVR();}
 };
 renderer.xr.addEventListener('sessionend',()=>{
+ vrTextureClarity.restore();vrLampBulbs.visible=false;
  if(vrEntered){pos.x=xrRig.position.x;pos.z=xrRig.position.z;yaw=xrRig.rotation.y;mode='first';}
  vrEntered=false;scene.add(camera);camera.position.set(pos.x,1.67,pos.z);setView();updateVRButton();checkVR();
 });
@@ -1846,7 +1851,10 @@ function tick(time,frame){const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  const vrVisuals=renderer.xr.isPresenting&&activeVRQuality.detail;
  desktopDetail.value=desktopVisuals||vrVisuals?1:0;
  if((desktopVisuals||vrVisuals)&&cycleState.night){hemi.intensity*=1.42;sun.intensity*=1.13;renderer.toneMappingExposure*=1.10;}
- updatePCStreetLighting(desktopVisuals&&cycleState.night&&mode!=='orbit',pos,time);
+ const immersive=renderer.xr.isPresenting;
+ vrLampBulbs.visible=immersive&&cycleState.night&&mode!=='orbit';
+ updatePCStreetLighting(streetLampCount(desktopVisuals,immersive,cycleState.night,mode!=='orbit'),pos,time);
+ if(vrVisuals&&time>=nextVRTextureScan){nextVRTextureScan=time+2500;vrTextureClarity.scan(scene,renderer.capabilities.getMaxAnisotropy());}
  const desktopShadows=desktopVisuals&&mode!=='orbit'&&!cycleState.night&&weatherEffects.sunRaysVisible&&desktopPilotContains(pos.x,pos.z);
  if(renderer.shadowMap.enabled!==desktopShadows){renderer.shadowMap.enabled=desktopShadows;sun.castShadow=desktopShadows;}
  viewCamera.getWorldPosition(soundListener);viewCamera.getWorldDirection(soundForward);
