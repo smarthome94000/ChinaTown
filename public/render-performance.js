@@ -1,7 +1,17 @@
 // Preserve game simulation and use a smaller render buffer only when needed.
-// Lower headset pixel load. Desktop rendering uses its separate governor.
-export const VR_FRAMEBUFFER_SCALE=.7;
-export const VR_FOVEATION=.85;
+// Prefer the headset runtime's native recommended render size. Keep the old
+// low-cost path available if a headset cannot sustain the clearer profile.
+export const VR_FRAMEBUFFER_SCALE=1;
+export const VR_FOVEATION=.1;
+export function vrRenderQuality(search=''){
+ const performance=new URLSearchParams(search).get('vrQuality')==='performance';
+ return performance?{scale:.7,foveation:.85,detail:false}:{scale:VR_FRAMEBUFFER_SCALE,foveation:VR_FOVEATION,detail:true};
+}
+// Call before setSession; an active XR render layer cannot be resized safely.
+export function applyVRRenderQuality(xr,quality){
+ xr.setFramebufferScaleFactor(quality.scale);
+ xr.setFoveation(quality.foveation);
+}
 export function createRenderGovernor(dpr=1){
  const max=Math.min(1.6,Math.max(.75,Number.isFinite(dpr)?dpr:1));
  const min=Math.min(max,.75);let scale=max,previous=null,elapsed=0,frames=0,slow=0,fast=0;
